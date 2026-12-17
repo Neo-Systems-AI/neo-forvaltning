@@ -52,6 +52,7 @@ export function run(root, { base = "origin/main" } = {}) {
   f.push(...k.findings);
   f.push(...struktur.checkTester(root, k.ids));
   f.push(...struktur.checkTestplan(root, k.ids));
+  f.push(...struktur.checkDatacaser(root));
   const cf = oppsett.checkConfigFiles(root);
   f.push(...cf.findings);
   f.push(...oppsett.checkUsed(cf.files, k.used));

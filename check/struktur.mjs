@@ -15,6 +15,7 @@ export const CHECKS = [
   { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem og det de venter på" },
   { name: "persona", about: "Hver persona har navn og rolle, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den prøver, testplanen har et punkt per krav, og hver runde heter etter datoen" },
+  { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger på, hver med rolle og fødselsnummer, og fakta fra en kilde har datoen de ble lest" },
 ];
 
 export const TYPER = ["kunde", "standard"];
@@ -39,7 +40,10 @@ const GAMMELT = {
   "oppsett/manuelt": "Det som gjøres for hånd, står i kravet det gjelder (blir: { steg, hvorfor }), og ikke-med.md i snapshotet viser hva Neo ikke skriver som fil. Flytt hver beskrivelse til kravet, og ta bort mappa",
 };
 const NUMMERERT = { "1-kilder": "kilder", "2-forstaelse": "forstaelse", "3-krav": "krav", "4-design": "design", "5-oppsett": "oppsett", "6-test": "test" };
-const LEDD = ["kilder", "forstaelse", "krav", "design"];
+const LEDD = ["kilder", "forstaelse", "krav", "design", "data"];
+// Testdataene: kommunens verden i felles/data/, og datakartet, casene og dokumentene i en løsning.
+const DATA_FELLES = ["README.md", "kilder.yaml", "verden"];
+const DATA_LOSNING = ["README.md", "datakart.md", "caser", "dokumenter"];
 // Mappene på roten. Det som starter med punktum (.claude, .github), og filene på roten, står utenfor.
 export const ROTEN = ["felles", "losninger", "integrasjoner", "test", "oppsett", "snapshots", "reports"];
 // En runde i UI: datoen, og et løpenummer når det er flere runder samme dag.
@@ -86,6 +90,11 @@ export function checkLayout(root, type, envs = []) {
       else if (n === "spor.yaml") red(rel, "Hva hvert krav ble, står i kravet selv (blir). Det finnes ingen sporingsfil. Flytt hver rad til blir i kravet den gjelder, og ta bort fila");
       else if (n === "oppsett") red(rel, EGEN_OPPSETT);
       else red(rel, `${p.felles ? "felles/" : "En løsning"} har ${[...allowed].sort().join(", ")}. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappene, og ta bort ${rel.split("/").pop()}`);
+    }
+    const dataAllowed = p.felles ? DATA_FELLES : DATA_LOSNING;
+    for (const n of entries(root, `${p.dir}/data`)) {
+      if (dataAllowed.includes(n) || n.startsWith(".")) continue;
+      red(`${p.dir}/data/${n}`, `data/ i ${p.felles ? "felles/" : "en løsning"} har ${dataAllowed.join(", ")}. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappa, og ta bort resten`);
     }
     if (!p.felles) {
       for (const n of entries(root, `${p.dir}/test`)) {
@@ -303,12 +312,43 @@ export function checkTester(root, kravIder) {
       for (const id of ids) if (!kravIder.has(id)) f.push({ check: "test", file: rel, message: `Kravet ${id} finnes ikke i noen krav/. Rett id-en, eller skriv kravet` });
     }
     for (const p of list(y.persona).map(String)) if (!known.has(p)) f.push({ check: "test", level: "warn", file: rel, message: `Personaen ${p} finnes ikke (${PERSONAER}/${p}.yaml)` });
+    if (y.data !== undefined) {
+      const sol = rel.match(/^losninger\/([^/]+)\//)?.[1];
+      const caseFile = sol && `losninger/${sol}/data/caser/${String(y.data)}.yaml`;
+      if (!sol) f.push({ check: "test", file: rel, message: "data peker til en datacase i en løsning. En test i test/ har ingen data; ta bort data, eller flytt testen til løsningens test/testcaser/" });
+      else if (!existsSync(join(root, caseFile))) f.push({ check: "test", file: rel, message: `Datacasen ${String(y.data)} finnes ikke (${caseFile}). Rett navnet i data, eller lag datacasen` });
+    }
     if (rel.startsWith("test/")) {
       const ls = list(y.losninger).map(String);
       if (ls.length < 2) f.push({ check: "test", file: rel, message: "En test i test/ går gjennom flere løsninger: losninger må ha minst to. Flytt en test for én løsning til løsningens test/testcaser/" });
       for (const l of ls) if (!sols.has(l)) f.push({ check: "test", file: rel, message: `Løsningen ${l} finnes ikke i losninger/. Rett navnet i losninger` });
     }
     noSecrets(y, "test", rel, f);
+  }
+  return f;
+}
+
+// Datacasene i en løsning (data/caser/): hva casen er, og personene den bygger på, hver med rollen og fødselsnummeret
+// fra testmiljøet. Fakta lest fra en kilde har datoen de ble lest, så klargjøringen før en runde kan lese dem på nytt.
+export function checkDatacaser(root) {
+  const f = [];
+  for (const s of dirs(root, "losninger")) {
+    for (const rel of yamlFiles(root, `losninger/${s}/data/caser`)) {
+      const y = readYaml(root, rel, "data", f);
+      if (y === undefined) continue;
+      if (!isMap(y)) {
+        f.push({ check: "data", file: rel, message: "Fila er tom eller ikke et kart. Fyll den ut etter data/README.md i løsningen" });
+        continue;
+      }
+      if (!text(y.beskrivelse)) f.push({ check: "data", file: rel, message: "beskrivelse mangler. Skriv hvilket scenario datacasen er" });
+      const personer = list(y.personer);
+      if (!personer.length) f.push({ check: "data", file: rel, message: "personer mangler: personene casen bygger på, hver med rolle og fnr fra testmiljøet (personer: [{ rolle: <rolle>, fnr: <fødselsnummer> }])" });
+      personer.forEach((p, i) => {
+        if (!isMap(p) || !text(p.rolle) || !text(String(p.fnr ?? ""))) f.push({ check: "data", file: rel, message: `personer[${i}] mangler rolle eller fnr. Hver person har rollen i casen og fødselsnummeret fra testmiljøet` });
+        else if (p.fakta !== undefined && !text(String(p.lest ?? ""))) f.push({ check: "data", level: "warn", file: rel, message: `personer[${i}] har fakta uten lest: datoen faktaene ble lest fra kilden. Legg inn lest: ÅÅÅÅ-MM-DD` });
+      });
+      noSecrets(y, "data", rel, f);
+    }
   }
   return f;
 }

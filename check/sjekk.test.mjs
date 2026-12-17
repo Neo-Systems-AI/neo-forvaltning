@@ -72,7 +72,7 @@ test("strukturen: konfigen i oppsett/ i roten, mappene har navn, ikke tall, og d
     "integrasjoner/altinn/neo.yaml: neo.yaml har ingen form i Neo ennå. Ta den bort",
     "integrasjoner/altinn/notat.txt: En integrasjon har hos-kunden.md, og artefaktene systemet trenger i en egen mappe. Flytt fila inn i en mappe under integrasjonen",
     "losninger/parkering/2-forstaelse: Mappene har navn, ikke tall: 2-forstaelse heter forstaelse. Gi mappa nytt navn",
-    "losninger/parkering/notater.md: En løsning har README.md, design, forstaelse, kilder, krav, losning.yaml, test. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappene, og ta bort notater.md",
+    "losninger/parkering/notater.md: En løsning har README.md, data, design, forstaelse, kilder, krav, losning.yaml, test. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappene, og ta bort notater.md",
     `losninger/parkering/oppsett: ${oppsett}`,
     "losninger/parkering/test/notat.md: test/ i en løsning har testcaser/, testplan.md og runder/. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort resten",
     "losninger/parkering/test/runder/runde-1.md: En runde heter etter datoen, ÅÅÅÅ-MM-DD.md, og ÅÅÅÅ-MM-DD-2.md for neste runde samme dag. Gi fila nytt navn",
@@ -270,6 +270,43 @@ test("testplanen i en minste form: hvert krav har et punkt, og et punkt viser ti
     "losninger/parkering/test/testplan.md: Kravet vedtak har ikke et punkt i testplanen. Hvert krav har minst ett punkt: en overskrift med krav: [vedtak] i yaml-blokken under",
     "losninger/parkering/test/testplan.md: p1: kravet borte finnes ikke i noen krav/. Rett id-en, eller skriv kravet",
     "losninger/parkering/test/testplan.md: p2: krav er tomt. Skriv kravene punktet prøver (krav: [<id>])",
+  ]);
+  rmSync(root, { recursive: true });
+});
+
+test("testdataene: data/ har formen sin, en datacase har personene med rolle og fnr, og testcasen peker til en datacase som finnes", () => {
+  const root = repo({
+    ...GOOD(),
+    "felles/data/README.md": "",
+    "felles/data/kilder.yaml": "kilder: []\n",
+    "felles/data/verden/skoler.yaml": "skoler: []\n",
+    "felles/data/notat.md": "",
+    "losninger/parkering/data/datakart.md": "# Datakartet\n",
+    "losninger/parkering/data/dokumenter/legeerklaering.pdf": "",
+    "losninger/parkering/data/fasit.yaml": "",
+    "losninger/parkering/data/caser/innen-fristen.yaml": "beskrivelse: Søker med gyldig legeerklæring\npersoner:\n  - { rolle: soker, fnr: '01010112345', fakta: { adresse: Storgata 1 }, lest: 2026-12-01 }\n",
+    "losninger/parkering/data/caser/mangler.yaml": "beskrivelse: ''\npersoner:\n  - { rolle: soker }\n  - { rolle: verge, fnr: '02020212345', fakta: { adresse: Storgata 2 } }\ninn: { password: x }\n",
+    "losninger/parkering/data/caser/tom.yaml": "beskrivelse: Uten personer\n",
+    "losninger/parkering/test/testcaser/med-data.yaml": "beskrivelse: b\nforventet: { krav: [frist] }\ndata: innen-fristen\n",
+    "losninger/parkering/test/testcaser/feil-data.yaml": "beskrivelse: b\nforventet: { krav: [frist] }\ndata: borte\n",
+    "test/flere.yaml": "beskrivelse: x\nlosninger: [parkering, parkering]\nforventet: { krav: [frist] }\ndata: innen-fristen\n",
+  });
+  const f = check(root);
+  assert.deepEqual(msgs(f, "repo"), [
+    "felles/data/notat.md: data/ i felles/ har README.md, kilder.yaml, verden. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappa, og ta bort resten",
+    "losninger/parkering/data/fasit.yaml: data/ i en løsning har README.md, datakart.md, caser, dokumenter. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappa, og ta bort resten",
+  ]);
+  assert.deepEqual(msgs(f, "data"), [
+    "losninger/parkering/data/caser/mangler.yaml: beskrivelse mangler. Skriv hvilket scenario datacasen er",
+    "losninger/parkering/data/caser/mangler.yaml: inn.password står med verdi. En hemmelighet står aldri i repoet. Ta verdien ut, be eieren bytte den (den er ikke hemmelig lenger), og legg den nye inn i hvelvet med /forvaltning:nokler",
+    "losninger/parkering/data/caser/mangler.yaml: personer[0] mangler rolle eller fnr. Hver person har rollen i casen og fødselsnummeret fra testmiljøet",
+    "losninger/parkering/data/caser/mangler.yaml: personer[1] har fakta uten lest: datoen faktaene ble lest fra kilden. Legg inn lest: ÅÅÅÅ-MM-DD",
+    "losninger/parkering/data/caser/tom.yaml: personer mangler: personene casen bygger på, hver med rolle og fnr fra testmiljøet (personer: [{ rolle: <rolle>, fnr: <fødselsnummer> }])",
+  ]);
+  assert.deepEqual(msgs(f, "data", "warn"), ["losninger/parkering/data/caser/mangler.yaml: personer[1] har fakta uten lest: datoen faktaene ble lest fra kilden. Legg inn lest: ÅÅÅÅ-MM-DD"]);
+  assert.deepEqual(msgs(f, "test"), [
+    "losninger/parkering/test/testcaser/feil-data.yaml: Datacasen borte finnes ikke (losninger/parkering/data/caser/borte.yaml). Rett navnet i data, eller lag datacasen",
+    "test/flere.yaml: data peker til en datacase i en løsning. En test i test/ har ingen data; ta bort data, eller flytt testen til løsningens test/testcaser/",
   ]);
   rmSync(root, { recursive: true });
 });
