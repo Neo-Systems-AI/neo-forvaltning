@@ -20,6 +20,28 @@ pluginen [`forvaltning`](../forvaltning/README.md).
 | 08 | `solution:08-run-ui-test` | Holder det i UI? | → en runde med funn | Observasjonene |
 | 09 | `solution:09-triage-findings` | Hva retter vi, og hvor? | Funnene → konfig (tilbake til 05) eller et ønske til Neo | Konfig eller produkt |
 
+**Datasporet** går ved siden av 03–06, fra forståelsen og scenarioene til dataene testen trenger. Konfig og data
+påvirker hverandre: scenarioene kommer fra kravene, designet avgjør formen saken kommer inn i, og et hull i dataene kan
+bli et krav eller et ønske til Neo. Sporene møtes i 07.
+
+```text
+01–02 research
+   ├── konfig: 03 krav → 04 design → 05 konfig → 06 i sandkassen
+   └── data:   data-01 datakartet → data-02 kildene → data-03 personene → data-04 fasiten → data-05 sakene
+07 testene og klargjøringen → 08 runden → 09 funnene → overleveringen
+```
+
+| # | Skill | Spørsmålet | Fra → til | Personen avgjør |
+|---|---|---|---|---|
+| data-01 | `solution:data-01-map-data` | Hva krever hvert scenario av data? | Scenarioene → `data/datakart.md`: lagene, slaget, kilden og dekningen | Hva som mockes |
+| data-02 | `solution:data-02-check-sources` | Hvor kommer dataene fra? | Datakartet → `felles/data/kilder.yaml`, og bruddene | Kildene |
+| data-03 | `solution:data-03-find-persons` | Hvem handler sakene om? | Testmiljøet → personene i `data/caser/` | — |
+| data-04 | `solution:data-04-compute-facts` | Hva skal saksbehandleren se? | Kildene og Neo → fasiten i `data/caser/`, og `felles/data/verden/` | Avvikene |
+| data-05 | `solution:data-05-make-cases` | Hvordan kommer saken inn? | Datacasene → saken, `data/dokumenter/` og mockene | — |
+
+**Tre slags verdier.** Fakta leses fra kilden. Avledninger regner Neo ut, med sine egne funksjoner. Vurderinger regnes
+aldri ut på forhånd: det scenarioet venter, står i testcasen og er det testen prøver.
+
 01 tas én gang per repo; resten per løsning. 08 og 09 går i runder, med 05,
 06 og 07 imellom, til funnene er tatt. Promoteringen fra sandkassen til produksjonen gjør kundens org-admin i Neo.
 Å pakke løsningen som en Løsning i Neo er ikke en del av løypa: i dag lager bare Neo og partnere Løsninger,
@@ -46,7 +68,9 @@ kunde.yaml                    typen (kunde eller standard: hvem som eier løsnin
 felles/                       det som gjelder hele org-en, med de samme leddene som en løsning
   kilder/ forstaelse/         det som er felles: kunden, eller målgruppen og feltet for standardløsninger
   krav/ design/               det som er felles for flere løsninger
-losninger/<losning>/          losning.yaml, kilder/, forstaelse/, krav/, design/, test/
+  data/                       kildene (kilder.yaml) og kundens verden (verden/), delt mellom løsningene
+losninger/<losning>/          losning.yaml, kilder/, forstaelse/, krav/, design/, data/, test/
+  data/                       datakart.md, caser/ (personene og fasiten) og dokumenter/; testcasen peker til en datacase
 oppsett/                      konfigen i Neos format, én fil per objekt, slik Neo eksporterer den
 snapshots/<miljø>/            det som kjører i sandkassen og produksjonen, fra Neo
 reports/                      planene fra Neo

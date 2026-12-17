@@ -21,6 +21,8 @@ fødselsnumre og organisasjonsnumre er oppdiktede eller fra testmiljøene (Tenor
 - **Det som skal skje** står i testcasen: utfallet, det kontrollen skal fange, brevene som skal sendes, og kravene den
   prøver. Sammen dekker testcasene alle variantene og alle utfallene.
 - **Saken slik den kommer inn**, i samme form som kanalen leverer den.
+- **Dataene står i datacasen** når løsningen har et datakart: testcasen peker til den (`data: <case>`) og kopierer ikke
+  personene, fasiten eller saken.
 
 ## Personaene
 
@@ -42,7 +44,8 @@ identitetene). Et punkt er ferdig når det er sjekket i Neo, ikke når noen har 
 - **Øverst:** akseptkriteriet for runden, versjonen av konfigen den er skrevet mot (commiten), og hva den *ikke*
   beviser.
 - **Riggen:** punktene som gjør runden klar og lik hver gang: lista over det et menneske lager i sandkassen, konfigen i
-  miljøet er lik repoet, testcasene er lagt inn,
+  miljøet er lik repoet, faktaene i datacasene er lest på nytt fra testmiljøet og kildene og er de samme, testcasene er
+  lagt inn,
   personaene kan logge inn med riktig rolle, integrasjonene svarer, og hva som overvåkes. Hvert punkt er en sjekk med et
   bevis, ikke en påstand.
 - **Reisene:** én seksjon per persona, med reisen fra start til mål som en tabell (steget, det personaen gjør, det som
