@@ -33,7 +33,7 @@ bli et krav eller et ønske til Neo. Sporene møtes i 07.
 
 | # | Skill | Spørsmålet | Fra → til | Personen avgjør |
 |---|---|---|---|---|
-| data-01 | `solution:data-01-map-data` | Hva krever hvert scenario av data? | Scenarioene → `data/datakart.md`: lagene, slaget, kilden og dekningen | Hva som mockes |
+| data-01 | `solution:data-01-map-data` | Hva krever hvert scenario av data? | Scenarioene → `data/datakart.md`: verden og tidspunktet, forløpet per scenario, lagene, slaget, kilden og dekningen | Hva som mockes |
 | data-02 | `solution:data-02-check-sources` | Hvor kommer dataene fra? | Datakartet → `felles/data/kilder.yaml`, og bruddene | Kildene |
 | data-03 | `solution:data-03-find-persons` | Hvem handler sakene om? | Testmiljøet → personene i `data/caser/` | — |
 | data-04 | `solution:data-04-compute-facts` | Hva skal saksbehandleren se? | Kildene og Neo → fasiten i `data/caser/`, og `felles/data/verden/` | Avvikene |
