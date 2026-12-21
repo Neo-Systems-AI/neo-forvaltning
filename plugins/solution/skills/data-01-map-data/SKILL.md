@@ -1,6 +1,6 @@
 ---
 name: data-01-map-data
-description: Lager datakartet for en løsning - hva hvert scenario krever av data i hvert lag (personene, kundens verden, saken, dokumentene, systemene vi ikke når), slaget for hver verdi (fakta, avledning eller vurdering), kilden og dekningen (ekte, testmiljø, syntetisk, mock eller hull). Bruk når kravene og scenarioene finnes, før kildene og personene letes fram.
+description: Lager datakartet for en løsning - verden scenarioene spilles i, forløpet hvert scenario prøver, og hva det krever av data i hvert lag (personene, kundens verden, saken, dokumentene, systemene vi ikke når), slaget for hver verdi (fakta, avledning eller vurdering), kilden og dekningen (ekte, testmiljø, syntetisk, mock eller hull). Bruk når kravene og scenarioene finnes, før kildene og personene letes fram.
 ---
 
 # Datakartet
@@ -11,6 +11,27 @@ som kan bruke ekte data, og hva som må lages eller mockes.
 
 **Inn:** forståelsen, kravene og scenarioene i løsningen, og designet for kanalene. **Ut:**
 `losninger/<losning>/data/datakart.md`. Formen står i README.md i `data/`.
+
+## Verden har et tidspunkt
+
+Testene kjøres mot kunden slik kunden er når de kjøres, ikke da scenarioene ble skrevet. Først i kartet står derfor
+tidspunktet for verden (et skoleår, et regelverk i kraft) og det som har endret seg siden scenarioene ble laget: en
+skole som er lagt ned, en krets som er flyttet, en regel som er vedtatt. Sjekk det mot kundens egne kunngjøringer før
+kartet bygges, ikke bare mot kildene: en kilde kan svare riktig på ett punkt og være utdatert andre steder.
+
+Et scenario som viser til noe som ikke finnes lenger, oversettes til verden nå (den nedlagte skolen byttes med den som
+overtok kretsen), så lenge det ikke endrer det scenarioet prøver. Endrer det formålet, er det et hull. Kartet sier
+hvilken oversettelse som er gjort.
+
+Det som gjelder alle scenarioene (kundens verden, malene, systemene vi ikke når), står én gang i en tabell for alle,
+og bare det som er særskilt for scenarioet, står under det.
+
+## Forløpet hvert scenario prøver
+
+Saksbehandlingen er mer enn søknaden. For hvert scenario: hvilken del av forløpet det prøver (søknaden, innhentingen,
+vedtaket, klagen), og utfallet kunden venter. Hver del trenger sine data: innhentingen trenger det som kommer tilbake
+(et referat, en uttalelse), og klagen trenger klagen. Til sammen dekker scenarioene hele forløpet; en del ingen prøver,
+står som et hull.
 
 ## Lagene
 
@@ -44,5 +65,6 @@ oppslagene i saksbehandlingen henter det som står der.
 
 ## Ferdig når
 
-Hvert scenario har en rad per lag, hver verdi har slag, kilde og dekning, og hvert hull har det det stopper og hva
+Verden har et tidspunkt, med endringene siden scenarioene og oversettelsene. Hvert scenario sier forløpet det prøver
+og utfallet kunden venter, og har en rad per lag. Hver verdi har slag, kilde og dekning, og hvert hull har det det stopper og hva
 som kan lukke det. Legg kartet og hullene fram for personen, som avgjør hva som mockes og hva som endres.
