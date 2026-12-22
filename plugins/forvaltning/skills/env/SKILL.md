@@ -15,13 +15,15 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 |---|---|---|
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) og `az` |
 | 2 | Innloggingene | `gh` mot verten der repoets `origin` ligger |
-| 3 | Repoet og pluginene | Git-repoet, `origin`, `kunde.yaml` fylt ut, config-fila, og `forvaltning` og `solution` på |
+| 3 | Repoet og pluginene | Git-repoet, `origin`, `kunde.yaml` fylt ut, config-fila, `forvaltning` og `solution` på, pluginene som er på, installert, og versjonene: pluginene mot markedsplassen på maskinen, og malen og sjekken repoet er på mot dem pluginen er laget for |
 | 4 | Maskinklienten og nøklene | Hvelvet, adressen til sandkassen, maskinklienten, `az` i tenanten til hvelvet (når hvelvet er kjent), nøklene i hvelvet (bare navnene), og et token fra Neo |
 | 5 | MCP-koblingen | MCP-serverne i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` har kilder |
 | 7 | Systemene | Det hver plugin for et system leser fra config-fila, og pluginene integrasjonene i `integrasjoner/` trenger |
 
 - **❌** er et rødt trinn eller en rød rad. Et rødt trinn har én neste handling: den på den første røde raden.
+- **⚠️** er noe som er bak: en plugin, malen eller sjekken. Trinnet står grønt, og raden viser til
+  `/forvaltning:oppdater`.
 - **◻️ sjekkes av start** er det skriptet ikke kan se: innloggingen i Neo i nettleseren, innloggingen med `/mcp`, og
   koblingene til kildene. `/forvaltning:start` sjekker dem.
 

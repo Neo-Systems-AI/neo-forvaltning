@@ -54,7 +54,7 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
 });
 
 // Trappa med verden byttet ut: verktøyene, innloggingene, hvelvet og Neo svarer det testen sier.
-const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], origin = "git@ghe.eksempel.test:kunde/oppsett.git", token = true } = {}) => {
+const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], origin = "git@ghe.eksempel.test:kunde/oppsett.git", token = true, installert = null, malen = { mal: "0.10.0", sjekk: "4.5.0" } } = {}) => {
   const kall = [];
   return {
     kall,
@@ -73,6 +73,8 @@ const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], or
         return { scope: "workflow:read" };
       },
       node: () => "22.1.0",
+      plugins: () => ({ liste: installert ?? ["forvaltning", "solution"].map((p) => ({ id: `${p}@neo-forvaltning`, version: "1.0.0", scope: "user" })), marked: { forvaltning: "1.0.0", solution: "1.0.0" } }),
+      malen: () => malen,
     },
   };
 };
@@ -171,4 +173,25 @@ test("verten origin ligger på, fra https og ssh", () => {
   assert.equal(host("git@kunde.ghe.example:eier/repo.git"), "kunde.ghe.example");
   assert.equal(host("ssh://git@github.com/eier/repo"), "github.com");
   assert.equal(host(""), null);
+});
+
+test("trinn 3: en plugin som er på uten å være installert, er rød; det som er bak, er gult og viser til /forvaltning:oppdater", async () => {
+  const root = ferdig();
+  const installert = [
+    { id: "forvaltning@neo-forvaltning", version: "0.9.0", scope: "project", projectPath: root },
+    { id: "forvaltning@neo-forvaltning", version: "1.0.0", scope: "user" },
+  ];
+  const t = await trappa({ root, probe: verden({ installert, malen: { mal: "0.10.1", sjekk: "4.5.0" } }).probe });
+  const repoTrinn = t.find((x) => x.id === "repo");
+  assert.equal(repoTrinn.status, "rod");
+  assert.equal(repoTrinn.neste, "claude plugin install solution@neo-forvaltning --scope project, og start Claude Code på nytt");
+  assert.deepEqual(repoTrinn.rader.filter((r) => r.status === "gul").map((r) => [r.hva, r.verdi ?? null, r.handling]), [
+    ["forvaltning@neo-forvaltning er 0.9.0 (project), markedsplassen har 1.0.0", null, "/forvaltning:oppdater"],
+    ["forvaltning@neo-forvaltning er installert flere steder med ulike versjoner: 0.9.0 (project), 1.0.0 (user)", null, "/forvaltning:oppdater"],
+    ["Repoet følger pluginen", "malen: repoet 0.10.0, pluginen 0.10.1", "/forvaltning:oppdater"],
+  ]);
+  assert.match(render(t), /⚠️ Repoet følger pluginen \(malen: repoet 0\.10\.0, pluginen 0\.10\.1\) → \/forvaltning:oppdater/);
+  const iTakt = await trappa({ root, probe: verden().probe });
+  assert.equal(iTakt.find((x) => x.id === "repo").status, "ok", "gult alene gjør ikke trinnet rødt");
+  assert.deepEqual(iTakt.find((x) => x.id === "repo").rader.slice(-2).map((r) => [r.hva, r.status]), [["Pluginene er oppdatert", "ok"], ["Repoet følger pluginen", "ok"]]);
 });

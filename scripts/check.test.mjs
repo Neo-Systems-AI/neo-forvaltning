@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { run } from "./check.mjs";
+import { checkMalen, checkMalenJson, run } from "./check.mjs";
 
 const repo = (plugin = {}, extra = {}) => {
   const root = mkdtempSync(join(tmpdir(), "check-"));
@@ -113,4 +113,20 @@ test("en nøkkel i hvelvet har et fast navn (<system>--<navn>) og doc", () => {
   const root = repo();
   writeFileSync(join(root, "plugins/p/neo-config.keys.json"), JSON.stringify({ plugin: "p", keys: [], nokler: [{ navn: "p--a", doc: "d" }, { navn: "p--<klient>-nokkel", fil: true, doc: "d" }, { navn: "p.b", doc: "d" }] }));
   assert.deepEqual(run(root).map((x) => x.message), ['Hver nøkkel i hvelvet har navn (<system>--<navn>, med <klient> eller <miljø> der det varierer) og doc, og ellers bare valgfri og fil: {"navn":"p.b","doc":"d"}']);
+});
+
+test("malen.json er ikke eldre enn malen på main, og sjekken finnes i check/", async () => {
+  const root = repo();
+  mkdirSync(join(root, "plugins/forvaltning"), { recursive: true });
+  mkdirSync(join(root, "check"), { recursive: true });
+  writeFileSync(join(root, "check/package.json"), JSON.stringify({ version: "4.5.0" }));
+  writeFileSync(join(root, "plugins/forvaltning/malen.json"), JSON.stringify({ mal: "0.10.1", sjekk: "4.6.0" }));
+  assert.deepEqual(checkMalenJson(root).map((x) => x.message), ["sjekk er 4.6.0, men check/ er 4.5.0. Sett sjekk til versjonen malen låser"]);
+  writeFileSync(join(root, "plugins/forvaltning/malen.json"), JSON.stringify({ mal: "0.10.1", sjekk: "4.4.1" }));
+  const mal = (version, sjekk) => async (fil) => (fil === "VERSION" ? `${version}\n` : `{ "check": "…/sjekk-v${sjekk}/…" }`);
+  assert.deepEqual((await checkMalen(root, mal("0.10.2", "4.5.0"))).map((x) => x.message), [
+    "mal er 0.10.1, men malen er på 0.10.2. Sett mal til 0.10.2, og bump forvaltning",
+    "sjekk er 4.4.1, men malen låser 4.5.0. Sett sjekk til 4.5.0, og bump forvaltning",
+  ]);
+  assert.deepEqual(await checkMalen(root, mal("0.10.0", "4.4.1")), [], "pluginen kan være laget for en mal som er på vei");
 });

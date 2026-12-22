@@ -11,6 +11,7 @@ Oppsettet i Neo som filer i et repo, endret med PR og godkjent av kunden. Brukes
 | `forvaltning:gjennomfor` | Gjør en godkjent plan i sandkassen, fil for fil | ja, i sandkassen |
 | `forvaltning:nokler` | Nøklene pluginene trenger i hvelvet, om de står der, og den ene kommandoen som legger dem inn | nei |
 | `forvaltning:env` | Trappa: trinnene fra verktøyene til systemene, grønt eller rødt med én neste handling, og hva hver plugin som er på, trenger i config-fila | nei |
+| `forvaltning:oppdater` | Repoet og pluginene oppdatert: pluginene mot markedsplassen, og endringene i malen tatt inn som en treveis-sammenslåing per fil, i én PR, med det som er nytt mellom versjonene | nei |
 
 Snapshot, plan og gjennomføring går med `scripts/konfig.mjs`, som kaller Neo sitt API (`/api/config/*`) med en
 maskinklient i sandkassen (`neo.byEnv.sandkasse.apiClient`), uten MCP og uten at svarene går gjennom modellen. Neo gjør
@@ -39,7 +40,15 @@ Repoet og config-fila:
   og malens CI henter den samme fila i en låst versjon. Innholdet i konfigfilene vurderer Neo i planen.
 - `check-setup.mjs` er trappa: trinnene i fast rekkefølge (verktøyene, innloggingene, repoet og pluginene,
   maskinklienten og nøklene, MCP-koblingen, kildene og systemene), grønt eller rødt med én neste handling, og under
-  den hva hver plugin som er på, trenger i `.claude/neo.config.json`. Exit 1 når et trinn er rødt.
+  den hva hver plugin som er på, trenger i `.claude/neo.config.json`. Exit 1 når et trinn er rødt. Det som er bak
+  (pluginene, malen eller sjekken), står gult i trinn 3, og viser til `/forvaltning:oppdater`.
+- `oppdater.mjs` holder repoet og pluginene oppdatert: installasjonen (`claude plugin list --json`) mot markedsplassen,
+  og `verktoy.mal` i `kunde.yaml` mot den nyeste taggen `v<versjon>` i malen. Endringene i malen tas inn per fil med
+  `git merge-file`, med malen på repoets versjon som base. Bare lesing uten `--skriv`.
+- `dytt.mjs` er en hook ved starten av økta. Den sier én linje når `verktoy.mal` eller den låste sjekken ikke er i takt
+  med `malen.json`, versjonene av malen og sjekken pluginen er laget for. Uten nett, og den stopper ingenting.
+- `versjoner.mjs` er det trappa, hooken og `oppdater.mjs` deler: versjonene i repoet og i pluginen, og funnene for
+  pluginene som er installert.
 - `lib/neo-config.mjs` er config-fila: `--miljo [<miljø>]` gir MCP-serveren og adressen, og `--get <nøkkel>` en
   verdi med pluginens standard.
 

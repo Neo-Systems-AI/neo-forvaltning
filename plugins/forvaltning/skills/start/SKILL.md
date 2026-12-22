@@ -25,7 +25,7 @@ gang, og gå til det første røde trinnet. Det som er grønt, gjøres ikke på 
 |---|---|---|
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) eller `az` mangler |
 | 2 | Innloggingene | `gh` er ikke logget inn mot verten der repoets `origin` ligger |
-| 3 | Repoet og pluginene | Repoet, `origin`, `kunde.yaml`, config-fila eller pluginene mangler |
+| 3 | Repoet og pluginene | Repoet, `origin`, `kunde.yaml`, config-fila eller pluginene mangler, eller en plugin som er på, er ikke installert |
 | 4 | Maskinklienten og nøklene | Hvelvet, sandkassen, maskinklienten, `az` i tenanten til hvelvet, en nøkkel i hvelvet, eller Neo avviser klienten |
 | 5 | MCP-koblingen | En MCP-server mangler i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
@@ -38,6 +38,9 @@ Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 - **Koblingene til kildene:** hver kilde med en connector eller en MCP-server i registeret svarer på et lese-kall.
 
 Er trappa grønn, går start videre til intervjuet som mangler, så første seier og veivalget.
+
+**Finnes repoet fra før,** og trinn 3 har noe gult (pluginene, malen eller sjekken er bak), vis det, og foreslå
+`/forvaltning:oppdater` før arbeidet fortsetter.
 
 ## Personen
 

@@ -8,7 +8,7 @@ sitt i [Neo](https://neosystems.ai), og for den som lager Altinn-skjemaer.
 
 | Plugin | Hva |
 |---|---|
-| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: starten fra null med trappa og maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, og sjekken av repoet |
+| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: starten fra null med trappa og maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, sjekken av repoet, og oppdateringen av repoet og pluginene (`forvaltning:oppdater`) |
 | [`solution`](./plugins/solution) | Løypa fra en idé til en løsning som er testet i UI og gitt til kunden: research, krav, design, konfig i Neos format i `oppsett/`, testene og funnene, og gjennomgangen av konfigen mot mønstrene |
 | [`monitoring`](./plugins/monitoring) | Flytene og kjøringene i et tidsvindu, og feilsøk av én kjøring |
 | [`data`](./plugins/data) | Spørsmål om sakene, bare lesing, med personopplysninger maskert |
@@ -94,6 +94,10 @@ GitHub-vert enn dette repoet (kundens GitHub Enterprise), og et kall på tvers i
 ```
 
 Sjekken leser historikken til basen, så `actions/checkout` trenger `fetch-depth: 0`.
+
+Pluginen `forvaltning` sier i `plugins/forvaltning/malen.json` hvilken versjon av malen og sjekken den er laget for.
+Hooken ved starten av økta og trappa holder et kunderepo mot dem, og `scripts/check.mjs` stopper når de er eldre enn
+det malen har på `main`. En ny versjon av malen eller en ny lås gir derfor en PR her også, med `forvaltning` bumpet.
 
 Sha256 for fila i en commit: `curl -fsSL <adressen> | shasum -a 256`. En ny versjon tas inn i malen med en PR som
 bytter begge verdiene, i `.github/workflows/check.yml` og i `.claude/method.json`.

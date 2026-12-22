@@ -3,10 +3,13 @@
 // om en kunde kommer med, fordi repoet er offentlig. CI kjører den på hver PR; hver sjekk skriver sin rad i
 // sammendraget, også de grønne, og hvert funn er en merknad på fila.
 //
-//   node scripts/check.mjs [--annotate] [--summary] [--root <dir>]
+// Malen hentes fra main på github.com for å se at pluginen er laget for malen som er ute; --mal <dir> leser en klone.
+//
+//   node scripts/check.mjs [--annotate] [--summary] [--root <dir>] [--mal <dir>]
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
+import { sammenlign } from "../plugins/forvaltning/scripts/versjoner.mjs";
 import { plan } from "./sync-shared.mjs";
 
 export const CHECKS = [
@@ -18,6 +21,7 @@ export const CHECKS = [
   { name: "config", about: "Hver plugin har neo-config.keys.json med nøklene den leser, og kopiene fra shared/ er de importene krever, like shared/" },
   { name: "docs", about: "Lenkene i docs/ og i pluginenes docs/ peker på filer og overskrifter som finnes, og hver regel i mønstrene det vises til, finnes" },
   { name: "inngang", about: "Et skript som kjøres direkte, løser opp stiene før det sammenligner process.argv[1] med seg selv, så det kjører også gjennom en symlenke" },
+  { name: "malen", about: "Pluginen forvaltning er laget for malen og sjekken som er ute (malen.json), ikke en eldre, og sjekken finnes i check/" },
   { name: "skills", about: "En skill viser ikke til en annen skill og har ingen datoer, og hver henvisning til en skill (/plugin:skill) i en fil viser til en som finnes" },
 ];
 
@@ -140,6 +144,40 @@ export function checkEntry(root, files) {
   return f;
 }
 
+// Versjonene av malen og sjekken pluginen forvaltning er laget for (plugins/forvaltning/malen.json). Hooken ved starten
+// av økta og trappa holder et kunderepo mot dem, så de er aldri eldre enn det malen har på main. Sjekken finnes her.
+export const MALEN = "plugins/forvaltning/malen.json";
+export const MAL_RAW = "https://raw.githubusercontent.com/Neo-Systems-AI/neo-forvaltning-mal/main";
+const XYZ = /^\d+\.\d+\.\d+$/;
+
+export function checkMalenJson(root) {
+  if (!existsSync(join(root, "plugins/forvaltning"))) return [];
+  let m;
+  try {
+    m = JSON.parse(readFileSync(join(root, MALEN), "utf8"));
+  } catch (e) {
+    return [{ check: "malen", file: MALEN, message: `Mangler eller er ikke gyldig JSON (${e.message}). Den har { "mal": "<VERSION i malen>", "sjekk": "<sjekken malen låser>" }` }];
+  }
+  const f = [];
+  for (const k of ["mal", "sjekk"]) if (!XYZ.test(String(m?.[k] ?? ""))) f.push({ check: "malen", file: MALEN, message: `${k} er ikke x.y.z` });
+  const bygget = JSON.parse(readFileSync(join(root, "check/package.json"), "utf8")).version;
+  if (!f.length && sammenlign(m.sjekk, bygget) > 0) f.push({ check: "malen", file: MALEN, message: `sjekk er ${m.sjekk}, men check/ er ${bygget}. Sett sjekk til versjonen malen låser` });
+  return f;
+}
+
+// Malen på main: VERSION og sjekken som er låst i .claude/method.json. hent(fil) gir teksten.
+export async function checkMalen(root, hent) {
+  if (!existsSync(join(root, MALEN))) return [];
+  const m = JSON.parse(readFileSync(join(root, MALEN), "utf8"));
+  const mal = String(await hent("VERSION")).trim();
+  const las = /sjekk-v(\d+\.\d+\.\d+)/.exec(await hent(".claude/method.json"))?.[1];
+  const f = [];
+  if (!XYZ.test(mal) || !las) return [{ check: "malen", file: MALEN, message: `Fant ikke versjonen (${mal}) eller sjekken som er låst i malen` }];
+  if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) < 0) f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal}. Sett mal til ${mal}, og bump forvaltning` });
+  if (XYZ.test(m.sjekk ?? "") && sammenlign(m.sjekk, las) < 0) f.push({ check: "malen", file: MALEN, message: `sjekk er ${m.sjekk}, men malen låser ${las}. Sett sjekk til ${las}, og bump forvaltning` });
+  return f;
+}
+
 // Det som aldri skal stå i et offentlig repo. Kundenavn holdes ute ved review; her står det som kan sjekkes.
 export const INTERNAL = [
   { re: /\.ghe\.com/i, why: "en intern GitHub-vert" },
@@ -227,6 +265,7 @@ export function run(root) {
       else if (!i.same) f.push({ check: "config", file: at, message: `Ikke lik ${i.text !== undefined ? "nøkkelfilene til pluginene" : `shared/${i.mod}`}. Kjør node scripts/sync-shared.mjs` });
     }
   }
+  f.push(...checkMalenJson(root));
   f.push(...checkSkillRefs(root, plugins, walk(root)));
   f.push(...checkEntry(root, walk(root)));
   f.push(...checkDocs(root));
@@ -248,7 +287,19 @@ export function summary(findings) {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const args = process.argv.slice(2);
   const root = args.includes("--root") ? args[args.indexOf("--root") + 1] : process.cwd();
+  const mal = args.includes("--mal") ? args[args.indexOf("--mal") + 1] : null;
+  const hent = async (fil) => {
+    if (mal) return readFileSync(join(mal, fil), "utf8");
+    const res = await fetch(`${MAL_RAW}/${fil}`);
+    if (!res.ok) throw new Error(`${MAL_RAW}/${fil} → ${res.status}`);
+    return res.text();
+  };
   const findings = run(root);
+  try {
+    findings.push(...(await checkMalen(root, hent)).map((x) => ({ level: "fail", ...x })));
+  } catch (e) {
+    findings.push({ level: "fail", check: "malen", file: MALEN, message: `Fikk ikke lest malen: ${e.message}. Kjør med --mal <klone av malen>` });
+  }
   for (const x of findings) console.log(`✗ ${x.file}${x.line ? `:${x.line}` : ""}: ${x.message}`);
   if (args.includes("--annotate")) for (const x of findings) console.log(`::error file=${x.file}${x.line ? `,line=${x.line}` : ""},title=${x.check}::${esc(x.message)}`);
   if (args.includes("--summary")) {
