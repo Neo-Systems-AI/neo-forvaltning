@@ -26,8 +26,9 @@ Det som testes, er en konfigversjon: commiten som er gjennomført i sandkassen. 
   ville ellers satt det tilbake.
 - **Ikke åpne en flyt i editoren mellom planen og gjennomføringen.** Editoren lagrer flyten når et steg eller en
   nedtrekksliste åpnes, og gjennomføringen stopper da fordi planen ikke er den som ble laget.
-- **En aktiv flyt som skriver i saker, kan ikke skrives med token.** Neo avviser fila i planen. Et menneske gjør flyten
-  inaktiv i sandkassen før planen, og aktiverer den igjen etter gjennomføringen. Si det som et menneskesteg før runden.
+- **En aktiv flyt som skriver i saker, kan ikke skrives med token.** Neo avviser fila i planen. Agenten slår flyten av i
+  sandkassen før planen og på igjen etter gjennomføringen, med maskinklienten eller brukerens innlogging (bryteren i
+  lista over flyter, ikke editoren).
 - **Sha-en står øverst i nullpunktet,** så funnene kan knyttes til akkurat den konfigen. Sjekk etter gjennomføringen at
   snapshotet er likt repoet på den commiten for løsningens filer. Er det ikke likt, er det et funn før runden starter.
 
@@ -71,11 +72,14 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
   nullpunktet, og punktene som prøver tilgangen, er ikke prøvd.
 - **Feltene som fylles ut på forhånd** (mobil og e-post fra kontaktregisteret) tømmes før agenten skriver.
 
-## 5. Integrasjonene og menneskestegene
+## 5. Integrasjonene, stegene utenfor filene og menneskestegene
 
 - **Hver integrasjon runden går gjennom, svarer:** «Verifiser» eller «Hent status» i Neo, og et lesekall mot systemet.
   En rød melding som ikke stemmer med det systemet selv sier, er et funn, ikke en stopp.
-- **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier.
+- **Stegene i Neo utenfor filene** (en veiviser som skal publiseres, en strøm, en innstilling) gjør agenten i sandkassen
+  med brukerens innlogging, og tar snapshot etterpå.
+- **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier. Det er bare det som krever
+  en ekte identitet, en hemmelighet eller brukerens ja.
 
 ## 6. Sandkassen holdes stille
 

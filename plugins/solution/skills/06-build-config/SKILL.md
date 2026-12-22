@@ -28,7 +28,8 @@ i roten av repoet, og `blir` på hvert krav.
 - **Det flere løsninger bruker** (felt uten sakstype, statussett, innboks-tagger) er én fil i `oppsett/`, og kravene i
   `felles/krav/` peker på den. Ett objekt i Neo, én fil.
 - **Det formatet ikke har ennå,** og det som er miljø og ikke konfig (team, roller, tilgang), står i spesifikasjonen
-  som et steg et menneske gjør i Neo, på kravet det oppfyller (`blir: { steg, hvorfor }`).
+  som et steg i Neo utenfor filene, på kravet det oppfyller (`blir: { steg, hvorfor }`). Tilgang for personer (team,
+  roller) setter agenten opp i sandkassen etter brukerens ja.
 - **Bygg etter oppskriftene spesifikasjonen valgte,** i rekkefølgen stegene står. Hvert steg sier hva det blir: en fil i
   `oppsett/`, et valg i spesifikasjonen, eller et steg i Neo. Reglene steget viser til, er de som gjelder for klossen.
 
@@ -59,9 +60,9 @@ i roten av repoet, og `blir` på hvert krav.
    feltene der KI-en foreslår en verdi (`aiSuggestions`), hvert med et kriterium (`extractionCriterion`) for hva den skal
    se etter. Det som gjelder hele org-en (bryterne, de tillatte modellene, modellpolicyen), står i
    `felles/design/`. Et bytte av modell endrer hva saksbehandlerne får foreslått: si hva som må testes.
-6. **`blir` på hvert krav:** fila i `oppsett/`, fra roten, et steg et menneske gjør i Neo, eller et ønske til Neo når
+6. **`blir` på hvert krav:** fila i `oppsett/`, fra roten, et steg i Neo utenfor filene, eller et ønske til Neo når
    produktet ikke har det, de to siste med hvorfor. Det Neo ikke skriver som fil ennå, er et steg på
-   kravet, med hva et menneske gjør i Neo:
+   kravet, med hva som gjøres i Neo. I sandkassen gjør agenten det med brukerens innlogging:
 
    ```yaml
    blir:

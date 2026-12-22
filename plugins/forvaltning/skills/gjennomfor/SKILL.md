@@ -18,9 +18,11 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
   nedtrekksliste åpnes (plasseringen, hva som er valgt), og gjennomføringen stopper da på «Planen er ikke den som ble
   godkjent». Les kjøringer og flyter i historikken eller med maskinklienten, eller lag planen på nytt etterpå.
 - **En aktiv flyt som skriver i saker,** avvises i planen for et token med `CASE_ACCESS_REQUIRED`. Maskinklienten har
-  ikke tilgang til å endre saker, så den kan ikke skrive en slik flyt mens den er aktiv. Da gjør en person i Neo flyten
-  inaktiv, planen lages på nytt, gjennomføringen kjøres, og personen aktiverer flyten igjen. Si fra før løkka starter,
-  så det skjer én gang og ikke midt i en runde.
+  ikke tilgang til å endre saker, så den kan ikke skrive en slik flyt mens den er aktiv. Da slår agenten flyten av i
+  sandkassen, lager planen på nytt, gjennomfører, og slår flyten på igjen. Det gjøres med maskinklienten
+  (`set_workflow_active`; ruta tar token i sandkassen etter tilgangskartet, men om klienten har scopet, prøves første gang) eller med brukerens innlogging, med bryteren i lista over flyter,
+  så editoren ikke åpnes. Krever det å slå flyten på igjen at en person godkjenner skrivingen i saker, sier Neo det, og
+  da gjør brukeren det.
 - Skriptet kaller sandkassen med maskinklienten (`neo.byEnv.sandkasse.apiClient`). Produksjonen endres ikke herfra:
   endringen promoteres fra sandkassen av kundens org-admin i Neo, og den står da i revisjonsloggen.
 
@@ -44,7 +46,8 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
    - **422:** Neo avviste fila. Grunnene står i svaret.
    - **Avvist med `CASE_ACCESS_REQUIRED`:** flyten er aktiv og skriver i saker (se «Før du starter»).
    - **403 `TOKEN_…`:** sandkassen er satt til begrenset tilgang for tokens (for eksempel bare utkast av flyter, ikke
-     KI-oppsettet). Endringen gjøres da i Neo av en person, eller org-admin åpner tilgangen.
+     KI-oppsettet). Agenten gjør da endringen i sandkassen med brukerens innlogging i Neo, tar snapshot etterpå, og ser
+     at fila og snapshotet er like. Eller org-admin åpner tilgangen.
 
    Det som alt er skrevet, står: hver fil er sin egen transaksjon.
 3. Snapshot av sandkassen (`/forvaltning:snapshot`). Filene som ble gjennomført, er nå like i `oppsett/` og i
@@ -62,10 +65,13 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
 - Det fila har fjernet, blir stående (planen viste det som «blir stående i Neo»).
 - En flyt beholder statusen sin: en aktiv flyt er aktiv etterpå, og godkjenningen til å skrive i saker stemples på
   nytt. Med begrenset tilgang for tokens kan bare en flyt som er utkast, endres.
-- En veiviser skrives som utkast og publiseres i Neo.
+- En veiviser skrives som utkast. Agenten publiserer den i sandkassen med brukerens innlogging.
 
 ## Det som gjøres utenom
 
-- Det Neo ikke skriver som fil ennå (`ikke-med.md` i snapshotet), og stegene i kravene (`blir: steg`), gjøres i Neo
-  av et menneske, og snapshotet etterpå viser at det er gjort.
+- Det Neo ikke skriver som fil ennå (`ikke-med.md` i snapshotet), og stegene i kravene (`blir: steg`), gjør agenten i
+  sandkassen med brukerens innlogging, og snapshotet etterpå viser at det er gjort. Et menneske gjør bare det som
+  krever en ekte identitet (en innlogging med ID-porten, BankID eller Entra), en hemmelighet (et passord eller en nøkkel)
+  eller brukerens ja (tilgang for personer, sletting, og alt i produksjonen). I produksjonen promoterer
+  kundens org-admin.
 - Den samme kommandoen kan kjøres av en jobb i GitHub etter merge, med maskinklientens hemmelighet som secret.

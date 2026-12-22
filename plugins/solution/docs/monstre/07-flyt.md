@@ -132,8 +132,8 @@ opphav: praksis
 sjekkes: maskinelt
 ```
 
-- **Gjør:** Les gapene før du aktiverer, og løs dem i noden de peker på. La en person med rett til å endre saker
-  aktivere flyter som skriver i saken.
+- **Gjør:** Les gapene før du aktiverer, og løs dem i noden de peker på. Aktiver flyter som skriver i saken med en
+  innlogging som har rett til å endre saker; i sandkassen gjør agenten det med brukerens innlogging.
 - **Ikke gjør:** Ikke aktiver en flyt med åpne gap for å se hva som skjer.
 - **Hvorfor:** En flyt som er deployet, lander som utkast. En peker deploy ikke kan skrive om (et medlem i «Tildel sak»,
   avsenderpostboksen, en status, en sakstype eller en hendelsestype mottakeren ikke har), står igjen som et gap som

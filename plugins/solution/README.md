@@ -64,6 +64,14 @@ kunden tar dem i bruk fra katalogen.
 - **Utgangspunktet er at kunden ikke klarer noe selv.** Claude bruker maskinklienten for API og MCP, og brukerens egen
   innlogging i UI. Den lager ingen egne kontoer. I kanalene inn sender agenten selv, med syntetiske identiteter i
   testmiljøene.
+- **Et menneske gjør bare tre ting:** det som krever en ekte identitet (innlogging med ID-porten, BankID eller Entra, og
+  en klient eller integrasjon i Samarbeidsportalen eller Fiks forvaltning som krever personens innlogging), en
+  hemmelighet (et passord eller en nøkkel i hvelvet eller i et felt), og brukerens ja (tilgang for personer: medlemmer,
+  grupper og roller; sletting; og alt i produksjonen). Resten i sandkassen gjør agenten selv, med maskinklienten eller
+  brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
+  veiviser, lager strømmer og andre objekter som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
+  endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet. I
+  produksjonen promoterer kundens org-admin.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 
@@ -114,8 +122,8 @@ test/personaer/               testbrukerne, felles for alle løsningene
 
 - **Mappene har navn, ikke tall.** Rekkefølgen står i løypa.
 - **Konfigen står i `oppsett/` i roten,** som Neo eksporterer den. En løsning og `felles/` har ingen egen `oppsett/`.
-- **Et krav sier selv hva det ble** (`blir`): en fil i `oppsett/` (`fil: oppsett/case-types/<nøkkel>.yaml`), et steg et
-  menneske gjør i Neo, eller et ønske til Neo, de to siste med `hvorfor`. Det finnes ingen egen sporingsfil.
+- **Et krav sier selv hva det ble** (`blir`): en fil i `oppsett/` (`fil: oppsett/case-types/<nøkkel>.yaml`), et steg i Neo
+  utenfor filene, eller et ønske til Neo, de to siste med `hvorfor`. Det finnes ingen egen sporingsfil.
 - **Spesifikasjonen står i `design/`,** og et avvik fra mønstrene står der med regelens id og grunnen (`avvik`,
   `grunn`), og meldes ikke på nytt.
 - **Konfigen er Neos format, uendret:** én fil per objekt i `oppsett/<mappa for typen>/`. Om innholdet er gyldig,
