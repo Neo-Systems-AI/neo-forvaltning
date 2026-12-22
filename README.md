@@ -70,8 +70,8 @@ Versjonen står i `check/package.json` (`node sjekk.mjs --versjon`). Når en ny 
 taggen `sjekk-v<versjon>`, og malen bytter til den i en PR med
 `node scripts/las-malen.mjs <malen> sjekk-v<versjon>`, som skriver taggen og sha256 i begge filene og prøver dem.
 Malen henter sjekken fra taggen og kontrollerer sha256, så
-en tag som flyttes, stopper i stedet for å gi en annen sjekk. Det er slik fordi kunderepoene ligger på GitHub
-Enterprise og dette repoet på github.com, og et kall på tvers ikke kan bruke en action fra dette repoet:
+en tag som flyttes, stopper i stedet for å gi en annen sjekk. Det er slik fordi et kunderepo kan ligge på en annen
+GitHub-vert enn dette repoet (kundens GitHub Enterprise), og et kall på tvers ikke kan bruke en action herfra:
 
 ```yaml
 - name: Hent sjekken

@@ -15,11 +15,16 @@ gjennom MCP. Svarene går ikke gjennom modellen, og den samme kommandoen virker 
 
 Hopp over dette når repoet finnes.
 
-Repoet lages som en kopi av malens filer, ikke med «Use this template»: malen ligger på github.com og repoet på
-GitHub Enterprise.
+Pluginene installeres fra markedsplassen på github.com, i personens egen Claude Code. Repoet ligger der den som eier
+det, har sin GitHub: kundens egen organisasjon, på github.com eller på kundens GitHub Enterprise. Har ikke kunden en
+organisasjon ennå, ligger repoet hos forvalteren, med tilgang for kunden, og flyttes til kundens organisasjon når den
+finnes (GitHub flytter historikken, PR-ene og tilgangene med). `forvalter` i `kunde.yaml` sier hvem det er.
 
-1. **En org-admin** lager et tomt, privat repo i organisasjonen (kundens, eller vår for standardløsninger), uten
-   README, lisens eller `.gitignore`.
+Repoet lages som en kopi av malens filer, ikke med «Use this template», fordi malen og repoet kan ligge på ulike
+GitHub-verter.
+
+1. **En org-admin** i organisasjonen der repoet skal ligge, lager et tomt, privat repo uten README, lisens eller
+   `.gitignore`. Agenten gir lenken til siden og navnet repoet skal ha.
 2. Kopier malens filer inn, uten historikken:
 
    ```bash

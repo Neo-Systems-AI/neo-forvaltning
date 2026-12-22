@@ -15,7 +15,7 @@ og rettingene, og en ny runde, til en runde er ren.
 
 | # | Skill | Spørsmålet | Fra → til | Personen avgjør |
 |---|---|---|---|---|
-| — | `forvaltning:oppstart` | Er repoet klart? | Malen → et repo på GHE, med sandkassen og produksjonen | Typen og kunden |
+| — | `forvaltning:oppstart` | Er repoet klart? | Malen → et repo i kundens GitHub-organisasjon (eller hos forvalteren til kunden har en), med sandkassen og produksjonen | Typen og kunden |
 | 01 | `solution:01-research-organisation` | Hva er felles for løsningene? | → `felles/kilder` og `felles/forstaelse`: kunden i et kunderepo, målgruppen og feltet i et repo for standardløsninger | Spørsmålene |
 | 02 | `solution:02-research-process` | Hvordan går prosessen, og hva sier hjemmelen? | En idé → `kilder` og `forstaelse` | Avvikene i forståelsen |
 | 03 | `solution:03-write-requirements` | Hva må holde? | → `krav` | Kravene |
