@@ -45,7 +45,7 @@ export function expand(data, navn) {
 // En rad for en nøkkel i hvelvet. Om den står der, sier /forvaltning:nokler; her er den bare satt når hvelvet er det.
 const keyRow = (data, n, doc, { valgfri = false, fil = false } = {}) => {
   const hv = typeof data?.hvelv === "string" && /^[A-Za-z0-9-]{3,24}$/.test(data.hvelv);
-  return { path: `nøkkel ${n}`, nokkel: n, value: hv ? `${data.hvelv}/${n}` : undefined, source: hv ? "hvelvet" : "usatt", required: !valgfri, valgfri, fil, ok: hv || valgfri, doc: hv ? doc : `${doc}. hvelv er ikke satt i config-fila` };
+  return { path: `nøkkel ${n}`, nokkel: n, value: hv ? `${data.hvelv}/${data.nokkelPrefiks ? `${data.nokkelPrefiks}--` : ""}${n}` : undefined, source: hv ? "hvelvet" : "usatt", required: !valgfri, valgfri, fil, ok: hv || valgfri, doc: hv ? doc : `${doc}. hvelv er ikke satt i config-fila` };
 };
 
 // Neo per miljø, for en plugin som snakker med Neo. Gjennom MCP er MCP-serveren påkrevd. Med skript (`neoApi`) er

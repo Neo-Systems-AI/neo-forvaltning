@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./argumenter.mjs";
 import { environment, load, miljo, neo, resolve } from "./neo-config.mjs";
 import { gyldigFnr, gyldigOrgnr, maskFnr } from "./fnr.mjs";
-import { azEnv, envName, nokkel, names, secretValues } from "./nokler.mjs";
+import { azEnv, envName, iHvelvet, nokkel, names, prefiks, secretValues } from "./nokler.mjs";
 import { basic, call, redact, report } from "./http.mjs";
 import { assertion, klient, loadKey, token, tokenFor } from "./maskinporten.mjs";
 
@@ -94,6 +94,24 @@ test("en nøkkel hentes fra hvelvet med det faste navnet, én gang per kjøring,
   assert.ok(secretValues([], { env: {} }).includes("verdi"), "det som er hentet, sladdes");
   assert.equal(azEnv({}).AZURE_CONFIG_DIR.endsWith(".azure"), true);
   assert.deepEqual([...names(data, { exec: () => '["a--b","c--d"]', env: {} })], ["a--b", "c--d"]);
+});
+
+test("et delt hvelv: repoets nøkler står med prefikset, og pluginene og CI bruker det samme navnet som før", () => {
+  const data = { hvelv: "kv-delt", nokkelPrefiks: "demo" };
+  const calls = [];
+  const exec = (cmd, args) => (calls.push(args), "verdi\n");
+  assert.equal(iHvelvet(data, "neo--sandkasse-klient"), "demo--neo--sandkasse-klient");
+  assert.equal(iHvelvet({ hvelv: "kv-kunde" }, "neo--sandkasse-klient"), "neo--sandkasse-klient", "uten prefiks er navnet det faste");
+  assert.equal(nokkel(data, "neo--delt-t", { exec, env: {} }), "verdi");
+  assert.ok(calls[0].includes("demo--neo--delt-t"), "hentes under navnet med prefikset");
+  assert.equal(nokkel(data, "neo--delt-ci-t", { exec: () => assert.fail("ikke hvelvet"), env: { NEO_DELT_CI_T: "fra-ci" } }), "fra-ci", "CI bruker navnet uten prefiks");
+  const liste = () => '["demo--neo--sandkasse-klient","neo--sandkasse-klient","annen--neo--sandkasse-klient"]';
+  assert.deepEqual([...names(data, { exec: liste, env: {} })], ["neo--sandkasse-klient"], "bare repoets egne, uten prefikset");
+  assert.throws(() => prefiks({ nokkelPrefiks: "Demo_" }), /nokkelPrefiks .* er et kort navn for repoet/);
+  const borte = () => {
+    throw Object.assign(new Error("x"), { stderr: "ERROR: (SecretNotFound) x" });
+  };
+  assert.throws(() => nokkel(data, "neo--borte-t", { exec: borte, env: {} }), /Fikk ikke hentet nøkkelen demo--neo--borte-t fra kv-delt/);
 });
 
 test("fødselsnummer: gyldige kontrollsifre og de personen har gitt maskeres; saksnumre og beløp står", () => {

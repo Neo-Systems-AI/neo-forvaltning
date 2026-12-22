@@ -93,6 +93,7 @@ test("config-fila: version 1 med sandkasse og produksjon under neo.byEnv, hvelve
     ".claude/neo.config.json": JSON.stringify({
       version: 2,
       hvelv: "<hvelv>",
+      nokkelPrefiks: "Demo",
       neo: { url: "https://neo.test", org: "o", mcpServer: "neo-dev", environments: ["sandkasse", "test"], byEnv: { sandkasse: { url: "https://<neo-adresse>", apiClient: { clientId: "<klient-id>", clientSecret: { $env: "NEO_K", kilde: "azure-keyvault:kv/neo" } } }, annen: {} } },
       fiks: { passord: "hemmelig", nokkel: { $env: "X" }, hemmeligheter: { ok: { $env: "OK", kilde: "azure-keyvault:kv/ok" } } },
       documaster: { klient: { hemmeligheter: "abc" } },
@@ -109,6 +110,7 @@ test("config-fila: version 1 med sandkasse og produksjon under neo.byEnv, hvelve
     ".claude/neo.config.json: neo.byEnv.sandkasse.apiClient.clientSecret: Nøklene ligger bare i hvelvet, med faste navn som pluginene bestemmer, og config-fila sier bare hvilket hvelv (hvelv). Ta den bort, og legg nøkkelen inn med /forvaltning:nokler (neo--sandkasse-klient)",
     ".claude/neo.config.json: neo.environments har ikke produksjon. Miljøene er sandkasse og produksjon: legg det til",
     ".claude/neo.config.json: neo.url, neo.org, neo.mcpServer står rett under neo. Miljøene står under neo.byEnv.<miljø> med mcpServer og url, og org-en er miljøet. Flytt dem dit, slik malen viser",
+    ".claude/neo.config.json: nokkelPrefiks er et kort navn for repoet i et delt hvelv (små bokstaver, tall og bindestrek), ikke \"Demo\"",
     ".claude/neo.config.json: version må være 1: versjon 2 hadde ett miljø (neo.url, neo.org, neo.mcpServer). Nå er det sandkasse og produksjon under neo.byEnv. Sett version: 1, i formen malen har",
   ]);
   assert.deepEqual(msgs(f, "config", "warn"), [
