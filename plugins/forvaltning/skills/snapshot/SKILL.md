@@ -25,7 +25,8 @@ Neo skriver filene selv (`GET /api/config/export`). Formen, nøklene og pekerne 
    hvilken adresse det hentet fra.
 2. Feiler det:
    - **Neo kan ikke skrive oppsettet som filer** (to oppgavemal-sett med samme navn, en peker uten nøkkel): ingenting
-     skrives. Vis problemene til personen; de rettes i Neo, og så tas snapshotet på nytt.
+     skrives. Agenten retter dem i sandkassen med brukerens innlogging, og tar snapshotet på nytt. Gjelder det
+     produksjonen, vis problemene til personen.
    - **Maskinklienten mangler eller avvises:** se `/forvaltning:env` og `node … konfig.mjs token`.
 3. Filene og `ikke-med.md` committes, med meldingen `snapshot: <miljø> <dato>`.
 4. Si kort hva som er endret siden forrige snapshot (`git diff --stat`). En endring som er gjort i Neo og ikke gjennom

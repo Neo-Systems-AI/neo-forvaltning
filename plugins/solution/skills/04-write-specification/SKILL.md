@@ -41,7 +41,7 @@ En sakstype uten behandling (en logg, en kø som fordeles videre) har ingen veiv
 | Sakene og variantene | Hva er én sak, og hva skiller variantene: én sakstype med et variantfelt, eller flere sakstyper? |
 | Kanalene | Hvordan kommer saken inn (skjema, e-post, Altinn, et annet system), og hvordan går svar og dialog ut? |
 | Delingen av arbeidet | Hva gjør flyten, hva forbereder agenten, og hva avgjør et menneske, steg for steg? |
-| Integrasjonene | Hvilke systemer løsningen snakker med, hva den trenger fra hvert, og hvilke steg et menneske må gjøre for å koble dem til |
+| Integrasjonene | Hvilke systemer løsningen snakker med, hva den trenger fra hvert, og hvilke steg som må gjøres for å koble dem til, og av hvem |
 | Det felles | Hva som hører hjemme i `felles/` fordi flere løsninger bruker det: felt, statussett, innboks-tagger, KI for hele org-en, team og roller, tilgang, skrivereglene, innsikten |
 
 ## Slik gjør du det
@@ -56,9 +56,10 @@ En sakstype uten behandling (en logg, en kø som fordeles videre) har ingen veiv
 4. **Sjekk det som finnes.** Finnes en standardløsning fra Neo for prosessen, er den utgangspunktet: tilpass den, og
    bygg bare det som skiller kunden. En løsning som bygger på en standard, er en full kopi av filene med versjonen
    notert: Neo krever hele fila. Finnes noe i `felles/` alt, brukes det.
-5. **Bestill menneskestegene nå.** For hver integrasjon: det et menneske må gjøre før løsningen kan prøves (en klient
-   i Maskinporten, et scope som velges i et annet system, en rolle eller tilgang hos leverandøren, en nøkkel i hvelvet,
-   et abonnement), hvem som kan gjøre det, og hva som beviser at det er gjort. Kommer de fram først i runden, stopper
+5. **Bestill menneskestegene nå.** For hver integrasjon: det som må gjøres før løsningen kan prøves (en klient i
+   Maskinporten, et scope som velges i et annet system, en rolle eller tilgang hos leverandøren, en nøkkel i hvelvet,
+   et abonnement), hvem som gjør det, og hva som beviser at det er gjort. Et menneske gjør bare det som krever en ekte
+   identitet, en hemmelighet eller brukerens ja; resten gjør agenten selv. Kommer de fram først i runden, stopper
    løkka der. Team og roller i Neo er miljø, ikke konfig: spesifikasjonen sier hvilke som trengs og hva de skal kunne.
 6. **Ta valgene** med det kravene og mønstrene sier, og skriv grunnen. Et valg som bryter en grunnregel, sier hvorfor.
    Det som er usikkert, skrives som en hypotese testplanen prøver, ikke som et spørsmål som stopper arbeidet.
@@ -88,15 +89,15 @@ En sakstype uten behandling (en logg, en kø som fordeles videre) har ingen veiv
   `kilder/` eller `forstaelse/`. Et felles valg bygger på kravene i `felles/krav/`, som viser til forståelsen i en
   løsning.
 - **Neos standard holder** der kravene ikke sier noe annet. Et avvik fra standarden er et valg som skal begrunnes.
-- **Det som ikke har en form i Neo, finnes ikke i repoet.** Et steg et menneske gjør i Neo, står i kravet det
-  oppfyller (`blir: { steg, hvorfor }`), ikke i en egen fil.
+- **Det som ikke har en form i Neo, finnes ikke i repoet.** Et steg i Neo utenfor filene står i kravet det
+  oppfyller (`blir: { steg, hvorfor }`), ikke i en egen fil. I sandkassen gjør agenten det med brukerens innlogging.
 - **Ikke spekuler i hva Neo kan.** Er du usikker på om Neo har noe, sjekk det i miljøet eller dokumentasjonen, eller
   skriv det som en hypotese.
 
 ## Personen avgjør
 
 Det bare kunden kan avgjøre, og det som ikke kan gjøres om: grunnlaget, kanalene ut til innbyggerne, og menneskestegene
-hos kunden. Resten avgjøres i løkka, med funnene og bevisene fra rundene.
+hos kunden som krever en ekte identitet, en hemmelighet eller kundens ja. Resten avgjøres i løkka, med funnene og bevisene fra rundene.
 
 ## Ferdig når
 

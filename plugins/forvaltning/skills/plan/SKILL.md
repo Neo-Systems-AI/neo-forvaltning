@@ -50,7 +50,7 @@ endringene, `unchanged`, eller `rejected` med grunnene. Rett fila til den ikke e
    Skriptet sender alle filene i ett kall, spør hva sandkassen har uten fil, og skriver `<reportsDir>/plan-<miljø>.md`
    og `.json`, i rekkefølgen Neo skriver filene. Exit 1 betyr at minst én fil er avvist; grunnen står i planen. En fil
    i en mappe Neo ikke kjenner, er avvist: flytt den; beskriver den noe som
-   gjøres for hånd, hører det til kravet som et steg (`blir: steg`).
+   gjøres i Neo utenfor filene, hører det til kravet som et steg (`blir: steg`).
 2. Skriv over planen, i klartekst og per sakstype: hva endres, hvorfor (lenke til kravet eller saken), og hva
    saksbehandlerne vil merke.
 3. Commit `plan-<miljø>.md` og `plan-<miljø>.json`, og legg planen i PR-beskrivelsen. Godkjenningen av PR-en er kundens
@@ -60,7 +60,8 @@ endringene, `unchanged`, eller `rejected` med grunnene. Rett fila til den ikke e
 
 - **ny / endret / uendret / avvist:** Neo sitt svar per fil. En endring viser feltet, verdien før og etter.
 - **Blir stående i Neo:** det fila har fjernet, men som Neo ikke fjerner (statuser, felt og koblinger på en
-  sakstype). Det er alltid et spørsmål til kunden: skal det fjernes for hånd i Neo?
+  sakstype). Det er alltid et spørsmål til kunden: skal det fjernes? Etter et ja fjerner agenten det i sandkassen
+  med brukerens innlogging, og tar snapshot etterpå.
 - **Skrives etter sakstypene:** et nytt oppgavemal-sett med steg som venter på en sakstype som kobler det.
 - **Ikke styrt fra repoet:** det som finnes i sandkassen uten en fil her. Gjennomføringen rører det ikke.
 

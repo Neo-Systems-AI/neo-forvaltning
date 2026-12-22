@@ -37,7 +37,7 @@ personaen. Samme persona brukes i alle løsningene; lag en ny bare når en rolle
 
 **Claude har ingen egen konto.** Den bruker tre kanaler: maskinklienten mot API-et, Neo sin MCP-server med den samme
 klienten, og brukerens egen innlogging i nettleseren. En persona i Neo er derfor brukeren selv, innlogget med rollen
-personaen har. En rolle brukeren ikke har, er noe et menneske setter opp i Neo før runden, og testplanen sier det. I
+personaen har. En rolle brukeren ikke har, setter agenten opp i sandkassen etter brukerens ja, og testplanen sier det. I
 kanalene inn (Altinn, ID-porten) logger agenten inn selv med de syntetiske identitetene, og bare i testmiljøene.
 
 ## Testplanen
