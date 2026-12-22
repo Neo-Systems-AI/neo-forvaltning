@@ -72,6 +72,10 @@ kunden tar dem i bruk fra katalogen.
   veiviser, lager strømmer og andre objekter som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
   endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet. I
   produksjonen promoterer kundens org-admin.
+- **Et menneskesteg er ferdig forberedt.** Må brukeren gjøre noe, gir agenten det så langt den kommer: kommandoen som
+  skal kjøres, lenken rett til siden, verdiene som skal inn, og hvordan det sjekkes at det er gjort. Har agenten tilgang
+  til ressursen, lager den resten selv. Imens fortsetter den med det som ikke venter på steget, så brukeren aldri stopper
+  løkka. Før et steg gis til brukeren, prøver agenten kanalene sine.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 
