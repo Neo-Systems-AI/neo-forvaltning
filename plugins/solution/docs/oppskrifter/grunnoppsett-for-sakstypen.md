@@ -16,7 +16,8 @@ eller et møte med agenda. Da kommer [Runde med tildeling](runde-med-tildeling.m
 
 ## Klossene
 
-Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen som setter dem sammen → (veiviseren).
+Veiviseren som saksbehandlerens vei → statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal, så hvert steg har
+det det trenger → sakstypen som setter dem sammen, med veiviseren.
 
 - Sakstypen med statusløpet og agentverktøyene
 - Feltene, med variantfeltet og utfallsfeltet
@@ -37,7 +38,12 @@ Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen so
    Regler: `../monstre/00-navn-pakking-og-versjoner.md#navn-er-nokkelen`, `../monstre/01-sakstype.md#navn-og-slug`,
    `../monstre/05-felt-og-saksdata.md#prefiks-per-sakstype`
    Blir: `design/`
-3. **Lag statusløpet.** Bestem statusnavnene først og hold dem stabile. Statusene er tilstander, ikke arbeid; gruppene er
+3. **Tegn veiviseren.** Stegene saksbehandleren går gjennom fra saken kommer inn til den er avgjort, og hva hun leser,
+   gjør og fører på hvert. Det research og datakartet fant, står i stegene der det brukes. Delene under bygges så
+   hvert steg har det det leser fra.
+   Regler: `../monstre/03-veiviser.md#nar-veiviser`, `../monstre/03-veiviser.md#steg-er-en-jobb`
+   Blir: `design/`
+4. **Lag statusløpet.** Bestem statusnavnene først og hold dem stabile. Statusene er tilstander, ikke arbeid; gruppene er
    fasene; hver status har en kategori. Ta med vedtaksstatusen og ventestatusen nå, selv om de bygges ut i andre
    oppskrifter. Ventestatusen etter vedtaket, mens klagefristen løper, står i
    [Vedtak med begrunnelse](vedtak-med-begrunnelse.md).
@@ -48,7 +54,7 @@ Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen so
    `../monstre/02-status.md#beskrivelse-sier-hva-som-er-sant`, `../monstre/02-status.md#fire-farger`,
    `../monstre/02-status.md#en-vedtaksstatus`, `../monstre/02-status.md#en-ventestatus`
    Blir: `oppsett/case-types/`
-4. **Lag feltene.** Still spørsmålene i «Kortversjonen» i `../monstre/05-felt-og-saksdata.md`: part, relasjonsfelt,
+5. **Lag feltene.** Still spørsmålene i «Kortversjonen» i `../monstre/05-felt-og-saksdata.md`: part, relasjonsfelt,
    saksfelt eller saksdata. Lag valgene med nøkkel og etikett før variantfeltet og utfallsfeltet.
    Regler: `../monstre/05-felt-og-saksdata.md#parten-er-sakspart`, `../monstre/12-visninger.md#kolonne-krever-saksfelt`,
    `../monstre/05-felt-og-saksdata.md#nokkel-og-etikett`, `../monstre/05-felt-og-saksdata.md#velg-felttype`,
@@ -57,7 +63,7 @@ Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen so
    `../monstre/01-sakstype.md#variant-styrer-bare-oppgaver`,
    `../monstre/05-felt-og-saksdata.md#standardverdi-pa-bindingen`, `../monstre/05-felt-og-saksdata.md#ki-forslag-med-vilje`
    Blir: `oppsett/custom-fields/`
-5. **Lag saksdatamalene.** Én for grunnlaget som kommer inn, én for vurderingen. Del en mal bare når den bærer en plikt.
+6. **Lag saksdatamalene.** Én for grunnlaget som kommer inn, én for vurderingen. Del en mal bare når den bærer en plikt.
    Regler: `../monstre/05-felt-og-saksdata.md#fakta-og-vurdering-hver-sin-mal`,
    `../monstre/05-felt-og-saksdata.md#modus-etter-hvem-som-fyller`,
    `../monstre/05-felt-og-saksdata.md#en-vurderingsmal-per-sakstype`,
@@ -67,7 +73,7 @@ Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen so
    `../monstre/05-felt-og-saksdata.md#varsel-for-den-som-fyller-ut`,
    `../monstre/00-navn-pakking-og-versjoner.md#navn-innholdet-forst`
    Blir: `oppsett/case-data-templates/`
-6. **Skriv behandlingsregelen.** Én per sakstype, med faste seksjoner, arbeidsdelingen og variantene som seksjoner.
+7. **Skriv behandlingsregelen.** Én per sakstype, med faste seksjoner, arbeidsdelingen og variantene som seksjoner.
    Skrivereglene og målformen står i én delt instruks.
    Regler: `../monstre/08-instrukser.md#instruks-en-behandlingsregel`, `../monstre/08-instrukser.md#instruks-arbeidsdeling`,
    `../monstre/08-instrukser.md#instruks-varianter-som-seksjoner`, `../monstre/08-instrukser.md#instruks-kilde-per-punkt`,
@@ -75,7 +81,7 @@ Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen so
    `../monstre/08-instrukser.md#instruks-delt-eller-egen`, `../monstre/16-skriving.md#malform-ett-sted`,
    `../monstre/16-skriving.md#skrivereglene-i-en-delt-instruks`
    Blir: `oppsett/instructions/`
-7. **Lag oppgavemalen.** Den krever statusløpet (steget) og behandlingsregelen, som oppgavene viser til. Avgjøres
+8. **Lag oppgavemalen.** Den krever statusløpet (steget) og behandlingsregelen, som oppgavene viser til. Avgjøres
    varianten inne i saken, lages oppgavene for den senere.
    Regler: `../monstre/06-oppgaver.md#oppgave-mal-finnes`, `../monstre/06-oppgaver.md#oppgave-ett-sett-per-sakstype`,
    `../monstre/00-navn-pakking-og-versjoner.md#navn-oppgavesett`, `../monstre/06-oppgaver.md#oppgave-steg`,
@@ -85,12 +91,12 @@ Statusløp, felt, saksdatamaler, behandlingsregel og oppgavemal → sakstypen so
    `../monstre/06-oppgaver.md#oppgave-milepael`, `../monstre/06-oppgaver.md#oppgave-ansvarlig-tom`,
    `../monstre/06-oppgaver.md#oppgavestatus-kategorien-teller`
    Blir: `oppsett/task-template-sets/`
-8. **Sett sammen sakstypen.** Knytt delene, gi agenten verktøyene kildene krever, og kart bare når saken avgjøres på
+9. **Sett sammen sakstypen.** Knytt delene, gi agenten verktøyene kildene krever, og kart bare når saken avgjøres på
    kart.
    Regler: `../monstre/01-sakstype.md#sakstypen-er-montasjen`, `../monstre/01-sakstype.md#agentens-verktoy-etter-kildene`,
    `../monstre/01-sakstype.md#kartlag-med-et-sporsmal`
    Blir: `oppsett/case-types/`
-9. **Vurder en veiviser til slutt**, bare når saken har et fast løp med mye på.
+10. **Bygg veiviseren**, og hold hver del mot den: hver del har en plass i et steg.
    Regler: `../monstre/03-veiviser.md#visning-ikke-saksbehandling`, `../monstre/03-veiviser.md#nar-veiviser`
    Blir: `oppsett/case-wizards/`
 

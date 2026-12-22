@@ -9,7 +9,7 @@ En løsning trenger konfig og data for å kunne testes. Datakartet sier hva data
 for hvert scenario, hva som må finnes, hvor det kommer fra, og hvor det er hull. Det er grunnlaget for en plan over hva
 som kan bruke ekte data, og hva som må lages eller mockes.
 
-**Inn:** forståelsen, kravene og scenarioene i løsningen, og designet for kanalene. **Ut:**
+**Inn:** forståelsen, kravene og scenarioene i løsningen, og kanalene saken kan komme inn gjennom. **Ut:**
 `losninger/<losning>/data/datakart.md`. Formen står i README.md i `data/`.
 
 ## Verden har et tidspunkt

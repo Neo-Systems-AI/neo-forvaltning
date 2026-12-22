@@ -1,0 +1,93 @@
+---
+name: 08-prepare-test-run
+description: Gjør klar en runde for en løsning i Neo - konfigversjonen som skal testes gjennomført i sandkassen (kundens testrigg), nullpunktet skrevet i endringens resultater med sha-en, kanalene Claude bruker (maskinklienten mot API og MCP, og brukerens egen innlogging i nettleseren) prøvd, hvert signal koblet til eller sagt fra om, integrasjonene og menneskestegene sjekket, og sandkassen holdt stille. Bruk når testplanen er skrevet og en konfigversjon skal prøves, før hver runde i løkka.
+---
+
+# Gjør klar runden
+
+En runde er bare verdt noe hvis den kan sammenlignes med neste, og hvis det som ikke ble sett, er sagt. Dette steget
+gjør sandkassen klar og skriver nullpunktet, så runden starter likt og ingen tror noe var friskt fordi ingen så på det.
+
+**Utgangspunktet er at kunden ikke klarer noe selv.** Agenten gjør alt den kan gjennom tre kanaler: maskinklienten mot
+Neo sitt API, Neo sin MCP-server med den samme klienten, og brukerens egen innlogging i nettleseren. Den lager ingen
+egne kontoer og ber aldri om et passord. Det som står igjen for et menneske, er bare det som krever en ekte identitet
+eller en rett bare kunden har, og det sies før runden.
+
+**Inn:** testplanen, spesifikasjonen, endringens mappe (`losninger/<losning>/push/<endringen>/`) og forrige runde.
+**Ut:** nullpunktet, øverst i en ny seksjon i `resultater.md` i endringens mappe.
+
+## 1. Konfigversjonen
+
+Det som testes, er en konfigversjon: commiten som er gjennomført i sandkassen. Sandkassen er kundens testrigg.
+
+- **I løkka** gjennomfører agenten konfigen fra endringens gren til sandkassen, og merger først når en runde er ren.
+  `main` er det som er godkjent, og bare kundens org-admin promoterer fra sandkassen til produksjonen.
+- **Ta et snapshot før planen,** og ta det som er endret i Neo siden sist, inn i endringen. Planen sender alle filene og
+  ville ellers satt det tilbake.
+- **Ikke åpne en flyt i editoren mellom planen og gjennomføringen.** Editoren lagrer flyten når et steg eller en
+  nedtrekksliste åpnes, og gjennomføringen stopper da fordi planen ikke er den som ble laget.
+- **En aktiv flyt som skriver i saker, kan ikke skrives med token.** Neo avviser fila i planen. Et menneske gjør flyten
+  inaktiv i sandkassen før planen, og aktiverer den igjen etter gjennomføringen. Si det som et menneskesteg før runden.
+- **Sha-en står øverst i nullpunktet,** så funnene kan knyttes til akkurat den konfigen. Sjekk etter gjennomføringen at
+  snapshotet er likt repoet på den commiten for løsningens filer. Er det ikke likt, er det et funn før runden starter.
+
+## 2. Nullpunktet
+
+- **Konfigversjonen:** sha-en, og at snapshotet er likt.
+- **Neo:** versjonen sandkassen viser, så runden kan sammenlignes med neste.
+- **Appene i kanalene:** versjonen av hver app saken kommer inn gjennom (for eksempel Altinn-appen i testmiljøet).
+- **Kjøringene:** den siste kjøringen av hver flyt runden går gjennom, så nye kjøringer kan skilles fra gamle.
+- **Testcasene:** hvilke som sendes, og hvilke saker som finnes fra før og kan forvirre.
+
+## 3. Signalene og kanalene
+
+Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal som ikke kan hentes, er aldri grønt.
+
+| Signalet | Kanalen | Det runden må vite |
+|---|---|---|
+| Konfigen, planen og avvisningene | Maskinklienten mot konfig-API-et (snapshot, plan, gjennomføring) | I bruk i hver endring |
+| Kjøringene steg for steg, med inndataene, utdataene og feilen | Neo-MCP-en (`list_workflow_executions`, `get_workflow_execution`) eller API-et med maskinklienten | Rutene tar token med `workflow:read`. Om klienten har scopet, prøves her |
+| Saken: feltene, saksdataene, partene og statushistorikken | Neo-MCP-en (`get_case`, `get_case_status_history`) eller API-et | Rutene tar token med `case:read`. Prøves her |
+| Inngangen: det søkeren sendte, og svaret fra registrene | Kanalens eget API (instansen i Altinn) og systemenes egne API-er, bare lesing | Sammenlign med det kjøringen fikk |
+| Skjermen og menneskelinsen | Brukerens innlogging i nettleseren, med rollen testplanen sier | Brukeren logger inn selv |
+| Å kjøre en flyt på nytt eller prøve et utkast | Bare brukerens innlogging i Neo | Maskinklienten kan ikke |
+| Det personen sier og gjør | Chatten | Føres ordrett |
+
+**Det Neo ikke viser kunden,** sies i nullpunktet, så ingen leser stillhet som grønt:
+
+- **Saken viser ikke at en kjøring har feilet.** Saken kan stå med halve dataene uten spor av at inntaket stoppet.
+  Kjøringen leses derfor i historikken etter hvert punkt som starter en.
+- **Feil i plattformen** (loggene og feilsporingen i Neo) ser bare Neo. Et funn som peker dit, går som et ønske til Neo
+  med kjøringens id.
+- **Neos egen validering** av en flyt («trenger konfig») sees i UI etter gjennomføringen, ikke i planen. Les den i
+  editoren uten å åpne stegene, eller i listen over flyter.
+
+## 4. Innloggingen
+
+- **I kanalene inn logger agenten inn selv,** med de syntetiske identitetene i personaene, og bare i testmiljøene. I
+  Altinn betyr det en syntetisk person fra Tenor med TestID i ID-porten sitt testmiljø. Agenten sender inn.
+- **I Neo bruker agenten brukerens innlogging.** Brukeren logger inn i nettleseren til Claude med rollen testplanen
+  sier. Har brukeren en annen rolle enn personaen (for eksempel administrator i stedet for saksbehandler), står det i
+  nullpunktet, og punktene som prøver tilgangen, er ikke prøvd.
+- **Feltene som fylles ut på forhånd** (mobil og e-post fra kontaktregisteret) tømmes før agenten skriver.
+
+## 5. Integrasjonene og menneskestegene
+
+- **Hver integrasjon runden går gjennom, svarer:** «Verifiser» eller «Hent status» i Neo, og et lesekall mot systemet.
+  En rød melding som ikke stemmer med det systemet selv sier, er et funn, ikke en stopp.
+- **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier.
+
+## 6. Sandkassen holdes stille
+
+Ingen endring i konfigen under runden, og ingen andre gjennomføringer. En retting venter til runden er ferdig.
+
+## Start
+
+Si hva som er klart, hvilke signaler som ikke kan hentes, hvilke punkter som krever et menneske, og hvilke som står på
+lista over det som ikke kan prøves i sandkassen. I løkka starter agenten runden selv. En runde der personen ser på,
+venter på «start test».
+
+## Ferdig når
+
+Nullpunktet står med sha-en, hvert signal er koblet til eller sagt fra om, integrasjonene svarer, og menneskestegene er
+gjort eller står som grunnen til at et punkt ikke kan prøves.
