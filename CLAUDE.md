@@ -27,6 +27,9 @@ committes, kan leses av alle.
   én gang, i README-en til `solution`. `check` stopper en henvisning til en annen skill, en dato, og en henvisning til
   en skill som ikke finnes, i alle filer.
 - **Ingen stille fallbacks:** mangler noe, sier skriptet hva og gir en feilkode.
+- **Hver versjon av malen tagges** `v<versjon>` på merge-commiten der `VERSION` endres, og `plugins/forvaltning/malen.json`
+  følger malen og sjekken den låser. `check` stopper når den er eldre, eller når versjonen på malens `main` ikke er
+  tagget. Rekkefølgen står i README-en, under «Versjonene av malen».
 - **Versjonen bumpes to steder** (`plugin.json` og `.claude-plugin/marketplace.json`), minor for noe nytt, patch for en
   fiks. Beskrivelsen står bare i `plugin.json`.
 - **Alt til `main` går gjennom PR** med `check` grønn, med merge commit.

@@ -8,7 +8,7 @@ sitt i [Neo](https://neosystems.ai), og for den som lager Altinn-skjemaer.
 
 | Plugin | Hva |
 |---|---|
-| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: starten fra null med trappa og maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, og sjekken av repoet |
+| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: starten fra null med trappa og maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, sjekken av repoet, og oppdateringen av repoet og pluginene (`forvaltning:oppdater`) |
 | [`solution`](./plugins/solution) | Løypa fra en idé til en løsning som er testet i UI og gitt til kunden: research, krav, design, konfig i Neos format i `oppsett/`, testene og funnene, og gjennomgangen av konfigen mot mønstrene |
 | [`monitoring`](./plugins/monitoring) | Flytene og kjøringene i et tidsvindu, og feilsøk av én kjøring |
 | [`data`](./plugins/data) | Spørsmål om sakene, bare lesing, med personopplysninger maskert |
@@ -106,6 +106,21 @@ node sjekk.mjs --versjon
 
 `--base` er det endringen sammenlignes med når sjekken ser at ingen lagret kilde er endret: grenen PR-en skal inn i,
 og `HEAD` før det finnes noe å sammenligne med. Uten basen er det rødt, ikke hoppet over.
+
+## Versjonene av malen
+
+Hver versjon av malen har taggen `v<versjon>` på merge-commiten i malen der `VERSION` endres. `/forvaltning:oppdater`
+slår sammen fra taggen repoet er på, så en versjon uten tag kan ikke tas inn. Den som merger en ny versjon av malen,
+tagger og pusher med en gang:
+
+```bash
+git tag -a v<versjon> -m "neo-forvaltning-mal <versjon>" <merge-commiten> && git push origin v<versjon>
+```
+
+Pluginen `forvaltning` sier i `plugins/forvaltning/malen.json` hvilken versjon av malen og sjekken den er laget for.
+Hooken ved starten av økta og trappa holder et kunderepo mot dem. `scripts/check.mjs` stopper når de er eldre enn det
+malen har på `main`, og når versjonen på `main` ikke er tagget. Rekkefølgen er derfor: merge malen, tag den, og merge
+så PR-en her med `malen.json` og `forvaltning` bumpet.
 
 ## Hva som ligger her, og hva som ikke gjør det
 

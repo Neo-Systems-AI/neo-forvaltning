@@ -39,6 +39,9 @@ Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 
 Er trappa grønn, går start videre til intervjuet som mangler, så første seier og veivalget.
 
+**Finnes repoet fra før,** og trinn 3 har noe gult (en plugin som ikke står i installasjonslista, eller pluginene, malen eller sjekken er bak), vis det, og foreslå
+`/forvaltning:oppdater` før arbeidet fortsetter.
+
 ## Personen
 
 Spør først hvem personen er, før noe annet: rollen, og hva hen kan fra før (Claude Code, GitHub, terminalen, Neo,

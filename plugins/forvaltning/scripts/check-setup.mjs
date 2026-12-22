@@ -6,7 +6,8 @@
 //
 //   1. Verktøyene                 git, gh, node og az
 //   2. Innloggingene              gh mot verten der repoets origin ligger, og Neo i nettleseren
-//   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, og forvaltning og solution på
+//   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, forvaltning og solution på,
+//                                 og det som er bak (gult): pluginene og repoet mot pluginen
 //   4. Maskinklienten og nøklene  hvelvet, sandkassen, maskinklienten, az i tenanten til hvelvet, nøklene i hvelvet
 //                                 (bare navn), og et token
 //   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
@@ -26,6 +27,7 @@ import { CONFIG, environments, get, load, neo, repoRoot } from "./lib/neo-config
 import { az, iHvelvet, names } from "./lib/nokler.mjs";
 import { apiSettings, neoToken } from "./lib/neo-api.mjs";
 import { readKunde } from "./sjekk.mjs";
+import { avvik, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
 
 export const MARKET = "neo-forvaltning";
 // Skriptet nøklene legges inn med, med absolutt sti, så kommandoen kan limes rett inn i en terminal.
@@ -138,6 +140,8 @@ export function report(root, { data, plugins = enabled(root) } = {}) {
 export const OK = "ok";
 export const ROD = "rod";
 export const START = "start";
+// Gult er noe som er bak, ikke noe som stopper: trinnet står grønt, og raden sier hva som oppdaterer.
+export const GUL = "gul";
 
 // Pluginene som går gjennom MCP med personens innlogging, og dem løypa består av. Resten er plugins for et system.
 const MCP_PLUGINS = ["monitoring", "data"];
@@ -162,6 +166,15 @@ export const PROBE = {
   keyNames: (data) => names(data),
   token: (data) => neoToken(apiSettings(data)),
   node: () => process.versions.node,
+  // Pluginene som er installert, og versjonene i markedsplassen slik den ligger på maskinen. Uten nett.
+  plugins() {
+    const json = (args) => JSON.parse(execFileSync("claude", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }));
+    const m = json(["plugin", "marketplace", "list", "--json"]).find((x) => x.name === MARKET);
+    const marked = Object.fromEntries((readJson(join(m?.installLocation ?? "", ".claude-plugin", "marketplace.json"))?.plugins ?? []).map((x) => [x.name, x.version]));
+    return { liste: json(["plugin", "list", "--json"]), marked };
+  },
+  // Versjonene av malen og sjekken pluginen er laget for.
+  malen: () => pluginen(),
 };
 
 // Verten origin ligger på: github.com eller kundens GitHub Enterprise.
@@ -180,6 +193,30 @@ const subdirs = (dir) => {
     return [];
   }
 };
+
+// Versjonene i trinn 3, gule og med det som retter dem: en plugin som er på, men ikke står i installasjonslista, en
+// plugin bak markedsplassen, ulike versjoner i flere scopes, og repoet som ikke er i takt med pluginen.
+const REKKE = ["ikke-installert", "bak", "ukjent", "ulike"];
+function versjonene(root, plugins, p) {
+  const ut = [];
+  let inst = null;
+  try {
+    inst = p.plugins();
+  } catch (e) {
+    ut.push(row("Pluginene som er installert", GUL, { verdi: `claude plugin list svarte ikke: ${firstLine(e.stderr || e.message)}`, handling: "Sjekk at Claude Code er installert og at claude er på stien (claude --version)" }));
+  }
+  if (inst) {
+    const pf = pluginFunn({ liste: inst.liste, root, roots: rotene(root), paa: plugins, marked: inst.marked });
+    const funn = [...pf.funn].sort((a, b) => REKKE.indexOf(a.type) - REKKE.indexOf(b.type) || a.plugin.localeCompare(b.plugin));
+    for (const f of funn) ut.push(row(f.tekst, GUL, { handling: f.type === "ikke-installert" ? `claude plugin install ${f.plugin}@${MARKET} --scope project, og start Claude Code på nytt` : "/forvaltning:oppdater" }));
+    if (!funn.length && pf.rader.length) ut.push(row("Pluginene er oppdatert", OK, { verdi: [...new Set(pf.rader.map((r) => `${r.plugin} ${r.versjon}`))].join(", ") }));
+  }
+  const v = repoet(root);
+  const a = avvik(v, p.malen());
+  if (a) ut.push(row(a.retning === "repoet" ? "Repoet følger pluginen" : "Pluginen følger repoet", GUL, { verdi: `${a.hva === "mal" ? "malen" : "sjekken"}: repoet ${a.repo}, pluginen ${a.plugin}`, handling: "/forvaltning:oppdater" }));
+  else if (v.mal) ut.push(row("Repoet følger pluginen", OK, { verdi: `malen ${v.mal}${v.sjekk ? `, sjekken ${v.sjekk}` : ""}` }));
+  return ut;
+}
 
 // Trinnene i fast rekkefølge. Et trinn er rødt når en rad er rød, og neste handling er handlingen på den første røde.
 export async function trappa({ root = null, probe = {} } = {}) {
@@ -238,6 +275,7 @@ export async function trappa({ root = null, probe = {} } = {}) {
     plugins = enabled(root);
     const mangler = LOYPA.filter((x) => !plugins.includes(x));
     repo.push(mangler.length ? row("forvaltning og solution er på", ROD, { handling: `Legg ${mangler.map((x) => `"${x}@${MARKET}": true`).join(" og ")} under enabledPlugins i .claude/settings.json` }) : row("Pluginene er på", OK, { verdi: plugins.join(", ") }));
+    repo.push(...versjonene(root, plugins, p));
   }
   add("repo", "Repoet og pluginene", repo);
 
@@ -330,13 +368,13 @@ export async function trappa({ root = null, probe = {} } = {}) {
   return trinn;
 }
 
-const MERKE = { [OK]: "✅", [ROD]: "❌", [START]: "◻️" };
+const MERKE = { [OK]: "✅", [ROD]: "❌", [START]: "◻️", [GUL]: "⚠️" };
 
 export function render(trinn) {
   const out = ["# Trappa", ""];
   for (const t of trinn) {
     out.push(`${t.nr}. ${MERKE[t.status]} ${t.navn}`);
-    for (const r of t.rader) out.push(`   ${MERKE[r.status]} ${r.hva}${r.status === START ? ": sjekkes av start" : ""}${r.verdi ? ` (${r.verdi})` : ""}`);
+    for (const r of t.rader) out.push(`   ${MERKE[r.status]} ${r.hva}${r.status === START ? ": sjekkes av start" : ""}${r.verdi ? ` (${r.verdi})` : ""}${r.status === GUL ? ` → ${r.handling}` : ""}`);
     if (t.neste) out.push(`   → Neste: ${t.neste}`);
   }
   const forste = trinn.find((t) => t.status === ROD);
