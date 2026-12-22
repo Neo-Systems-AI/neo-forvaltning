@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { enabled, report, rows } from "./check-setup.mjs";
+import { enabled, host, render, report, rows, trappa } from "./check-setup.mjs";
 
 const repo = (files) => {
   const root = mkdtempSync(join(tmpdir(), "oppsett-"));
@@ -50,4 +51,123 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
   assert.equal(report(root, { data: annen, plugins: [] }).problems.length, 1, "ingen plugins er på");
   assert.deepEqual(report(root, { data: annen, plugins: ["forvaltning", "solution"] }).problems, [], "forvaltning og solution trenger ikke MCP-serveren");
   assert.match(report(root, { data: annen, plugins: ["monitoring"] }).problems[0], /MCP-serveren annen \(sandkasse\) står ikke i .mcp.json/);
+});
+
+// Trappa med verden byttet ut: verktøyene, innloggingene, hvelvet og Neo svarer det testen sier.
+const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], origin = "git@ghe.eksempel.test:kunde/oppsett.git", token = true } = {}) => {
+  const kall = [];
+  return {
+    kall,
+    probe: {
+      cmd: (name, args) => {
+        kall.push([name, ...args]);
+        if (mangler.includes(name)) return { ok: false, out: "ENOENT" };
+        if (name === "git" && args.includes("get-url")) return origin ? { ok: true, out: origin } : { ok: false, out: "No such remote" };
+        if (name === "gh" && args[0] === "auth") return ute.includes("gh") ? { ok: false, out: "not logged in" } : { ok: true, out: "  ✓ Logged in to ghe.eksempel.test account forvalter" };
+        return { ok: true, out: `${name} 1.0` };
+      },
+      az: (args) => (mangler.includes("az") ? { ok: false, out: "ENOENT" } : args[0] === "account" && ute.includes("az") ? { ok: false, out: "Please run az login" } : { ok: true, out: args[0] === "account" ? "forvalter@eksempel.test" : "2.80.0" }),
+      keyNames: () => new Set(nokler),
+      token: async () => {
+        if (!token) throw new Error("Neo avslo tokenet");
+        return { scope: "workflow:read" };
+      },
+      node: () => "22.1.0",
+    },
+  };
+};
+
+const ferdig = (extra = {}) => {
+  const root = repo({
+    ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true } },
+    ".claude/neo.config.json": { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test", apiClient: { clientId: "k" } }, produksjon: { url: "https://neo.test" } } } },
+    "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\ngodkjenner: { navn: G, github: g }\nforvalter: { navn: F, github: f }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n",
+    "felles/kilder/kilder.md": "| Id | Hva |\n|---|---|\n| E1 | Intervjuet ved start |\n",
+    ...extra,
+  });
+  execFileSync("git", ["init", "-q", root]);
+  return realpathSync(root);
+};
+
+test("trappa har trinnene i fast rekkefølge, og er grønn når alt er på plass; det skriptet ikke ser, sjekkes av start", async () => {
+  const v = verden();
+  const t = await trappa({ root: ferdig(), probe: v.probe });
+  assert.deepEqual(t.map((x) => [x.nr, x.id, x.status]), [
+    [1, "verktoy", "ok"],
+    [2, "innlogging", "ok"],
+    [3, "repo", "ok"],
+    [4, "maskinklient", "ok"],
+    [5, "mcp", "ok"],
+    [6, "kilder", "ok"],
+    [7, "systemer", "ok"],
+  ]);
+  assert.deepEqual(t.flatMap((x) => x.rader.filter((r) => r.status === "start").map((r) => r.hva)), ["Neo i nettleseren", "Koblingene til kildene"]);
+  assert.ok(v.kall.some((k) => k.join(" ") === "gh auth status --hostname ghe.eksempel.test"), "gh sjekkes mot verten der origin ligger");
+  assert.match(render(t), /Trappa er grønn/);
+});
+
+test("et rødt trinn har én neste handling, fra den første røde raden", async () => {
+  const t = await trappa({ root: ferdig(), probe: verden({ mangler: ["gh"], ute: ["az"] }).probe });
+  const by = Object.fromEntries(t.map((x) => [x.id, x]));
+  assert.equal(by.verktoy.status, "rod");
+  assert.match(by.verktoy.neste, /^Installer gh: https:\/\/cli\.github\.com/);
+  assert.match(by.innlogging.neste, /Installer gh først/);
+  assert.equal(by.maskinklient.neste, "az login først (trinn 2)");
+  assert.match(render(t), /Første røde trinn: 1\. Verktøyene/);
+  const ute = await trappa({ root: ferdig(), probe: verden({ ute: ["gh"] }).probe });
+  assert.equal(ute.find((x) => x.id === "innlogging").neste, "gh auth login --hostname ghe.eksempel.test");
+});
+
+test("node under 22 er rødt", async () => {
+  const v = verden();
+  const t = await trappa({ root: ferdig(), probe: { ...v.probe, node: () => "20.11.0" } });
+  assert.match(t[0].neste, /Node\.js 22/);
+});
+
+test("uten repo er trinn 3 rødt, og trinnene som bygger på det, sier det", async () => {
+  const t = await trappa({ root: null, probe: verden().probe });
+  const by = Object.fromEntries(t.map((x) => [x.id, x]));
+  assert.match(by.repo.neste, /\/forvaltning:start/);
+  assert.equal(by.maskinklient.neste, "Rett trinn 3 først");
+  assert.equal(by.kilder.status, "rod");
+  assert.equal(by.innlogging.rader[0].hva, "gh", "uten origin er det ingen vert å sjekke mot");
+});
+
+test("kunde.yaml fra malen, uten origin og uten kilder, er rødt med det som retter det", async () => {
+  const root = ferdig({ "kunde.yaml": "type: kunde\nkunde: { navn: Eksempel kommune }\ngodkjenner: { navn: G }\nforvalter: { navn: F }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n", "felles/kilder/kilder.md": "| Id | Hva |\n|---|---|\n" });
+  const t = await trappa({ root, probe: verden({ origin: null }).probe });
+  const by = Object.fromEntries(t.map((x) => [x.id, x]));
+  assert.match(by.repo.neste, /^git remote add origin/);
+  assert.equal(by.repo.rader.find((r) => r.hva === "kunde.yaml er fylt ut").verdi, "kunde.navn er ikke fylt ut");
+  assert.match(by.kilder.neste, /Intervjuet er den første kilden/);
+});
+
+test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avslår, er rødt", async () => {
+  const mangler = await trappa({ root: ferdig(), probe: verden({ nokler: [] }).probe });
+  const mk = mangler.find((x) => x.id === "maskinklient");
+  assert.equal(mk.rader.find((r) => r.hva === "Nøklene i hvelvet").verdi, "mangler neo--sandkasse-klient");
+  assert.match(mk.neste, /\/forvaltning:nokler/);
+  assert.ok(!mk.rader.some((r) => r.hva === "Neo godtar maskinklienten"), "uten nøkkelen spørres ikke Neo");
+  const avslatt = await trappa({ root: ferdig(), probe: verden({ token: false }).probe });
+  assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
+});
+
+test("MCP-koblingen trengs bare for monitoring og data; en integrasjon uten pluginen sin er rød", async () => {
+  const root = ferdig({
+    ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "monitoring@neo-forvaltning": true, "krr@neo-forvaltning": true } },
+    "integrasjoner/fiks/hos-kunden.md": "",
+  });
+  const t = await trappa({ root, probe: verden().probe });
+  const by = Object.fromEntries(t.map((x) => [x.id, x]));
+  assert.equal(by.mcp.status, "rod");
+  assert.match(by.mcp.neste, /neo\.byEnv\.sandkasse\.mcpServer/);
+  assert.ok(by.mcp.rader.some((r) => r.hva === "Innloggingen med /mcp" && r.status === "start"));
+  assert.deepEqual(by.systemer.rader.filter((r) => r.status === "rod").map((r) => r.hva), ["krr: krr.miljo", "krr: krr.klient", "Pluginen fiks"]);
+});
+
+test("verten origin ligger på, fra https og ssh", () => {
+  assert.equal(host("https://github.com/eier/repo.git"), "github.com");
+  assert.equal(host("git@kunde.ghe.example:eier/repo.git"), "kunde.ghe.example");
+  assert.equal(host("ssh://git@github.com/eier/repo"), "github.com");
+  assert.equal(host(""), null);
 });

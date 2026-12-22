@@ -8,7 +8,7 @@ sitt i [Neo](https://neosystems.ai), og for den som lager Altinn-skjemaer.
 
 | Plugin | Hva |
 |---|---|
-| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: oppstarten med maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, og sjekken av repoet |
+| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: starten fra null med trappa og maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, og sjekken av repoet |
 | [`solution`](./plugins/solution) | Løypa fra en idé til en løsning som er testet i UI og gitt til kunden: research, krav, design, konfig i Neos format i `oppsett/`, testene og funnene, og gjennomgangen av konfigen mot mønstrene |
 | [`monitoring`](./plugins/monitoring) | Flytene og kjøringene i et tidsvindu, og feilsøk av én kjøring |
 | [`data`](./plugins/data) | Spørsmål om sakene, bare lesing, med personopplysninger maskert |
@@ -47,10 +47,9 @@ Inngangen er [`docs/`](./docs/README.md): mønstrene for god konfig og oppskrift
 /plugin install forvaltning@neo-forvaltning
 ```
 
-Skal du forvalte oppsettet i Neo, start med et eget, privat repo fra malen
-[`neo-forvaltning-mal`](https://github.com/Neo-Systems-AI/neo-forvaltning-mal), i din egen organisasjon: en kopi av
-malens filer i et tomt repo, med første push av en org-admin. `/forvaltning:oppstart` viser hvordan, og skrur på
-resten av pluginene.
+Skal du forvalte oppsettet i Neo, kjør `/forvaltning:start`. Den fortsetter der du slapp, og fører deg fra null til et
+eget, privat repo fra malen [`neo-forvaltning-mal`](https://github.com/Neo-Systems-AI/neo-forvaltning-mal) i din egen
+organisasjon, med kildene koblet til, et snapshot av sandkassen forklart, og valget av hva som skal researches først.
 
 ## Sjekken av et kunderepo
 
@@ -61,7 +60,8 @@ henter den samme fila i en låst versjon. Malen har ingen egen kopi av logikken.
 Sjekken vurderer ikke innholdet i konfigfilene: den ser at filene i `oppsett/` og `snapshots/` er Neos filer
 (`apiVersion: neo-config/v1`, `kind` og `spec`), og Neo vurderer innholdet i planen. Den sjekker
 strukturen for typen i `kunde.yaml`, config-fila med sandkassen og produksjonen, kildene på endringen, påstandene i
-forståelsen, kravene og `blir`, personaene, testene og testplanen, og avvikene i `design/`.
+forståelsen og landskapet, kandidatene i landskapet, kravene og `blir`, personaene, testene og testplanen, og avvikene
+i `design/`.
 
 **En rød melding sier hva som er galt, og hva man gjør:** hvilken fil, hva regelen er, og hva som retter det (flytt,
 rett, legg inn, ta bort, eller kommandoen som gjør det). Den som bare ser PR-en, skal kunne rette det uten å lese koden.

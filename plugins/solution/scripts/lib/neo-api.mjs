@@ -20,7 +20,7 @@ export function apiSettings(data, miljo) {
   const url = get(data, `${base}.url`);
   const client = get(data, `${base}.apiClient`);
   if (typeof url !== "string" || !url.trim()) throw new Error(`${base}.url er ikke satt i .claude/neo.config.json. Se /forvaltning:env`);
-  if (!client || typeof client !== "object") throw new Error(`${base}.apiClient er ikke satt: maskinklienten skriptene kaller Neo med. Se /forvaltning:oppstart`);
+  if (!client || typeof client !== "object") throw new Error(`${base}.apiClient er ikke satt: maskinklienten skriptene kaller Neo med. Se /forvaltning:start`);
   if (typeof client.clientId !== "string" || !client.clientId) throw new Error(`${base}.apiClient.clientId er ikke satt`);
   if (client.clientSecret !== undefined) throw new Error(`${base}.apiClient.clientSecret skal ikke stå i fila: hemmeligheten er nøkkelen neo--${env}-klient i hvelvet. Ta den bort`);
   return { miljo: env, url: url.trim().replace(/\/+$/, ""), clientId: client.clientId, nokkel: `neo--${env}-klient`, data };

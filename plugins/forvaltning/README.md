@@ -5,12 +5,12 @@ Oppsettet i Neo som filer i et repo, endret med PR og godkjent av kunden. Brukes
 
 | Skill | Hva | Endrer Neo |
 |---|---|---|
-| `forvaltning:oppstart` | Setter opp repoet fra malen og maskinklienten i sandkassen, eller skrur på en plugin til | nei |
+| `forvaltning:start` | Den ene inngangen: fra null til et repo som virker, guidet. Fortsetter der personen slapp, med trappa som tilstand, intervjuer, forbereder menneskestegene, kobler til kildene, og ender med et snapshot forklart og veivalget | nei |
 | `forvaltning:snapshot` | Henter sandkassens oppsett som filer Neo skriver | nei |
 | `forvaltning:plan` | Neo prøver alle filene samlet i sandkassen uten å lagre, og sier hva hver vil gjøre, til PR-en | nei |
 | `forvaltning:gjennomfor` | Gjør en godkjent plan i sandkassen, fil for fil | ja, i sandkassen |
 | `forvaltning:nokler` | Nøklene pluginene trenger i hvelvet, om de står der, og den ene kommandoen som legger dem inn | nei |
-| `forvaltning:env` | Hva hver plugin som er på, trenger i config-fila, og hva som mangler | nei |
+| `forvaltning:env` | Trappa: trinnene fra verktøyene til systemene, grønt eller rødt med én neste handling, og hva hver plugin som er på, trenger i config-fila | nei |
 
 Snapshot, plan og gjennomføring går med `scripts/konfig.mjs`, som kaller Neo sitt API (`/api/config/*`) med en
 maskinklient i sandkassen (`neo.byEnv.sandkasse.apiClient`), uten MCP og uten at svarene går gjennom modellen. Neo gjør
@@ -34,10 +34,12 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 Repoet og config-fila:
 
 - `sjekk.mjs` er sjekken av repoet: strukturen for typen i `kunde.yaml`, kildene på endringen, påstandene, kravene og
-  `blir`, at filene i `oppsett/` og `snapshots/` er Neos filer, at ingen hemmeligheter står i repoet, personaene,
-  testene og avvikene i `design/`. Den er bygget fra `check/` i dette repoet, og malens CI henter den samme fila i en
-  låst versjon. Innholdet i konfigfilene vurderer Neo i planen.
-- `check-setup.mjs` viser hva hver plugin som er på, trenger i `.claude/neo.config.json`, og hva som mangler.
+  `blir`, påstandene og kandidatene i landskapet, at filene i `oppsett/` og `snapshots/` er Neos filer, at ingen
+  hemmeligheter står i repoet, personaene, testene og avvikene i `design/`. Den er bygget fra `check/` i dette repoet,
+  og malens CI henter den samme fila i en låst versjon. Innholdet i konfigfilene vurderer Neo i planen.
+- `check-setup.mjs` er trappa: trinnene i fast rekkefølge (verktøyene, innloggingene, repoet og pluginene,
+  maskinklienten og nøklene, MCP-koblingen, kildene og systemene), grønt eller rødt med én neste handling, og under
+  den hva hver plugin som er på, trenger i `.claude/neo.config.json`. Exit 1 når et trinn er rødt.
 - `lib/neo-config.mjs` er config-fila: `--miljo [<miljø>]` gir MCP-serveren og adressen, og `--get <nøkkel>` en
   verdi med pluginens standard.
 

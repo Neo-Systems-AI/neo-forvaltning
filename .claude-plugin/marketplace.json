@@ -10,13 +10,13 @@
     {
       "name": "forvaltning",
       "source": "./plugins/forvaltning",
-      "version": "0.8.2",
+      "version": "0.9.0",
       "category": "forvaltning"
     },
     {
       "name": "solution",
       "source": "./plugins/solution",
-      "version": "0.11.3",
+      "version": "0.12.0",
       "category": "forvaltning"
     },
     {

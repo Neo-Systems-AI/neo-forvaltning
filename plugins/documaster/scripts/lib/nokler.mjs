@@ -31,7 +31,7 @@ export const firstLine = (e) => String(e.stderr || e.message).trim().split("\n")
 // Hvelvet repoet bruker. Mangler det, sier feilen hvor det skal stå.
 export function hvelv(data) {
   const v = data?.hvelv;
-  if (typeof v !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(v)) throw new Error(`hvelv er ikke satt i ${CONFIG}: navnet på Key Vault-hvelvet nøklene ligger i, for eksempel "hvelv": "kv-kunde". /forvaltning:oppstart skriver det`);
+  if (typeof v !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(v)) throw new Error(`hvelv er ikke satt i ${CONFIG}: navnet på Key Vault-hvelvet nøklene ligger i, for eksempel "hvelv": "kv-kunde". /forvaltning:start skriver det`);
   return v;
 }
 

@@ -1,29 +1,43 @@
 ---
 name: env
-description: Viser hva hver plugin fra neo-forvaltning som er på i repoet, trenger i .claude/neo.config.json - MCP-serveren eller maskinklienten i Neo, nøklene i fila, Maskinporten-klientene pluginene viser til, og navnene på nøklene de trenger i hvelvet - hva som er satt, hvor verdien kom fra og hva som mangler, og om MCP-serverne står i .mcp.json. Gir en feilkode når noe påkrevd mangler. Bare lesing. Kjør først når en plugin ikke gir det du venter, og etter at repoet er satt opp.
+description: Viser trappa for repoet - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen, kildene, og systemene integrasjonene trenger - i fast rekkefølge, grønt eller rødt, med én neste handling per rødt trinn, og under den hva hver plugin som er på, leser fra .claude/neo.config.json og hva som mangler. Det skriptet ikke kan se, står som «sjekkes av start». Gir en feilkode når et trinn er rødt. Bare lesing. Kjør når en plugin ikke gir det du venter, og etter at repoet er satt opp.
 ---
 
-# Config for pluginene
+# Trappa
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 ```
 
-Én tabell per plugin som er på i `.claude/settings.json`, med det pluginen leser:
+**Trappa** står øverst: trinnene i fast rekkefølge, hvert grønt eller rødt, med radene under.
+
+| # | Trinnet | Hva skriptet ser |
+|---|---|---|
+| 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) og `az` |
+| 2 | Innloggingene | `gh` mot verten der repoets `origin` ligger, og `az` |
+| 3 | Repoet og pluginene | Git-repoet, `origin`, `kunde.yaml` fylt ut, config-fila, og `forvaltning` og `solution` på |
+| 4 | Maskinklienten og nøklene | Hvelvet, adressen til sandkassen, maskinklienten, nøklene i hvelvet (bare navnene), og et token fra Neo |
+| 5 | MCP-koblingen | MCP-serverne i `.mcp.json`, når `monitoring` eller `data` er på |
+| 6 | Kildene | Registeret i `felles/kilder/` har kilder |
+| 7 | Systemene | Det hver plugin for et system leser fra config-fila, og pluginene integrasjonene i `integrasjoner/` trenger |
+
+- **❌** er et rødt trinn eller en rød rad. Et rødt trinn har én neste handling: den på den første røde raden.
+- **◻️ sjekkes av start** er det skriptet ikke kan se: innloggingen i Neo i nettleseren, innloggingen med `/mcp`, og
+  koblingene til kildene. `/forvaltning:start` sjekker dem.
+
+**Under trappa** står én tabell per plugin som er på, med det pluginen leser:
 
 - **Kilden** står på hver linje: `config` er satt i fila, `plugin-standard` følger med pluginen, `usatt` mangler, og
   `hvelvet` er en nøkkel pluginen trenger i hvelvet, med det faste navnet.
-- **❌** er noe påkrevd som mangler: MCP-serveren for et miljø, en nøkkel, en klient i `maskinporten.klienter` som en
-  plugin viser til, eller hvelvet (`hvelv`) når en plugin trenger en nøkkel. Skriptet gir da exit 1.
-- **MCP-serverne** trengs bare for `monitoring` og `data`. Står en ikke i `.mcp.json`, legg den til med kommandoen Neo
-  viser under *API-klienter → Koble til Claude* i det miljøet, og be personen logge inn med `/mcp`.
-- **Maskinklienten** står i `neo.byEnv.<miljø>.apiClient.clientId`; hemmeligheten er nøkkelen `neo--<miljø>-klient`.
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" token` viser om Neo godtar den.
+- **❌** er noe påkrevd som mangler: MCP-serveren for et miljø, en verdi, en klient i `maskinporten.klienter` som en
+  plugin viser til, eller hvelvet (`hvelv`) når en plugin trenger en nøkkel.
 
-Rett det som mangler, og kjør på nytt til den gir exit 0. Om nøklene står i hvelvet, viser `/forvaltning:nokler`.
+Exit 0 når alt er grønt, 1 når et trinn eller en rad er rød. `--json` gir det samme som JSON. Rett det første røde
+trinnet, og kjør på nytt til den gir exit 0. Om nøklene står i hvelvet, og hvordan de legges inn, viser
+`/forvaltning:nokler`.
 
 ## Regler
 
 - **Fila har ingen hemmeligheter, heller ikke referanser.** Den sier bare hvilket hvelv; nøklene har faste navn, og
   `/forvaltning:nokler` legger dem inn.
-- **Mangler fila**, kjør `/forvaltning:oppstart`, eller kopier `.claude/neo.config.json` fra `neo-forvaltning-mal`.
+- **Mangler repoet eller fila**, kjør `/forvaltning:start`. Den fortsetter fra det første røde trinnet.

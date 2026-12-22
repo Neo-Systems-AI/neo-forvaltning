@@ -2,12 +2,16 @@
 
 Å designe og bygge en løsning i Neo: fra en idé eller en kunngjøring til konfig som er testet i UI og gitt til kunden.
 Løypa er skillene under, i rekkefølge. Hver skill gjør ett ledd og vet ikke om de andre; løypa står bare her. Veien
-inn og ut av Neo (snapshot, plan og gjennomføring), oppstarten av repoet, config-fila og hemmelighetene står i
+inn og ut av Neo (snapshot, plan og gjennomføring), starten av repoet, config-fila og hemmelighetene står i
 pluginen [`forvaltning`](../forvaltning/README.md).
 
 ## Løypa
 
-Løypa går i tre ledd: research, så datakartet, så spesifikasjonen med veiviseren og brukeropplevelsen i sentrum. Det de
+Start ender med veivalget, før noen research: landskapet fra null, en liste kommunen har som prioriteres, eller
+detaljen i én prosess som er bestemt. De to første går gjennom landskapet, der kandidatene vurderes og rekkefølgen
+begrunnes; den tredje går rett til 02. Når en kandidat velges, blir den en løsning, og 02 bygger på vurderingen.
+
+Løypa går så i tre ledd: research, så datakartet, så spesifikasjonen med veiviseren og brukeropplevelsen i sentrum. Det de
 to første leddene finner (kildene, forståelsen, kravene, hvilke data som finnes, hvor de kommer fra og hva som kan
 regnes), føres inn i det tredje, der saksbehandleren leser, gjør og fører det. Testplanen skrives sammen med
 spesifikasjonen, før konfigen, og konfigen bygges mot den. Så går løkka: en konfigversjon i sandkassen, en runde, funnene
@@ -15,9 +19,10 @@ og rettingene, og en ny runde, til en runde er ren.
 
 | # | Skill | Spørsmålet | Fra → til | Personen avgjør |
 |---|---|---|---|---|
-| — | `forvaltning:oppstart` | Er repoet klart? | Malen → et repo i kundens GitHub-organisasjon (eller hos forvalteren til kunden har en), med sandkassen og produksjonen | Typen og kunden |
+| — | `forvaltning:start` | Er repoet klart, og hvilken vei går vi? | Ingenting → et repo i kundens GitHub-organisasjon (eller hos forvalteren til kunden har en), intervjuet som kilde, kildene koblet til, et snapshot forklart, og veivalget | Typen og kunden, maskinklienten, og veien |
 | 01 | `solution:01-research-organisation` | Hva er felles for løsningene? | → `felles/kilder` og `felles/forstaelse`: kunden i et kunderepo, målgruppen og feltet i et repo for standardløsninger | Spørsmålene |
-| 02 | `solution:02-research-process` | Hvordan går prosessen, og hva sier hjemmelen? | En idé → `kilder` og `forstaelse` | Avvikene i forståelsen |
+| veivalg 1–2 | `solution:research-landscape` | Hvilke prosesser, hvor gjør det vondt, og hvilken tar vi først? | Målet, og landskapet fra null eller kommunens liste → `felles/landskapet`: kandidatene og rekkefølgen | Rekkefølgen, og den neste løsningen |
+| 02 | `solution:02-research-process` | Hvordan går prosessen, og hva sier hjemmelen? | En idé eller en kandidat i landskapet (veivalg 3: rett hit) → `kilder` og `forstaelse` | Avvikene i forståelsen |
 | 03 | `solution:03-write-requirements` | Hva må holde? | → `krav` | Kravene |
 | 04 | `solution:04-write-specification` | Hva møter saksbehandleren, steg for steg, og hvilke valg former resten? | Kravene, forståelsen og datakartet → spesifikasjonen i `design/`, med veiviseren først, og det felles i `felles/` | Det bare kunden kan avgjøre |
 | 05 | `solution:05-write-tests` | Hvordan prøver vi det? | → testcasene, testplanen og personaene, før konfigen | — |
@@ -32,6 +37,7 @@ Konfig og data påvirker hverandre: scenarioene kommer fra kravene, et hull i da
 Neo, og det dataene kan gi, avgjør hva saksbehandleren ser i hvert steg. Sporene møtes i 04.
 
 ```text
+start → veivalget → (landskapet → en kandidat velges) → 02
 01–02 research → 03 krav
    └── data: data-01 datakartet → data-02 kildene → data-03 personene → data-04 fasiten → data-05 sakene
 04 spesifikasjonen med veiviseren → 05 testplanen → 06 konfigen
@@ -50,7 +56,9 @@ Neo, og det dataene kan gi, avgjør hva saksbehandleren ser i hvert steg. Sporen
 **Tre slags verdier.** Fakta leses fra kilden. Avledninger regner Neo ut, med sine egne funksjoner. Vurderinger regnes
 aldri ut på forhånd: det scenarioet venter, står i testcasen og er det testen prøver.
 
-01 tas én gang per repo; resten per løsning. Promoteringen fra sandkassen til produksjonen gjør kundens org-admin i
+01 tas én gang per repo, og landskapet holdes ved like for hele repoet; resten per løsning. Prioriteringen har ingen
+modell for gevinst (poeng, kost, nytte): landskapet fører volumet og det som kan automatiseres som tekst med kilde, og
+rekkefølgen med en begrunnelse. Promoteringen fra sandkassen til produksjonen gjør kundens org-admin i
 Neo. Å pakke løsningen som en Løsning i Neo er ikke en del av løypa: i dag lager bare Neo og partnere Løsninger, og
 kunden tar dem i bruk fra katalogen.
 
@@ -111,6 +119,7 @@ Formen på hver mappe står i README.md i mappa, og sjekken holder den. Hele tre
 kunde.yaml                    typen (kunde eller standard: hvem som eier løsningene), godkjenneren, forvalteren, versjonene
 felles/                       det som gjelder hele org-en, med de samme leddene som en løsning
   kilder/ forstaelse/         det som er felles: kunden, eller målgruppen og feltet for standardløsninger
+  landskapet/                 målene, kandidatene per område og rekkefølgen (malene.md og én fil per område)
   krav/ design/               det som er felles for flere løsninger
   data/                       kildene (kilder.yaml) og kundens verden (verden/), delt mellom løsningene
 losninger/<losning>/          losning.yaml, kilder/, forstaelse/, krav/, design/, data/, test/, push/

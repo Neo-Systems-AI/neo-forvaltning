@@ -1,0 +1,241 @@
+---
+name: start
+description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa som tilstand - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen, kildene, og systemene integrasjonene trenger - og intervjuer personen om hvem hen er, kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene, kobler til kildene, og ender med et snapshot av sandkassen forklart på vanlig norsk og veivalget. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
+---
+
+# Start
+
+Målet er at personen ikke stopper fordi hen ikke vet hva neste steg er. Etter start har hen et repo som virker, Claude
+kjenner kommunen og målet, kildene er koblet til, og hen har sett Claude gjøre noe nyttig med oppsettet i Neo. Start
+kan kjøres igjen når som helst, og fortsetter der personen slapp.
+
+Snapshot, plan og gjennomføring går med skript som kaller Neo sitt API med en **maskinklient i sandkassen**, ikke
+gjennom MCP. Svarene går ikke gjennom modellen, og den samme kommandoen virker lokalt og i en jobb i GitHub.
+
+## Tilstanden er trappa
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
+```
+
+Trappa viser trinnene i fast rekkefølge, grønt eller rødt, med én neste handling per rødt trinn. Les den først, hver
+gang, og gå til det første røde trinnet. Det som er grønt, gjøres ikke på nytt, og ingen logg sier hvor personen var.
+
+| # | Trinnet | Rødt betyr |
+|---|---|---|
+| 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) eller `az` mangler |
+| 2 | Innloggingene | `gh` er ikke logget inn mot verten der repoets `origin` ligger, eller `az` er ikke logget inn |
+| 3 | Repoet og pluginene | Repoet, `origin`, `kunde.yaml`, config-fila eller pluginene mangler |
+| 4 | Maskinklienten og nøklene | Hvelvet, sandkassen, maskinklienten, en nøkkel i hvelvet, eller Neo avviser klienten |
+| 5 | MCP-koblingen | En MCP-server mangler i `.mcp.json`, når `monitoring` eller `data` er på |
+| 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
+| 7 | Systemene | En plugin for et system mangler noe i config-fila, eller en integrasjon mangler pluginen sin |
+
+Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
+
+- **Innloggingen i Neo i nettleseren:** åpne sandkassen i nettleseren, og se at personen er logget inn i riktig org.
+- **Innloggingen med `/mcp`:** når `monitoring` eller `data` er på, svarer et lese-kall gjennom MCP-serveren.
+- **Koblingene til kildene:** hver kilde med en connector eller en MCP-server i registeret svarer på et lese-kall.
+
+Er trappa grønn, går start videre til intervjuet som mangler, så første seier og veivalget.
+
+## Personen
+
+Spør først hvem personen er, før noe annet: rollen, og hva hen kan fra før (Claude Code, GitHub, terminalen, Neo,
+metoden). Svaret styrer hvor mye som forklares. Den som ikke kan noe, får hvert steg forklart med ett formål og én
+handling om gangen; den som kan, får kommandoene.
+
+Forklar et nytt begrep første gang det brukes, med ett avsnitt: repoet, PR-en, sandkassen, maskinklienten, hvelvet.
+Si hva som skjer før det skjer, og hva som ble gjort etterpå.
+
+## Menneskestegene
+
+Agenten gjør alt den har en kanal til: kommandoene, filene, nettleseren med personens egen innlogging, og MCP. Det
+bare et menneske kan gjøre, er det som krever en ekte identitet, en hemmelighet, eller personens ja. Det gis ferdig
+forberedt:
+
+- **Kommandoen** som skal kjøres, klar til å limes inn, med verdiene fylt ut.
+- **Lenken** rett til siden, ikke til forsiden.
+- **Verdiene** som skal inn, med hvor hver står.
+- **Sjekken** som viser at det er gjort, og som agenten kjører etterpå.
+
+Imens fortsetter agenten med det som ikke venter på steget. Før et steg gis til personen, prøver agenten kanalene sine.
+
+## Trinnene
+
+### 1. Verktøyene
+
+Gi installasjonen for det som mangler, for personens maskin: Homebrew på macOS (`brew install git gh node azure-cli`),
+winget på Windows. Den som ikke har en terminal åpen, får vite hvordan den åpnes. Sjekken er trappa på nytt.
+
+### 2. Innloggingene
+
+- **`gh`:** `gh auth login --hostname <verten>`, der verten er den repoet ligger på: `github.com`, eller kundens GitHub
+  Enterprise. Uten repo ennå: verten der det skal ligge.
+- **`az`:** `az login`, i tenanten til hvelvet.
+- **Neo:** personen logger inn i sandkassen i nettleseren. Agenten åpner siden og ser at det er riktig org.
+
+### 3. Repoet og pluginene
+
+Repoet ligger der den som eier oppsettet, har sin GitHub: kundens egen organisasjon, på github.com eller på kundens
+GitHub Enterprise. Har ikke kunden en organisasjon ennå, ligger repoet hos forvalteren, med tilgang for kunden, og
+flyttes til kundens organisasjon når den finnes (GitHub flytter historikken, PR-ene og tilgangene med). `forvalter` i
+`kunde.yaml` sier hvem det er.
+
+Finnes repoet, klon det og gå inn i det. Ellers lages det som en kopi av malens filer, ikke med «Use this template»,
+fordi malen og repoet kan ligge på ulike GitHub-verter:
+
+1. **En org-admin** i organisasjonen der repoet skal ligge, lager et tomt, privat repo uten README, lisens eller
+   `.gitignore`. Agenten gir lenken til siden (`https://<verten>/organizations/<org>/repositories/new`) og navnet.
+2. Kopier malens filer inn, uten historikken:
+
+   ```bash
+   git clone --depth 1 https://github.com/Neo-Systems-AI/neo-forvaltning-mal.git <repo>
+   cd <repo> && rm -rf .git && git init -b main
+   git add -A && git commit -m "Fra neo-forvaltning-mal $(cat VERSION)"
+   git remote add origin <adressen til det nye repoet> && git push -u origin main
+   ```
+
+3. **Den første pushen gjør org-admin.** Har org-en et regelsett som krever PR, kan org-admin gå forbi det; alt etter
+   den går som PR.
+
+Så intervjuet (under), og det som skrives fra det:
+
+- **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `godkjenner`, `forvalter`, og versjonene under
+  `verktoy` (malen fra `VERSION`, og `forvaltning`).
+- **Godkjenningen** er kundens: hvem som godkjenner, og hvordan (regler for `main`, CODEOWNERS eller annet), følger
+  kundens rutiner. Vi krever bare at Neo endres fra en merget PR, og det sikrer gjennomføringen selv.
+- **`.claude/settings.json`:** `enabledPlugins` med `<plugin>@neo-forvaltning: true` for hver plugin som skal på.
+  `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med personens egen
+  innlogging: bare når kunden vil det, og `data` leser personopplysninger. Pluginen for et system (`altinn`, `entra`,
+  `documaster` …) når løsningene bruker systemet.
+
+Commit på en gren og åpne en PR. Den første PR-en er også den første personen ser: forklar hva den er.
+
+### 4. Maskinklienten og nøklene
+
+**Config-fila** (`.claude/neo.config.json`) har hvelvet, miljøene og maskinklienten, og ingen hemmeligheter, heller
+ikke referanser:
+
+```json
+{
+  "version": 1,
+  "hvelv": "<hvelvet, for eksempel kv-kunde>",
+  "neo": {
+    "environments": ["sandkasse", "produksjon"],
+    "defaultEnv": "sandkasse",
+    "byEnv": {
+      "sandkasse": { "url": "https://<adressen>", "apiClient": { "clientId": "<klient-id>" } },
+      "produksjon": { "url": "https://<adressen>" }
+    }
+  }
+}
+```
+
+- **Adressene** er API-et i Neo for hvert miljø: api-serveren, ikke nettsiden. Nettsiden svarer ikke på `/api/config`.
+- **Hvelvet** er kundens Key Vault for kundens systemer (oppgavene står i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`), og
+  personen som legger nøklene inn, har tilgang til det. Et testrepo eller en demo bruker forvalterens felles hvelv, og
+  får da et kort navn for repoet, `nokkelPrefiks`, så nøklene ikke krasjer med de andre repoenes.
+
+**Maskinklienten lages etter personens ja.** Forklar hva den er (en tjenestekonto i sandkassen som skriptene kaller
+Neo med, og som aldri kan skrive i produksjonen), og spør. Med ja fyller agenten ut skjemaet i sandkassen med
+personens innlogging (*API-klienter → Ny API-klient*, slaget «Maskin»): navnet (`forvaltning-<repo>`) og scopene
+under. Personen trykker opprett selv, fordi Neo viser hemmeligheten én gang, og den skal ikke gjennom agenten.
+
+| Scope | Det som står i konfig-fila |
+|---|---|
+| `workflow` | sakstypene, statusene og statussettene, oppgavemal-settene, flytene og innboks-taggene |
+| `custom_field` | feltene |
+| `template` | malene |
+| `instruction` | behandlingsreglene |
+| `case_run_instruction` | saksdatainstruksene og relasjonsinstruksene |
+| `case_data_template` | saksdatamalene |
+| `case_wizard` | veiviserne |
+| `relation_view` | relasjonsvisningene |
+| `flow_event_type` | hendelsestypene |
+
+`read`, `create` og `update` på hvert, og ikke mer: saker, kontakter, innboksen og kjøringene trenger den ikke.
+Klient-ID-en er ikke en hemmelighet; agenten leser den av siden og skriver den i config-fila.
+
+**Nøklene** legger personen inn i en terminal med `/forvaltning:nokler`, også maskinklientens hemmelighet
+(`neo--sandkasse-klient`, med prefikset foran i et delt hvelv). Verdien vises ikke, og står aldri i repoet eller i
+samtalen. Sjekken er trappa: nøklene står i hvelvet, og Neo gir maskinklienten et token med scopene. En 403 i
+snapshotet sier hvilket scope som mangler.
+
+### 5. MCP-koblingen
+
+Bare når `monitoring` eller `data` er på: `mcpServer` (`neo-<miljø>`) under `neo.byEnv.<miljø>`, og MCP-serveren med
+kommandoen fra Neo (*API-klienter → Koble til Claude*, slaget «Claude Code»):
+
+```bash
+claude mcp add --scope project --transport http --client-id <klient-id> neo-<miljø> <adressen>/api/mcp
+```
+
+Personen logger inn med `/mcp` og starter Claude Code på nytt.
+
+### 6. Kildene og koblingene
+
+Kunnskapsgrunnlaget registreres i `felles/kilder/` (formen står i README.md der): hva kilden er, hvor den bor, hvem som
+eier den, og hvordan Claude leser den (en connector, en MCP-server, en fil). Innholdet kopieres inn bare når det trengs
+som bevis, med opphav.
+
+- **Intervjuet er den første kilden,** lagret som det ble sagt.
+- **Foreslå koblingene** til verktøyene personen nevnte i rammene: en connector i Claude for dokumentene og e-posten
+  (Microsoft 365, Google Drive), en MCP-server for et fagsystem som har en, eller en fil når ingen kobling finnes. Gi
+  stegene for å koble til, ferdig forberedt, og prøv et lese-kall etterpå.
+- **Om en kilde leses løpende eller tas inn som et øyeblikksbilde,** avgjøres når den registreres.
+
+### 7. Systemene
+
+Trappa sier hva hver plugin for et system mangler i config-fila, og hvilke integrasjoner som mangler pluginen sin.
+Hva hvert system trenger hos kunden, står i oppskriften i pluginen for systemet.
+
+## Intervjuet
+
+Intervjuet setter konteksten. Ett tema om gangen, med forslag personen kan godta: agenten fyller ut det den kan finne
+selv (Enhetsregisteret, kommunens nettsider, GitHub-organisasjonen), og spør om resten. Vis hva du har før du skriver.
+
+| Delen | Hva | Blir |
+|---|---|---|
+| Personen | Rollen, og hva hen kan fra før | Hvor mye som forklares; rollen i `felles/forstaelse/roller-og-tilgang.md` |
+| Kommunen | Typen (`kunde` eller `standard`), navnet og organisasjonsnummeret, eieren, godkjenneren, org-admin i Neo og i GitHub, forvalteren | `kunde.yaml`, og rollene i `felles/forstaelse/roller-og-tilgang.md` |
+| Målet | Hva som gjør vondt, og hva som er godt nok | `felles/landskapet/malene.md` |
+| Rammene | Systemene, tilgangene (hvelvet, Neo, GitHub), og det som ikke kan gjøres | `felles/forstaelse/systemer.md`, config-fila, og koblingene |
+
+**Intervjuet er en kilde.** Det lagres i `felles/kilder/` som en samtale (`E<n>`), med spørsmålene og svarene slik de
+ble skrevet, og det personen sa, står som påstander med den som kilde (`[E1]`). Det personen ikke vet, står som
+spørsmål under «Det kildene ikke svarer på». Svarer personen senere, er det en ny kilde.
+
+Intervjuet kan tas i biter: delen om personen først, kommunen før repoet lages, og målet og rammene når repoet finnes.
+Er en del allerede i kildene, spørres det ikke på nytt.
+
+## Første seier
+
+Når trappa er grønn:
+
+1. **Ta et snapshot av sandkassen** med `/forvaltning:snapshot`, og se at det er fra org-en du venter.
+2. **Forklar det på vanlig norsk:** det kommunen har i Neo i dag. Sakstypene og hva de er til, flytene og hva som
+   starter dem, veiviserne og malene, og det som mangler eller står tomt. Bruk kommunens egne ord fra intervjuet, og
+   knytt det til målet personen ga.
+3. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn, og la PR-en stå til godkjenning.
+
+## Veivalget
+
+Start starter ingen research før personen har valgt én av tre veier. Legg dem fram med hva hver gir, og hvor lang
+den er:
+
+1. **Landskapet fra null:** hvilke prosesser kommunen har, og hvor det gjør vondt. Gir kandidatene og rekkefølgen.
+   `/solution:research-landscape`.
+2. **Prioriter en liste kommunen har:** kommunens egen liste vurdert på samme måte. `/solution:research-landscape`.
+3. **Detaljen i én prosess som er bestemt:** rett til løsningen. `/solution:02-research-process`.
+
+De to første skriver landskapet i `felles/landskapet/`; den tredje går rett til løsningen. Har repoet et landskap
+eller en løsning fra før, er veien valgt; vis den, og spør om personen vil fortsette der.
+
+## Regler
+
+- **Ingen hemmeligheter i noen fil eller i samtalen.** Nøklene ligger bare i hvelvet, med faste navn, og et menneske
+  legger dem inn.
+- **Endre bare det som mangler.** Finnes en verdi, spør før den byttes.
+- **Én ting om gangen.** Hvert steg har ett formål og én handling for personen, og personen vet hvorfor.
+- **Ingen research før veivalget.**
