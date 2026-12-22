@@ -129,4 +129,5 @@ test("malen.json er ikke eldre enn malen på main, og sjekken finnes i check/", 
     "sjekk er 4.4.1, men malen låser 4.5.0. Sett sjekk til 4.5.0, og bump forvaltning",
   ]);
   assert.deepEqual(await checkMalen(root, mal("0.10.0", "4.4.1")), [], "pluginen kan være laget for en mal som er på vei");
+  assert.match((await checkMalen(root, mal("0.10.0", "4.4.1"), async (t) => t !== "v0.10.0"))[0].message, /taggen v0\.10\.0 finnes ikke/);
 });

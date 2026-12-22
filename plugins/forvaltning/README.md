@@ -43,8 +43,9 @@ Repoet og config-fila:
   den hva hver plugin som er på, trenger i `.claude/neo.config.json`. Exit 1 når et trinn er rødt. Det som er bak
   (pluginene, malen eller sjekken), står gult i trinn 3, og viser til `/forvaltning:oppdater`.
 - `oppdater.mjs` holder repoet og pluginene oppdatert: installasjonen (`claude plugin list --json`) mot markedsplassen,
-  og `verktoy.mal` i `kunde.yaml` mot den nyeste taggen `v<versjon>` i malen. Endringene i malen tas inn per fil med
-  `git merge-file`, med malen på repoets versjon som base. Bare lesing uten `--skriv`.
+  og `verktoy.mal` i `kunde.yaml` mot den nyeste taggen `v<versjon>` i malen. En fil som står lik en versjon av malen,
+  byttes; en fil repoet har endret, slås sammen med `git merge-file`, med malen på repoets versjon som base. Bare
+  lesing uten `--skriv`; `--markorer` stopper på konfliktmarkører før commit.
 - `dytt.mjs` er en hook ved starten av økta. Den sier én linje når `verktoy.mal` eller den låste sjekken ikke er i takt
   med `malen.json`, versjonene av malen og sjekken pluginen er laget for. Uten nett, og den stopper ingenting.
 - `versjoner.mjs` er det trappa, hooken og `oppdater.mjs` deler: versjonene i repoet og i pluginen, og funnene for

@@ -6,6 +6,7 @@
 // Malen hentes fra main på github.com for å se at pluginen er laget for malen som er ute; --mal <dir> leser en klone.
 //
 //   node scripts/check.mjs [--annotate] [--summary] [--root <dir>] [--mal <dir>]
+import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
@@ -21,7 +22,7 @@ export const CHECKS = [
   { name: "config", about: "Hver plugin har neo-config.keys.json med nøklene den leser, og kopiene fra shared/ er de importene krever, like shared/" },
   { name: "docs", about: "Lenkene i docs/ og i pluginenes docs/ peker på filer og overskrifter som finnes, og hver regel i mønstrene det vises til, finnes" },
   { name: "inngang", about: "Et skript som kjøres direkte, løser opp stiene før det sammenligner process.argv[1] med seg selv, så det kjører også gjennom en symlenke" },
-  { name: "malen", about: "Pluginen forvaltning er laget for malen og sjekken som er ute (malen.json), ikke en eldre, og sjekken finnes i check/" },
+  { name: "malen", about: "Pluginen forvaltning er laget for malen og sjekken som er ute (malen.json), ikke en eldre, versjonen av malen på main er tagget, og sjekken finnes i check/" },
   { name: "skills", about: "En skill viser ikke til en annen skill og har ingen datoer, og hver henvisning til en skill (/plugin:skill) i en fil viser til en som finnes" },
 ];
 
@@ -148,6 +149,7 @@ export function checkEntry(root, files) {
 // av økta og trappa holder et kunderepo mot dem, så de er aldri eldre enn det malen har på main. Sjekken finnes her.
 export const MALEN = "plugins/forvaltning/malen.json";
 export const MAL_RAW = "https://raw.githubusercontent.com/Neo-Systems-AI/neo-forvaltning-mal/main";
+export const MAL_GIT = "https://github.com/Neo-Systems-AI/neo-forvaltning-mal.git";
 const XYZ = /^\d+\.\d+\.\d+$/;
 
 export function checkMalenJson(root) {
@@ -165,14 +167,16 @@ export function checkMalenJson(root) {
   return f;
 }
 
-// Malen på main: VERSION og sjekken som er låst i .claude/method.json. hent(fil) gir teksten.
-export async function checkMalen(root, hent) {
+// Malen på main: VERSION og sjekken som er låst i .claude/method.json, og at VERSION er tagget (v<versjon>), så
+// /forvaltning:oppdater har en fast versjon å slå sammen fra. hent(fil) gir teksten, harTag(tag) om taggen finnes.
+export async function checkMalen(root, hent, harTag = async () => true) {
   if (!existsSync(join(root, MALEN))) return [];
   const m = JSON.parse(readFileSync(join(root, MALEN), "utf8"));
   const mal = String(await hent("VERSION")).trim();
   const las = /sjekk-v(\d+\.\d+\.\d+)/.exec(await hent(".claude/method.json"))?.[1];
   const f = [];
   if (!XYZ.test(mal) || !las) return [{ check: "malen", file: MALEN, message: `Fant ikke versjonen (${mal}) eller sjekken som er låst i malen` }];
+  if (!(await harTag(`v${mal}`))) f.push({ check: "malen", file: MALEN, message: `Malen er på ${mal} på main, men taggen v${mal} finnes ikke. Tag merge-commiten i malen: git tag -a v${mal} -m "neo-forvaltning-mal ${mal}" <commit> && git push origin v${mal}` });
   if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) < 0) f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal}. Sett mal til ${mal}, og bump forvaltning` });
   if (XYZ.test(m.sjekk ?? "") && sammenlign(m.sjekk, las) < 0) f.push({ check: "malen", file: MALEN, message: `sjekk er ${m.sjekk}, men malen låser ${las}. Sett sjekk til ${las}, og bump forvaltning` });
   return f;
@@ -294,9 +298,13 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     if (!res.ok) throw new Error(`${MAL_RAW}/${fil} → ${res.status}`);
     return res.text();
   };
+  const harTag = async (tag) => {
+    const ut = mal ? execFileSync("git", ["-C", mal, "tag", "-l", tag], { encoding: "utf8" }) : execFileSync("git", ["ls-remote", "--tags", MAL_GIT, `refs/tags/${tag}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
+    return ut.trim().length > 0;
+  };
   const findings = run(root);
   try {
-    findings.push(...(await checkMalen(root, hent)).map((x) => ({ level: "fail", ...x })));
+    findings.push(...(await checkMalen(root, hent, harTag)).map((x) => ({ level: "fail", ...x })));
   } catch (e) {
     findings.push({ level: "fail", check: "malen", file: MALEN, message: `Fikk ikke lest malen: ${e.message}. Kjør med --mal <klone av malen>` });
   }

@@ -175,7 +175,7 @@ test("verten origin ligger på, fra https og ssh", () => {
   assert.equal(host(""), null);
 });
 
-test("trinn 3: en plugin som er på uten å være installert, er rød; det som er bak, er gult og viser til /forvaltning:oppdater", async () => {
+test("trinn 3: det som er bak, og en plugin som ikke står i installasjonslista, er gult og sier hva som retter det", async () => {
   const root = ferdig();
   const installert = [
     { id: "forvaltning@neo-forvaltning", version: "0.9.0", scope: "project", projectPath: root },
@@ -183,15 +183,16 @@ test("trinn 3: en plugin som er på uten å være installert, er rød; det som e
   ];
   const t = await trappa({ root, probe: verden({ installert, malen: { mal: "0.10.1", sjekk: "4.5.0" } }).probe });
   const repoTrinn = t.find((x) => x.id === "repo");
-  assert.equal(repoTrinn.status, "rod");
-  assert.equal(repoTrinn.neste, "claude plugin install solution@neo-forvaltning --scope project, og start Claude Code på nytt");
+  assert.equal(repoTrinn.status, "ok", "gult alene gjør ikke trinnet rødt");
   assert.deepEqual(repoTrinn.rader.filter((r) => r.status === "gul").map((r) => [r.hva, r.verdi ?? null, r.handling]), [
+    ["solution@neo-forvaltning er på i .claude/settings.json, men står ikke i installasjonslista (claude plugin list)", null, "claude plugin install solution@neo-forvaltning --scope project, og start Claude Code på nytt"],
     ["forvaltning@neo-forvaltning er 0.9.0 (project), markedsplassen har 1.0.0", null, "/forvaltning:oppdater"],
     ["forvaltning@neo-forvaltning er installert flere steder med ulike versjoner: 0.9.0 (project), 1.0.0 (user)", null, "/forvaltning:oppdater"],
     ["Repoet følger pluginen", "malen: repoet 0.10.0, pluginen 0.10.1", "/forvaltning:oppdater"],
   ]);
   assert.match(render(t), /⚠️ Repoet følger pluginen \(malen: repoet 0\.10\.0, pluginen 0\.10\.1\) → \/forvaltning:oppdater/);
   const iTakt = await trappa({ root, probe: verden().probe });
-  assert.equal(iTakt.find((x) => x.id === "repo").status, "ok", "gult alene gjør ikke trinnet rødt");
   assert.deepEqual(iTakt.find((x) => x.id === "repo").rader.slice(-2).map((r) => [r.hva, r.status]), [["Pluginene er oppdatert", "ok"], ["Repoet følger pluginen", "ok"]]);
+  const uten = await trappa({ root, probe: { ...verden().probe, plugins: () => { throw new Error("command not found: claude"); } } });
+  assert.match(uten.find((x) => x.id === "repo").rader.find((r) => r.hva === "Pluginene som er installert").handling, /claude --version/);
 });

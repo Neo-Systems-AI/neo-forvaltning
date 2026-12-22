@@ -7,7 +7,7 @@
 //   1. Verktøyene                 git, gh, node og az
 //   2. Innloggingene              gh mot verten der repoets origin ligger, og Neo i nettleseren
 //   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, forvaltning og solution på,
-//                                 pluginene som er på, installert, og repoet i takt med pluginen
+//                                 og det som er bak (gult): pluginene og repoet mot pluginen
 //   4. Maskinklienten og nøklene  hvelvet, sandkassen, maskinklienten, az i tenanten til hvelvet, nøklene i hvelvet
 //                                 (bare navn), og et token
 //   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
@@ -27,7 +27,7 @@ import { CONFIG, environments, get, load, neo, repoRoot } from "./lib/neo-config
 import { az, iHvelvet, names } from "./lib/nokler.mjs";
 import { apiSettings, neoToken } from "./lib/neo-api.mjs";
 import { readKunde } from "./sjekk.mjs";
-import { avvik, pluginen, pluginFunn, repoet } from "./versjoner.mjs";
+import { avvik, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
 
 export const MARKET = "neo-forvaltning";
 // Skriptet nøklene legges inn med, med absolutt sti, så kommandoen kan limes rett inn i en terminal.
@@ -194,23 +194,22 @@ const subdirs = (dir) => {
   }
 };
 
-// Versjonene i trinn 3: pluginene som er på, er installert (ellers rødt), og det som er bak, er gult og viser til
-// /forvaltning:oppdater: en plugin bak markedsplassen, ulike versjoner i flere scopes, og repoet bak pluginen.
+// Versjonene i trinn 3, gule og med det som retter dem: en plugin som er på, men ikke står i installasjonslista, en
+// plugin bak markedsplassen, ulike versjoner i flere scopes, og repoet som ikke er i takt med pluginen.
+const REKKE = ["ikke-installert", "bak", "ukjent", "ulike"];
 function versjonene(root, plugins, p) {
   const ut = [];
   let inst = null;
   try {
     inst = p.plugins();
   } catch (e) {
-    ut.push(row("Pluginene som er installert", GUL, { verdi: `claude plugin list svarte ikke: ${firstLine(e.stderr || e.message)}`, handling: "/forvaltning:oppdater" }));
+    ut.push(row("Pluginene som er installert", GUL, { verdi: `claude plugin list svarte ikke: ${firstLine(e.stderr || e.message)}`, handling: "Sjekk at Claude Code er installert og at claude er på stien (claude --version)" }));
   }
   if (inst) {
-    const pf = pluginFunn({ liste: inst.liste, root, paa: plugins, marked: inst.marked });
-    const har = new Set(pf.rader.map((r) => r.plugin));
-    for (const x of plugins.filter((x) => !har.has(x))) ut.push(row(`${x}@${MARKET} er installert`, ROD, { handling: `claude plugin install ${x}@${MARKET} --scope project, og start Claude Code på nytt` }));
-    const gult = pf.funn.filter((f) => !/men er ikke installert$/.test(f));
-    for (const f of gult) ut.push(row(f, GUL, { handling: "/forvaltning:oppdater" }));
-    if (!gult.length && har.size) ut.push(row("Pluginene er oppdatert", OK, { verdi: [...new Set(pf.rader.map((r) => `${r.plugin} ${r.versjon}`))].join(", ") }));
+    const pf = pluginFunn({ liste: inst.liste, root, roots: rotene(root), paa: plugins, marked: inst.marked });
+    const funn = [...pf.funn].sort((a, b) => REKKE.indexOf(a.type) - REKKE.indexOf(b.type) || a.plugin.localeCompare(b.plugin));
+    for (const f of funn) ut.push(row(f.tekst, GUL, { handling: f.type === "ikke-installert" ? `claude plugin install ${f.plugin}@${MARKET} --scope project, og start Claude Code på nytt` : "/forvaltning:oppdater" }));
+    if (!funn.length && pf.rader.length) ut.push(row("Pluginene er oppdatert", OK, { verdi: [...new Set(pf.rader.map((r) => `${r.plugin} ${r.versjon}`))].join(", ") }));
   }
   const v = repoet(root);
   const a = avvik(v, p.malen());

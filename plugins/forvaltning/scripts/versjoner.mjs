@@ -5,7 +5,8 @@
 // Pluginen: malen.json i pluginens mappe, med versjonen av malen og sjekken pluginen er laget for.
 // Pluginene: det `claude plugin list --json` gir, holdt mot markedsplassen; den som kaller, gir lista.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MALEN_JSON = join(dirname(fileURLToPath(import.meta.url)), "..", "malen.json");
@@ -107,15 +108,31 @@ const ekte = (p) => {
   }
 };
 
-// Installasjonene som gjelder repoet: for personen (user, managed), og for akkurat dette repoet (project, local).
-export function installasjoner(liste, root) {
-  return (liste ?? []).filter((x) => String(x.id).endsWith(`@${MARKET}`) && (["user", "managed"].includes(x.scope) || (["project", "local"].includes(x.scope) && x.projectPath && ekte(x.projectPath) === ekte(root))));
+// Mappene som er repoet: roten, og hovedrepoet når roten er et worktree. En plugin installert i prosjektet står på
+// hovedrepoet, og gjelder i hvert worktree av det.
+export function rotene(root) {
+  const ut = [root];
+  try {
+    const felles = execFileSync("git", ["-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (basename(felles) === ".git") ut.push(dirname(felles));
+  } catch {}
+  return [...new Set(ut.map(ekte))];
 }
 
-// Funnene for pluginene: en installasjon som er bak markedsplassen, en plugin som er på uten å være installert, og en
-// plugin som er installert flere steder med ulike versjoner. Kommandoene oppdaterer alt, etter personens ja.
-export function pluginFunn({ liste, root, paa = [], marked = {} }) {
-  const inst = installasjoner(liste, root);
+// Installasjonene som gjelder repoet: for personen (user, managed), og for repoet (project, local).
+export function installasjoner(liste, roots) {
+  const her = new Set((Array.isArray(roots) ? roots : [roots]).map(ekte));
+  return (liste ?? []).filter((x) => String(x.id).endsWith(`@${MARKET}`) && (["user", "managed"].includes(x.scope) || (["project", "local"].includes(x.scope) && x.projectPath && her.has(ekte(x.projectPath)))));
+}
+
+// Funnene for pluginene, hvert med en type:
+//   bak              installasjonen er eldre enn markedsplassen
+//   ukjent           installasjonen finnes ikke i markedsplassen
+//   ikke-installert  pluginen er på i repoet, men står ikke i installasjonslista
+//   ulike            pluginen er installert flere steder med ulike versjoner
+// Kommandoene oppdaterer det, etter personens ja. Det organisasjonen har installert (managed), endres ikke herfra.
+export function pluginFunn({ liste, root, roots = [root], paa = [], marked = {} }) {
+  const inst = installasjoner(liste, roots);
   const navn = (x) => x.id.split("@")[0];
   const rader = inst.map((x) => {
     const ny = marked[navn(x)];
@@ -125,18 +142,22 @@ export function pluginFunn({ liste, root, paa = [], marked = {} }) {
   const funn = [];
   const kommandoer = [];
   for (const r of rader.filter((r) => r.status === "bak")) {
-    funn.push(`${r.id} er ${r.versjon} (${r.scope}), markedsplassen har ${r.nyeste}`);
+    if (r.scope === "managed") {
+      funn.push({ type: "bak", plugin: r.plugin, tekst: `${r.id} er ${r.versjon} (managed), markedsplassen har ${r.nyeste}. Den er installert av organisasjonen, og oppdateres der` });
+      continue;
+    }
+    funn.push({ type: "bak", plugin: r.plugin, tekst: `${r.id} er ${r.versjon} (${r.scope}), markedsplassen har ${r.nyeste}` });
     kommandoer.push(`claude plugin update ${r.id} --scope ${r.scope}`);
   }
-  for (const r of rader.filter((r) => r.status === "ukjent")) funn.push(`${r.id} (${r.scope}) finnes ikke i markedsplassen. Fjern den: claude plugin uninstall ${r.id} --scope ${r.scope}`);
+  for (const r of rader.filter((r) => r.status === "ukjent")) funn.push({ type: "ukjent", plugin: r.plugin, tekst: `${r.id} (${r.scope}) finnes ikke i markedsplassen${r.scope === "managed" ? "" : `. Fjern den: claude plugin uninstall ${r.id} --scope ${r.scope}`}` });
   for (const p of paa) {
     if (rader.some((r) => r.plugin === p)) continue;
-    funn.push(`${p}@${MARKET} er på i .claude/settings.json, men er ikke installert`);
+    funn.push({ type: "ikke-installert", plugin: p, tekst: `${p}@${MARKET} er på i .claude/settings.json, men står ikke i installasjonslista (claude plugin list)` });
     kommandoer.push(`claude plugin install ${p}@${MARKET} --scope project`);
   }
   for (const p of [...new Set(rader.map((r) => r.plugin))]) {
     const her = rader.filter((r) => r.plugin === p);
-    if (new Set(her.map((r) => r.versjon)).size > 1) funn.push(`${p}@${MARKET} er installert flere steder med ulike versjoner: ${her.map((r) => `${r.versjon} (${r.scope})`).join(", ")}`);
+    if (new Set(her.map((r) => r.versjon)).size > 1) funn.push({ type: "ulike", plugin: p, tekst: `${p}@${MARKET} er installert flere steder med ulike versjoner: ${her.map((r) => `${r.versjon} (${r.scope})`).join(", ")}` });
   }
   if (kommandoer.length) kommandoer.unshift(`claude plugin marketplace update ${MARKET}`);
   return { rader, funn, kommandoer };

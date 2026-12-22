@@ -95,10 +95,6 @@ GitHub-vert enn dette repoet (kundens GitHub Enterprise), og et kall på tvers i
 
 Sjekken leser historikken til basen, så `actions/checkout` trenger `fetch-depth: 0`.
 
-Pluginen `forvaltning` sier i `plugins/forvaltning/malen.json` hvilken versjon av malen og sjekken den er laget for.
-Hooken ved starten av økta og trappa holder et kunderepo mot dem, og `scripts/check.mjs` stopper når de er eldre enn
-det malen har på `main`. En ny versjon av malen eller en ny lås gir derfor en PR her også, med `forvaltning` bumpet.
-
 Sha256 for fila i en commit: `curl -fsSL <adressen> | shasum -a 256`. En ny versjon tas inn i malen med en PR som
 bytter begge verdiene, i `.github/workflows/check.yml` og i `.claude/method.json`.
 
@@ -110,6 +106,21 @@ node sjekk.mjs --versjon
 
 `--base` er det endringen sammenlignes med når sjekken ser at ingen lagret kilde er endret: grenen PR-en skal inn i,
 og `HEAD` før det finnes noe å sammenligne med. Uten basen er det rødt, ikke hoppet over.
+
+## Versjonene av malen
+
+Hver versjon av malen har taggen `v<versjon>` på merge-commiten i malen der `VERSION` endres. `/forvaltning:oppdater`
+slår sammen fra taggen repoet er på, så en versjon uten tag kan ikke tas inn. Den som merger en ny versjon av malen,
+tagger og pusher med en gang:
+
+```bash
+git tag -a v<versjon> -m "neo-forvaltning-mal <versjon>" <merge-commiten> && git push origin v<versjon>
+```
+
+Pluginen `forvaltning` sier i `plugins/forvaltning/malen.json` hvilken versjon av malen og sjekken den er laget for.
+Hooken ved starten av økta og trappa holder et kunderepo mot dem. `scripts/check.mjs` stopper når de er eldre enn det
+malen har på `main`, og når versjonen på `main` ikke er tagget. Rekkefølgen er derfor: merge malen, tag den, og merge
+så PR-en her med `malen.json` og `forvaltning` bumpet.
 
 ## Hva som ligger her, og hva som ikke gjør det
 

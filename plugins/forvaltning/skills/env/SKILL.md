@@ -22,8 +22,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 | 7 | Systemene | Det hver plugin for et system leser fra config-fila, og pluginene integrasjonene i `integrasjoner/` trenger |
 
 - **❌** er et rødt trinn eller en rød rad. Et rødt trinn har én neste handling: den på den første røde raden.
-- **⚠️** er noe som er bak: en plugin, malen eller sjekken. Trinnet står grønt, og raden viser til
-  `/forvaltning:oppdater`.
+- **⚠️** er noe som er bak eller ikke stemmer: en plugin som er på, men ikke står i installasjonslista, en plugin bak
+  markedsplassen, ulike versjoner i flere scopes, eller malen eller sjekken. Trinnet står grønt, og raden sier hva som
+  retter det.
 - **◻️ sjekkes av start** er det skriptet ikke kan se: innloggingen i Neo i nettleseren, innloggingen med `/mcp`, og
   koblingene til kildene. `/forvaltning:start` sjekker dem.
 
