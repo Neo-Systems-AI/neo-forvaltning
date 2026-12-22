@@ -7609,6 +7609,7 @@ var TYPER = ["kunde", "standard"];
 var STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 var STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
 var PERSONAER = "test/personaer";
+var NOT_SECRET = /* @__PURE__ */ new Set(["nokkelPrefiks"]);
 var SECRET_KEY = /(passord|password|secret|hemmelig|token|apikey|api_key|privatekey|private_key|nokkel|nøkkel|^key$|keypem)/i;
 var NOKLER = "N\xF8klene ligger bare i hvelvet, med faste navn som pluginene bestemmer, og config-fila sier bare hvilket hvelv (hvelv). Ta den bort, og legg n\xF8kkelen inn med /forvaltning:nokler";
 var GAMMELT = {
@@ -7719,6 +7720,7 @@ function readConfig(root) {
   }
   if (data.hvelv === void 0 || /<[^>]*>/.test(String(data.hvelv))) f.push({ check: "config", level: "warn", file, message: "Hvelvet er ikke fylt ut (hvelv): navnet p\xE5 Key Vault-hvelvet n\xF8klene ligger i" });
   else if (typeof data.hvelv !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(data.hvelv)) f.push({ check: "config", file, message: `hvelv er navnet p\xE5 et Key Vault-hvelv (3\u201324 tegn: bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.hvelv)}` });
+  if (data.nokkelPrefiks !== void 0 && (typeof data.nokkelPrefiks !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(data.nokkelPrefiks))) f.push({ check: "config", file, message: `nokkelPrefiks er et kort navn for repoet i et delt hvelv (sm\xE5 bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.nokkelPrefiks)}` });
   const walk2 = (x, path) => {
     if (!x || typeof x !== "object") return;
     if (!Array.isArray(x) && ("$env" in x || "kilde" in x)) {
@@ -7731,7 +7733,7 @@ function readConfig(root) {
         f.push({ check: "config", file, message: `${p}: ${NOKLER}` });
         continue;
       }
-      if (SECRET_KEY.test(k) && v != null && typeof v !== "object" && !/Dir$|File$/i.test(k)) f.push({ check: "config", file, message: `${p} st\xE5r med verdi. Config-fila har ingen hemmeligheter` });
+      if (SECRET_KEY.test(k) && v != null && typeof v !== "object" && !/Dir$|File$/i.test(k) && !NOT_SECRET.has(p)) f.push({ check: "config", file, message: `${p} st\xE5r med verdi. Config-fila har ingen hemmeligheter` });
       walk2(v, p);
     }
   };
@@ -7752,7 +7754,7 @@ function secretValues(data, path = "") {
   if (isMap(data) || Array.isArray(data)) {
     for (const [k, v] of Object.entries(data)) {
       const p = path ? `${path}.${k}` : k;
-      if (SECRET_KEY.test(k) && v != null && typeof v !== "object") out.push(p);
+      if (SECRET_KEY.test(k) && v != null && typeof v !== "object" && !NOT_SECRET.has(p)) out.push(p);
       else out.push(...secretValues(v, p));
     }
   }

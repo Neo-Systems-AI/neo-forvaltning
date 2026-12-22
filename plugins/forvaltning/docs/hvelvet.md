@@ -24,6 +24,10 @@ Repoet sier bare hvilket hvelv nøklene ligger i, én gang, i `.claude/neo.confi
 "hvelv": "kv-kunde"
 ```
 
+- **Et delt hvelv:** testrepoer og demoer deler forvalterens hvelv. Da sier hvert repo et kort navn for seg selv,
+  `"nokkelPrefiks": "<repoet>"`, og nøklene står i hvelvet som `<repoet>--<navn>`, for eksempel
+  `demo--neo--sandkasse-klient`. Pluginene, CI og `/forvaltning:nokler` bruker det faste navnet som før; prefikset
+  legges til bare mot hvelvet. Et kunderepo med kundens eget hvelv har ikke prefikset.
 - **Navnene er faste,** i formen `<system>--<navn>`, og pluginene bestemmer dem: hver plugin sier i nøkkelfila hvilke
   den trenger. Det eneste en person velger, er navnet på en Maskinporten-klient, og nøkkelen følger av det
   (`maskinporten--<klient>-nokkel`). README-en til hver plugin sier hvilke nøkler den bruker.

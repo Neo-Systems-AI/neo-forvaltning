@@ -43,7 +43,9 @@ Spør om det som mangler, ett tema om gangen, og vis hva du har før du skriver:
 3. **Miljøene:** `sandkasse` og `produksjon`, og adressen til API-et i Neo for hvert: api-serveren, ikke nettsiden
    (i development `https://api-server-development.<…>.azurecontainerapps.io`). Nettsiden svarer ikke på `/api/config`.
 4. **Hvelvet:** navnet på Key Vault-hvelvet nøklene skal ligge i: kundens for kundens systemer (oppgavene står i
-   `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`), og personen som legger dem inn, har tilgang til det.
+   `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`), og personen som legger dem inn, har tilgang til det. Et testrepo eller en
+   demo bruker forvalterens felles hvelv, og får da et kort navn for repoet, `nokkelPrefiks`, så nøklene ikke krasjer
+   med de andre repoenes.
 5. **Maskinklienten:** har org-admin laget en maskinklient i **sandkassen** (*API-klienter → Ny API-klient*, slaget
    «Maskin»)? Den trenger `read`, `create` og `update` på scopene for konfig, slik Neo kaller dem:
 
@@ -61,7 +63,7 @@ Spør om det som mangler, ett tema om gangen, og vis hva du har før du skriver:
 
    Ikke mer: saker, kontakter, innboksen og kjøringene trenger den ikke. Tokenet viser scopene klienten fikk
    (`konfig.mjs token`); en 403 i snapshot eller plan sier hvilket som mangler. Neo viser klient-ID-en og hemmeligheten
-   én gang. Klient-ID-en er ikke en hemmelighet. Hemmeligheten legges i hvelvet som `neo--sandkasse-klient` når repoet sjekkes, og står aldri i repoet eller i samtalen.
+   én gang. Klient-ID-en er ikke en hemmelighet. Hemmeligheten legges i hvelvet som `neo--sandkasse-klient` (med prefikset foran i et delt hvelv) når repoet sjekkes, og står aldri i repoet eller i samtalen.
    - Klienten er bundet til sandkassen, og plan og apply virker bare der, så den kan aldri skrive i produksjonen.
    - Revisjonen i Neo viser maskinklienten. Godkjenningen av en endring er PR-en.
 6. **Pluginene:** `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med

@@ -24,6 +24,8 @@ export const STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
 export const PERSONAER = "test/personaer";
 
 // En nøkkel med et navn som dette er en hemmelighet. Den står aldri med verdi i en fil.
+// Navn som ligner en hemmelighet, men ikke er det: prefikset repoets nøkler har i et delt hvelv.
+export const NOT_SECRET = new Set(["nokkelPrefiks"]);
 export const SECRET_KEY = /(passord|password|secret|hemmelig|token|apikey|api_key|privatekey|private_key|nokkel|nøkkel|^key$|keypem)/i;
 
 // Nøklene ligger bare i hvelvet, med faste navn som pluginene bestemmer (<system>--<navn>), og config-fila sier bare
@@ -149,6 +151,7 @@ export function readConfig(root) {
   }
   if (data.hvelv === undefined || /<[^>]*>/.test(String(data.hvelv))) f.push({ check: "config", level: "warn", file, message: "Hvelvet er ikke fylt ut (hvelv): navnet på Key Vault-hvelvet nøklene ligger i" });
   else if (typeof data.hvelv !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(data.hvelv)) f.push({ check: "config", file, message: `hvelv er navnet på et Key Vault-hvelv (3–24 tegn: bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.hvelv)}` });
+  if (data.nokkelPrefiks !== undefined && (typeof data.nokkelPrefiks !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(data.nokkelPrefiks))) f.push({ check: "config", file, message: `nokkelPrefiks er et kort navn for repoet i et delt hvelv (små bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.nokkelPrefiks)}` });
   const walk = (x, path) => {
     if (!x || typeof x !== "object") return;
     if (!Array.isArray(x) && ("$env" in x || "kilde" in x)) {
@@ -161,7 +164,7 @@ export function readConfig(root) {
         f.push({ check: "config", file, message: `${p}: ${NOKLER}` });
         continue;
       }
-      if (SECRET_KEY.test(k) && v != null && typeof v !== "object" && !/Dir$|File$/i.test(k)) f.push({ check: "config", file, message: `${p} står med verdi. Config-fila har ingen hemmeligheter` });
+      if (SECRET_KEY.test(k) && v != null && typeof v !== "object" && !/Dir$|File$/i.test(k) && !NOT_SECRET.has(p)) f.push({ check: "config", file, message: `${p} står med verdi. Config-fila har ingen hemmeligheter` });
       walk(v, p);
     }
   };
@@ -189,7 +192,7 @@ export function secretValues(data, path = "") {
   if (isMap(data) || Array.isArray(data)) {
     for (const [k, v] of Object.entries(data)) {
       const p = path ? `${path}.${k}` : k;
-      if (SECRET_KEY.test(k) && v != null && typeof v !== "object") out.push(p);
+      if (SECRET_KEY.test(k) && v != null && typeof v !== "object" && !NOT_SECRET.has(p)) out.push(p);
       else out.push(...secretValues(v, p));
     }
   }

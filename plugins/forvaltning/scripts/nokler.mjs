@@ -14,7 +14,7 @@ import { join } from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import { load } from "./lib/neo-config.mjs";
-import { az, envName, hvelv, names } from "./lib/nokler.mjs";
+import { az, envName, hvelv, iHvelvet, names } from "./lib/nokler.mjs";
 import { enabled, needed } from "./check-setup.mjs";
 
 export class Usage extends Error {}
@@ -41,7 +41,7 @@ export function write(data, navn, verdi, { exec } = {}) {
   try {
     const f = join(dir, "v");
     writeFileSync(f, verdi, { mode: 0o600 });
-    az(["keyvault", "secret", "set", "--vault-name", hvelv(data), "--name", navn, "--file", f, "--encoding", "utf-8", "--query", "name", "-o", "tsv"], exec ? { exec } : {});
+    az(["keyvault", "secret", "set", "--vault-name", hvelv(data), "--name", iHvelvet(data, navn), "--file", f, "--encoding", "utf-8", "--query", "name", "-o", "tsv"], exec ? { exec } : {});
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -62,7 +62,7 @@ async function fyllEn(data, n) {
     console.log(`  Fikk ${verdi.length} tegn.`);
   }
   write(data, n.navn, verdi);
-  console.log(`  Lagt inn i ${data.hvelv}.${n.fil ? " Slett fila du lastet opp fra, når den ikke trengs lenger." : ""}`);
+  console.log(`  Lagt inn i ${data.hvelv} som ${iHvelvet(data, n.navn)}.${n.fil ? " Slett fila du lastet opp fra, når den ikke trengs lenger." : ""}`);
   return true;
 }
 
@@ -91,8 +91,8 @@ export async function main(argv, { log = console.log } = {}) {
     log(`\n${lagt} lagt inn.`);
     return 0;
   }
-  log(`Hvelvet: ${data.hvelv}\n\n| Nøkkel | Plugin | I hvelvet | I CI som |\n|---|---|---|---|`);
-  for (const r of rows) log(`| \`${r.navn}\` | ${r.plugin} | ${r.finnes ? "ja" : r.valgfri ? "nei (valgfri)" : "❌ nei"} | \`${envName(r.navn)}\` |`);
+  log(`Hvelvet: ${data.hvelv}${data.nokkelPrefiks ? `, delt: repoets nøkler står med prefikset ${data.nokkelPrefiks}--` : ""}\n\n| Nøkkel | Plugin | I hvelvet | I CI som |\n|---|---|---|---|`);
+  for (const r of rows) log(`| \`${r.navn}\` | ${r.plugin} | ${r.finnes ? `ja (\`${iHvelvet(data, r.navn)}\`)` : r.valgfri ? "nei (valgfri)" : "❌ nei"} | \`${envName(r.navn)}\` |`);
   const mangler = rows.filter((r) => !r.finnes && !r.valgfri);
   if (mangler.length) log(`\n${mangler.length} mangler. Et menneske legger dem inn med: node "<forvaltning>/scripts/nokler.mjs" fyll`);
   return mangler.length ? 1 : 0;
