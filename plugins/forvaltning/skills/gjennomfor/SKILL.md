@@ -14,6 +14,10 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
     (den som godkjenner, står i `kunde.yaml`).
   - **Etter merge:** fra `main`, så sandkassen har det som er godkjent, før org-admin promoterer.
 - Filene og planen er committet. Skriptet stopper ellers, fordi en runde må kunne vise til versjonen den testet.
+- **Det kunden godkjenner i PR-en** er endringen i `oppsett/` (diffen mot `main`) og planen i
+  `<reportsDir>/plan-<miljø>.md`. Planen lages mot sandkassen slik den er da planen lages. Under løkka er greina alt
+  gjennomført i sandkassen, så en plan som lages på nytt etter en runde, viser det som er endret siden forrige
+  gjennomføring, ikke alt som er endret mot det sandkassen hadde før løkka. Hele endringen er diffen i `oppsett/`.
 - **Åpne ikke flyten i editoren i Neo mellom planen og gjennomføringen.** Editoren lagrer flyten når et steg eller en
   nedtrekksliste åpnes (plasseringen, hva som er valgt), og gjennomføringen stopper da på «Planen er ikke den som ble
   godkjent». Les kjøringer og flyter i historikken eller med maskinklienten, eller lag planen på nytt etterpå.
@@ -37,6 +41,8 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
    Skriptet gjør dette, og stopper ved første avvik:
    - lager planen på nytt og sjekker den mot `<reportsDir>/plan-<miljø>.json`, den godkjente. Er den ikke den samme,
      er sandkassen eller filene endret siden godkjenningen, og ingenting skrives;
+   - godtar en fil som var ny eller endret i den godkjente planen og nå er uendret: den er alt skrevet (greina under
+     løkka), og hoppes over. Slik går gjennomføringen fra `main` etter merge;
    - skriver hver fil som er ny eller endret, i rekkefølgen planen har, med hashen planen ga fila. Hashen gjelder
      sandkassen slik den er når filene før er skrevet, så en fil som peker på et objekt en annen fil lager, går;
    - skriver et oppgavemal-sett med steg som venter på en sakstype, én gang til når sakstypene er skrevet.
@@ -56,7 +62,8 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
    at fila er skrevet, så en grønn plan sier ikke at alt er koblet. Det som er merket, er et funn i runden.
 5. Etter merge: si til kunden at endringen ligger i sandkassen og kan promoteres, og hva som bør testes før det.
    Forhåndsvisningen av promoteringen i Neo viser om produksjonen mangler en integrasjon eller postboks en flyt er
-   bundet til (et gap på flyten): den settes opp i produksjonen, med samme navn og adresse, før promoteringen.
+   bundet til (et gap på flyten). Kundens org-admin setter den opp i produksjonen, med samme navn og adresse, før
+   promoteringen, og agenten gir stegene ferdig forberedt.
 
 ## Det Neo gjør med hver fil
 
@@ -70,8 +77,6 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
 ## Det som gjøres utenom
 
 - Det Neo ikke skriver som fil ennå (`ikke-med.md` i snapshotet), og stegene i kravene (`blir: steg`), gjør agenten i
-  sandkassen med brukerens innlogging, og snapshotet etterpå viser at det er gjort. Et menneske gjør bare det som
-  krever en ekte identitet (en innlogging med ID-porten, BankID eller Entra), en hemmelighet (et passord eller en nøkkel)
-  eller brukerens ja (tilgang for personer, sletting, og alt i produksjonen). I produksjonen promoterer
-  kundens org-admin.
+  sandkassen med brukerens innlogging, og snapshotet etterpå viser at det er gjort. Hva et menneske gjør, står i
+  README-en til `solution`, under «Løkka».
 - Den samme kommandoen kan kjøres av en jobb i GitHub etter merge, med maskinklientens hemmelighet som secret.

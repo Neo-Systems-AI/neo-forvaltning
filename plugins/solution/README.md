@@ -2,12 +2,18 @@
 
 Å designe og bygge en løsning i Neo: fra en idé eller en kunngjøring til konfig som er testet i UI og gitt til kunden.
 Løypa er skillene under, i rekkefølge. Hver skill gjør ett ledd og vet ikke om de andre; løypa står bare her. Veien
-inn og ut av Neo (snapshot, plan og gjennomføring), oppstarten av repoet, config-fila og hemmelighetene står i
+inn og ut av Neo (snapshot, plan og gjennomføring), starten av repoet, config-fila og hemmelighetene står i
 pluginen [`forvaltning`](../forvaltning/README.md).
 
 ## Løypa
 
-Løypa går i tre ledd: research, så datakartet, så spesifikasjonen med veiviseren og brukeropplevelsen i sentrum. Det de
+Start ender med veivalget, før noen research: landskapet fra null, en liste kommunen har som prioriteres, eller
+detaljen i én prosess som er bestemt. **01 står etter start og før landskapet:** start skriver den første versjonen av
+det felles (`felles/kilder` og `felles/forstaelse`) fra intervjuet, og 01 bygger den ut fra kildene, én gang per repo,
+før landskapet eller 02. De to første veiene går gjennom landskapet, der kandidatene vurderes og rekkefølgen
+begrunnes; den tredje går rett til 02. Når en kandidat velges, blir den en løsning, og 02 bygger på vurderingen.
+
+Løypa går så i tre ledd: research, så datakartet, så spesifikasjonen med veiviseren og brukeropplevelsen i sentrum. Det de
 to første leddene finner (kildene, forståelsen, kravene, hvilke data som finnes, hvor de kommer fra og hva som kan
 regnes), føres inn i det tredje, der saksbehandleren leser, gjør og fører det. Testplanen skrives sammen med
 spesifikasjonen, før konfigen, og konfigen bygges mot den. Så går løkka: en konfigversjon i sandkassen, en runde, funnene
@@ -15,9 +21,10 @@ og rettingene, og en ny runde, til en runde er ren.
 
 | # | Skill | Spørsmålet | Fra → til | Personen avgjør |
 |---|---|---|---|---|
-| — | `forvaltning:oppstart` | Er repoet klart? | Malen → et repo på GHE, med sandkassen og produksjonen | Typen og kunden |
-| 01 | `solution:01-research-organisation` | Hva er felles for løsningene? | → `felles/kilder` og `felles/forstaelse`: kunden i et kunderepo, målgruppen og feltet i et repo for standardløsninger | Spørsmålene |
-| 02 | `solution:02-research-process` | Hvordan går prosessen, og hva sier hjemmelen? | En idé → `kilder` og `forstaelse` | Avvikene i forståelsen |
+| — | `forvaltning:start` | Er repoet klart, og hvilken vei går vi? | Ingenting → et repo i kundens GitHub-organisasjon (eller hos forvalteren til kunden har en), intervjuet som kilde, kildene koblet til, et snapshot forklart, og veivalget | Typen og kunden, maskinklienten, og veien |
+| 01 | `solution:01-research-organisation` | Hva er felles for løsningene? | Den første versjonen fra intervjuet → `felles/kilder` og `felles/forstaelse`: kunden i et kunderepo, målgruppen og feltet i et repo for standardløsninger | Spørsmålene |
+| veivalg 1–2 | `solution:research-landscape` | Hvilke prosesser, hvor gjør det vondt, og hvilken tar vi først? | Målet, og landskapet fra null eller kommunens liste → `felles/landskapet`: kandidatene og rekkefølgen | Rekkefølgen, og den neste løsningen |
+| 02 | `solution:02-research-process` | Hvordan går prosessen, og hva sier hjemmelen? | En idé eller en kandidat i landskapet (veivalg 3: rett hit) → `kilder` og `forstaelse` | Avvikene i forståelsen |
 | 03 | `solution:03-write-requirements` | Hva må holde? | → `krav` | Kravene |
 | 04 | `solution:04-write-specification` | Hva møter saksbehandleren, steg for steg, og hvilke valg former resten? | Kravene, forståelsen og datakartet → spesifikasjonen i `design/`, med veiviseren først, og det felles i `felles/` | Det bare kunden kan avgjøre |
 | 05 | `solution:05-write-tests` | Hvordan prøver vi det? | → testcasene, testplanen og personaene, før konfigen | — |
@@ -32,6 +39,7 @@ Konfig og data påvirker hverandre: scenarioene kommer fra kravene, et hull i da
 Neo, og det dataene kan gi, avgjør hva saksbehandleren ser i hvert steg. Sporene møtes i 04.
 
 ```text
+start (intervjuet, veivalget) → 01 → (landskapet → en kandidat velges) → 02
 01–02 research → 03 krav
    └── data: data-01 datakartet → data-02 kildene → data-03 personene → data-04 fasiten → data-05 sakene
 04 spesifikasjonen med veiviseren → 05 testplanen → 06 konfigen
@@ -50,7 +58,8 @@ Neo, og det dataene kan gi, avgjør hva saksbehandleren ser i hvert steg. Sporen
 **Tre slags verdier.** Fakta leses fra kilden. Avledninger regner Neo ut, med sine egne funksjoner. Vurderinger regnes
 aldri ut på forhånd: det scenarioet venter, står i testcasen og er det testen prøver.
 
-01 tas én gang per repo; resten per løsning. Promoteringen fra sandkassen til produksjonen gjør kundens org-admin i
+01 tas én gang per repo, og landskapet holdes ved like for hele repoet; resten per løsning. Hvordan prioriteringen og
+gevinsten vurderes, står i README-en i `felles/landskapet/`. Promoteringen fra sandkassen til produksjonen gjør kundens org-admin i
 Neo. Å pakke løsningen som en Løsning i Neo er ikke en del av løypa: i dag lager bare Neo og partnere Løsninger, og
 kunden tar dem i bruk fra katalogen.
 
@@ -61,17 +70,17 @@ kunden tar dem i bruk fra katalogen.
   som er godkjent.
 - **Signalene er like mye verdt:** det personen sier og gjør, ført ordrett; det skjermen viser; og det Neo gjør i
   bakgrunnen. Agenten har sin egen menneskelinse, og personen ser opptakene når det passer.
-- **Utgangspunktet er at kunden ikke klarer noe selv.** Claude bruker maskinklienten for API og MCP, og brukerens egen
-  innlogging i UI. Den lager ingen egne kontoer. I kanalene inn sender agenten selv, med syntetiske identiteter i
+- **Utgangspunktet er at kunden ikke klarer noe selv.** Claude bruker maskinklienten mot API-et, og brukerens egen
+  innlogging mot MCP-serveren og i UI. Den lager ingen egne kontoer. I kanalene inn sender agenten selv, med syntetiske identiteter i
   testmiljøene.
-- **Et menneske gjør bare tre ting:** det som krever en ekte identitet (innlogging med ID-porten, BankID eller Entra, og
-  en klient eller integrasjon i Samarbeidsportalen eller Fiks forvaltning som krever personens innlogging), en
-  hemmelighet (et passord eller en nøkkel i hvelvet eller i et felt), og brukerens ja (tilgang for personer: medlemmer,
-  grupper og roller; sletting; og alt i produksjonen). Resten i sandkassen gjør agenten selv, med maskinklienten eller
+- **Menneskestegene:** Et menneske gjør det som krever en ekte identitet eller en hemmelighet. Krever steget et ja fra
+  brukeren (tilgang for personer, sletting), gjør agenten det etter ja-et i chatten. Promoteringen til produksjonen
+  gjør bare kundens org-admin. En ekte identitet er en innlogging med ID-porten, BankID eller Entra, eller en klient
+  eller integrasjon i Samarbeidsportalen eller Fiks forvaltning som krever personens innlogging; en hemmelighet er et
+  passord eller en nøkkel i hvelvet eller i et felt. Resten i sandkassen gjør agenten selv, med maskinklienten eller
   brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
   veiviser, lager strømmer og andre objekter som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
-  endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet. I
-  produksjonen promoterer kundens org-admin.
+  endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet.
 - **Et menneskesteg er ferdig forberedt.** Må brukeren gjøre noe, gir agenten det så langt den kommer: kommandoen som
   skal kjøres, lenken rett til siden, verdiene som skal inn, og hvordan det sjekkes at det er gjort. Har agenten tilgang
   til ressursen, lager den resten selv. Imens fortsetter den med det som ikke venter på steget, så brukeren aldri stopper
@@ -111,6 +120,7 @@ Formen på hver mappe står i README.md i mappa, og sjekken holder den. Hele tre
 kunde.yaml                    typen (kunde eller standard: hvem som eier løsningene), godkjenneren, forvalteren, versjonene
 felles/                       det som gjelder hele org-en, med de samme leddene som en løsning
   kilder/ forstaelse/         det som er felles: kunden, eller målgruppen og feltet for standardløsninger
+  landskapet/                 målene, kandidatene per område og rekkefølgen (malene.md og én fil per område)
   krav/ design/               det som er felles for flere løsninger
   data/                       kildene (kilder.yaml) og kundens verden (verden/), delt mellom løsningene
 losninger/<losning>/          losning.yaml, kilder/, forstaelse/, krav/, design/, data/, test/, push/
@@ -147,13 +157,13 @@ test/personaer/               testbrukerne, felles for alle løsningene
 |---|---|
 | [`docs/monstre/`](docs/monstre/README.md) | Reglene for god konfig: grunnreglene, og reglene per flate med beslutningstabellene |
 | [`docs/oppskrifter/`](docs/oppskrifter/README.md) | Oppskriftene: hvordan klossene i Neo settes sammen for behov man kjenner igjen, med reglene hver kloss følger |
+| [`docs/esignering.md`](docs/esignering.md) | eSignering hos Digdir |
 
 **Tre begreper, ett sted hver.** En **regel** er én vurdering om én kloss i konfigen (id, hva den gjelder, gjør, ikke
 gjør, hvorfor). En **flate** er alle reglene for én del av konfigen i én fil, med en beslutningstabell øverst; samlingen
 av flatene heter mønstrene. En **oppskrift** setter klossene sammen for et kjent behov (godkjenning, innhenting fra
 parten, vedtak …): hvilke klosser, hvordan de kobles, i hvilken rekkefølge, og hva hvert steg blir. Den har ingen
 kunnskap av egen; den viser til reglene. 04 velger oppskriftene, og 06 bygger etter dem.
-| [`docs/esignering.md`](docs/esignering.md) | eSignering hos Digdir |
 
 ## Config
 

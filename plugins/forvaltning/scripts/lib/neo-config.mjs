@@ -64,7 +64,7 @@ export function validate(data) {
 export function load(cwd = process.cwd()) {
   const root = repoRoot(cwd);
   const path = join(root, CONFIG);
-  if (!existsSync(path)) throw new Error(`Fant ikke ${CONFIG} i ${root}. /forvaltning:oppstart lager den`);
+  if (!existsSync(path)) throw new Error(`Fant ikke ${CONFIG} i ${root}. /forvaltning:start lager den`);
   let data;
   try {
     data = JSON.parse(readFileSync(path, "utf8"));
@@ -72,7 +72,7 @@ export function load(cwd = process.cwd()) {
     throw new Error(`${CONFIG} er ikke gyldig JSON: ${e.message}`);
   }
   const errors = validate(data);
-  if (errors.length) throw new Error(`${CONFIG}: ${errors.join("; ")}. Se /forvaltning:oppstart`);
+  if (errors.length) throw new Error(`${CONFIG}: ${errors.join("; ")}. Se /forvaltning:start`);
   return { root, path, data };
 }
 

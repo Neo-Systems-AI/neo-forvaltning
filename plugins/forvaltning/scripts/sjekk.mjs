@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.4.1 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.5.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7451,8 +7451,8 @@ var require_dist = __commonJS({
 // sjekk.mjs
 init_define_REGEL_IDER();
 import { execFileSync as execFileSync3 } from "node:child_process";
-import { appendFileSync, readFileSync as readFileSync8, realpathSync } from "node:fs";
-import { dirname as dirname2, join as join8 } from "node:path";
+import { appendFileSync, readFileSync as readFileSync9, realpathSync } from "node:fs";
+import { dirname as dirname2, join as join9 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // les.mjs
@@ -7596,7 +7596,7 @@ import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:f
 import { join as join2 } from "node:path";
 var CHECKS = [
   { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
-  { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per milj\xF8, og ingen oppsett/ i en l\xF8sning eller i felles/" },
+  { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per milj\xF8, landskapet bare i felles/, og ingen oppsett/ i en l\xF8sning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver l\xF8sning har losning.yaml med form\xE5l, eier, status og integrasjonene, og hva den bygger p\xE5 n\xE5r den er ute av utkast" },
@@ -7632,7 +7632,7 @@ var EGEN_OPPSETT = "Konfigen st\xE5r i oppsett/ i roten, slik Neo eksporterer de
 function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
-  if (!existsSync2(join2(root, file))) return { type: void 0, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, og hvem som godkjenner og forvalter. Kj\xF8r /forvaltning:oppstart, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
+  if (!existsSync2(join2(root, file))) return { type: void 0, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, og hvem som godkjenner og forvalter. Kj\xF8r /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   const y = readYaml(root, file, "kunde", f);
   if (y === void 0) return { type: void 0, findings: f };
   if (!isMap(y)) return { type: void 0, findings: [{ check: "kunde", file, message: "kunde.yaml er tom eller ikke et kart. Kopier den fra neo-forvaltning-mal og fyll den ut" }] };
@@ -7642,7 +7642,7 @@ function readKunde(root) {
     else if (!text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
-  return { type: TYPER.includes(y.type) ? y.type : void 0, findings: f };
+  return { type: TYPER.includes(y.type) ? y.type : void 0, data: y, findings: f };
 }
 function checkLayout(root, type, envs = []) {
   const f = [];
@@ -7658,13 +7658,14 @@ function checkLayout(root, type, envs = []) {
     else if (envs.length && !envs.includes(n)) red(`snapshots/${n}`, `${n} er ikke et milj\xF8 i neo.environments (${envs.join(", ")}). Ta bort mappa, eller rett navnet til milj\xF8et`);
   }
   for (const p of places(root)) {
-    const allowed = /* @__PURE__ */ new Set(["README.md", ...p.felles ? [] : ["losning.yaml", "test", "push"], ...LEDD]);
+    const allowed = /* @__PURE__ */ new Set(["README.md", ...p.felles ? ["landskapet"] : ["losning.yaml", "test", "push"], ...LEDD]);
     for (const n of entries(root, p.dir)) {
       if (allowed.has(n) || n.startsWith(".")) continue;
       const rel = `${p.dir}/${n}`;
       if (NUMMERERT[n]) red(rel, `Mappene har navn, ikke tall: ${n} heter ${NUMMERERT[n]}. Gi mappa nytt navn`);
       else if (n === "spor.yaml") red(rel, "Hva hvert krav ble, st\xE5r i kravet selv (blir). Det finnes ingen sporingsfil. Flytt hver rad til blir i kravet den gjelder, og ta bort fila");
       else if (n === "oppsett") red(rel, EGEN_OPPSETT);
+      else if (n === "landskapet") red(rel, "Landskapet st\xE5r bare i felles/landskapet/: det gjelder hele repoet, og en l\xF8sning bygger p\xE5 vurderingen der. Flytt filene dit, og ta bort mappa");
       else red(rel, `${p.felles ? "felles/" : "En l\xF8sning"} har ${[...allowed].sort().join(", ")}. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappene, og ta bort ${rel.split("/").pop()}`);
     }
     const dataAllowed = p.felles ? DATA_FELLES : DATA_LOSNING;
@@ -7711,7 +7712,7 @@ function checkLayout(root, type, envs = []) {
 var MILJOER = ["sandkasse", "produksjon"];
 function readConfig(root) {
   const file = ".claude/neo.config.json";
-  if (!existsSync2(join2(root, file))) return { envs: [], findings: [{ check: "config", file, message: "Mangler. Pluginene leser den. Kj\xF8r /forvaltning:oppstart, eller kopier den fra neo-forvaltning-mal" }] };
+  if (!existsSync2(join2(root, file))) return { envs: [], findings: [{ check: "config", file, message: "Mangler. Pluginene leser den. Kj\xF8r /forvaltning:start, eller kopier den fra neo-forvaltning-mal" }] };
   let data;
   try {
     data = JSON.parse(readFileSync2(join2(root, file), "utf8"));
@@ -8149,13 +8150,83 @@ function checkDeviations(root, places2, { ids = ruleIds(), status = () => void 0
   return findings;
 }
 
-// hos-kunden.mjs
+// landskapet.mjs
 init_define_REGEL_IDER();
 import { existsSync as existsSync6, readFileSync as readFileSync7 } from "node:fs";
 import { join as join7 } from "node:path";
+var CHECKS6 = [
+  { name: "landskapet", about: "Landskapet st\xE5r i felles/landskapet/ med malene.md og \xE9n fil per omr\xE5de, hver p\xE5stand viser til en kilde i felles/kilder/, og hver kandidat sier hva den blir" }
+];
+var DIR = "felles/landskapet";
+var NAVN2 = /^[a-z0-9]+(-[a-z0-9]+)*\.md$/;
+var INNLEDNING = /^(overlappet|sakstypene)$/i;
+var HULL = /^(hullene|det kildene ikke svarer på)/i;
+function checkLandskapet(root) {
+  const f = [];
+  const red = (file, message, line) => f.push({ check: "landskapet", file, ...line ? { line } : {}, message });
+  if (!existsSync6(join7(root, DIR))) return f;
+  const files = [];
+  for (const n of entries(root, DIR)) {
+    if (n.startsWith(".") || n === "README.md") continue;
+    const rel = `${DIR}/${n}`;
+    if (dirs(root, DIR).includes(n) || !NAVN2.test(n)) red(rel, `${DIR}/ har README.md, malene.md og \xE9n fil per omr\xE5de (<omrade>.md, sm\xE5 bokstaver og bindestrek), uten mapper. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort ${n}`);
+    else files.push(rel);
+  }
+  const ids = registry(root, "felles");
+  const regFile = "felles/kilder/kilder.md";
+  const kandidater = /* @__PURE__ */ new Map();
+  for (const rel of files) {
+    const md = readFileSync7(join7(root, rel), "utf8");
+    for (const c of claims(md)) {
+      if (HULL.test(c.section)) continue;
+      const cited = citations(c.text);
+      if (!cited.length && /`[\w-]+\.md`/.test(c.text)) continue;
+      if (!cited.length) red(rel, `P\xE5standen viser ikke til en kilde: \xAB${c.text.split("\n")[0].slice(2, 80)}\xBB. Vis til kilden i ${regFile} ([K1], [E1]), eller flytt den til \xABHullene\xBB`, c.line);
+      for (const id of cited) {
+        if (!ids.has(id)) red(rel, `${id} st\xE5r ikke i registeret (${regFile}). Rett id-en, eller legg kilden inn i registeret`, c.line);
+        else if (ids.get(id).trukket) red(rel, `${id} er trukket tilbake (${ids.get(id).grunn || "uten grunn"}). Skriv p\xE5standen fra en annen kilde, eller ta den bort`, c.line);
+      }
+    }
+    if (rel.endsWith("/malene.md")) continue;
+    const its = items(md);
+    const kandidatLinjer = new Set(its.map((it) => it.line));
+    const forste = its.length ? Math.min(...its.map((it) => it.line)) : Infinity;
+    for (const h of headings(md)) {
+      if (kandidatLinjer.has(h.line)) continue;
+      if (!INNLEDNING.test(h.text)) red(rel, `\xAB## ${h.text}\xBB er verken en kandidat eller en seksjon i formen. En kandidat er \xAB## <id> <tittel>\xBB med en yaml-blokk rett under; f\xF8r kandidatene kan \xAB## Overlappet\xBB og \xAB## Sakstypene\xBB st\xE5. Gj\xF8r den til en kandidat, eller flytt innholdet dit det h\xF8rer hjemme`, h.line);
+      else if (h.line > forste) red(rel, `\xAB## ${h.text}\xBB st\xE5r etter kandidatene. Innledningen (Overlappet, Sakstypene) st\xE5r f\xF8r den f\xF8rste kandidaten. Flytt den opp`, h.line);
+    }
+    for (const it of its) {
+      if (it.error) {
+        red(rel, `${it.id}: yaml-blokken kan ikke leses (${it.error}). Rett YAML-en der feilen sier`, it.line);
+        continue;
+      }
+      if (kandidater.has(it.id)) red(rel, `Kandidaten ${it.id} st\xE5r ogs\xE5 i ${kandidater.get(it.id)}. En kandidat st\xE5r ett sted; gi den ene en ny id`, it.line);
+      kandidater.set(it.id, rel);
+      if (!text(it.fields.blir)) red(rel, `${it.id}: blir mangler: hvilken sakstype eller familie kandidaten blir. Legg det inn i yaml-blokken (blir: <sakstypen eller familien>)`, it.line);
+      if (it.fields.losning !== void 0 && !existsSync6(join7(root, "losninger", String(it.fields.losning), "losning.yaml"))) red(rel, `${it.id}: l\xF8sningen ${it.fields.losning} finnes ikke (losninger/${it.fields.losning}/losning.yaml). Rett navnet, eller ta bort losning til l\xF8sningen er laget`, it.line);
+    }
+  }
+  const malene = `${DIR}/malene.md`;
+  if (existsSync6(join7(root, malene))) {
+    let under = false;
+    readFileSync7(join7(root, malene), "utf8").split("\n").forEach((line, i) => {
+      const h = /^#{1,6}\s+(.*)$/.exec(line);
+      if (h) under = /^rekkefølgen/i.test(h[1].trim());
+      const m = under && /^\d+\.\s+`([^`]+)`/.exec(line);
+      if (m && !kandidater.has(m[1])) red(malene, `Rekkef\xF8lgen viser til ${m[1]}, som ikke er en kandidat i en omr\xE5defil. Rett id-en, eller skriv kandidaten`, i + 1);
+    });
+  }
+  return f;
+}
+
+// hos-kunden.mjs
+init_define_REGEL_IDER();
+import { existsSync as existsSync7, readFileSync as readFileSync8 } from "node:fs";
+import { join as join8 } from "node:path";
 function recipeBase(root) {
-  const file = join7(root, ".claude/settings.json");
-  const repo = existsSync6(file) ? JSON.parse(readFileSync7(file, "utf8")).extraKnownMarketplaces?.["neo-forvaltning"]?.source?.repo : void 0;
+  const file = join8(root, ".claude/settings.json");
+  const repo = existsSync7(file) ? JSON.parse(readFileSync8(file, "utf8")).extraKnownMarketplaces?.["neo-forvaltning"]?.source?.repo : void 0;
   if (!repo) throw new Error(".claude/settings.json sier ikke hvilket repo markedsplassen neo-forvaltning er i (extraKnownMarketplaces), s\xE5 lista kan ikke lenke til oppskriftene");
   return `https://github.com/${repo}/blob/main/docs/README.md`;
 }
@@ -8181,10 +8252,11 @@ function render(root) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.4.1";
-  return JSON.parse(readFileSync8(join8(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
+  if (true) return "4.5.0";
+  return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
-var CHECKS6 = [...CHECKS, ...CHECKS2, ...CHECKS3, ...CHECKS4, ...CHECKS5];
+var readKunde2 = readKunde;
+var CHECKS7 = [...CHECKS, ...CHECKS2, ...CHECKS6, ...CHECKS3, ...CHECKS4, ...CHECKS5];
 function run(root, { base = "origin/main" } = {}) {
   const f = [];
   const kunde = readKunde(root);
@@ -8199,6 +8271,7 @@ function run(root, { base = "origin/main" } = {}) {
   const ps = places(root);
   const status = (navn) => solutionStatus(root, navn);
   f.push(...checkKilder(root, ps, { base }));
+  f.push(...checkLandskapet(root));
   const k = checkKrav(root, ps, { status });
   f.push(...k.findings);
   f.push(...checkTester(root, k.ids));
@@ -8212,7 +8285,7 @@ function run(root, { base = "origin/main" } = {}) {
 }
 var esc = (s) => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 function summary(findings) {
-  const rows = CHECKS6.map(({ name, about }) => {
+  const rows = CHECKS7.map(({ name, about }) => {
     const mine = findings.filter((x) => x.check === name);
     const fails = mine.filter((x) => x.level === "fail").length;
     return `| ${name} | ${about} | ${fails ? `\u274C ${fails} \xE5 rette` : mine.length ? `\u26A0\uFE0F ${mine.length} \xE5 se p\xE5` : "\u2705 ok"} |`;
@@ -8297,9 +8370,10 @@ async function main(argv, { out = console.log, err = console.error } = {}) {
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath2(import.meta.url))) process.exitCode = await main(process.argv.slice(2));
 export {
-  CHECKS6 as CHECKS,
+  CHECKS7 as CHECKS,
   main,
   parseArgs,
+  readKunde2 as readKunde,
   run,
   summary,
   version

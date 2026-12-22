@@ -1,17 +1,35 @@
 #!/usr/bin/env node
-// Oppsettet i repoet for hver plugin fra neo-forvaltning som er på: hva pluginen leser fra `.claude/neo.config.json`,
-// hva som er satt, hvor verdien kom fra, og hva som mangler, også Neo per miljø (MCP-serveren for pluginene som går
-// gjennom MCP, maskinklienten i sandkassen for dem som kaller Neo med skript), Maskinporten-klientene pluginene viser
-// til, og nøklene de trenger i hvelvet (bare navnene; om de står der, sier nokler.mjs). Hva hver plugin trenger, står i
-// `nokler.json` ved siden av (samlet fra nøkkelfilene til alle pluginene). Bare lesing. Exit 1 når noe påkrevd mangler.
+// Trappa: oppsettet av et repo med oppsettet i Neo, trinn for trinn i fast rekkefølge, grønt eller rødt, med én neste
+// handling per rødt trinn. Det skriptet ikke kan se (innloggingen i Neo i nettleseren, innloggingen med /mcp og
+// koblingene til kildene), står som «sjekkes av start». /forvaltning:start går til det første røde trinnet; tilstanden
+// er trappa, ikke en logg.
+//
+//   1. Verktøyene                 git, gh, node og az
+//   2. Innloggingene              gh mot verten der repoets origin ligger, og Neo i nettleseren
+//   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, og forvaltning og solution på
+//   4. Maskinklienten og nøklene  hvelvet, sandkassen, maskinklienten, az i tenanten til hvelvet, nøklene i hvelvet
+//                                 (bare navn), og et token
+//   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
+//   6. Kildene                    registeret i felles/kilder/ har kilder, minst intervjuet
+//   7. Systemene                  det pluginene for systemene leser, og pluginene integrasjonene trenger
+//
+// Under trappa står én tabell per plugin som er på, med det pluginen leser fra `.claude/neo.config.json`: hva som er
+// satt, hvor verdien kom fra, og hva som mangler. Hva hver plugin trenger, står i `nokler.json` ved siden av (samlet
+// fra nøkkelfilene til alle pluginene). Bare lesing. Exit 0 når alt er grønt, 1 når noe påkrevd mangler.
 //
 //   node check-setup.mjs [--json]
-import { readFileSync, realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { environments, get, load, neo } from "./lib/neo-config.mjs";
+import { CONFIG, environments, get, load, neo, repoRoot } from "./lib/neo-config.mjs";
+import { az, iHvelvet, names } from "./lib/nokler.mjs";
+import { apiSettings, neoToken } from "./lib/neo-api.mjs";
+import { readKunde } from "./sjekk.mjs";
 
 export const MARKET = "neo-forvaltning";
+// Skriptet nøklene legges inn med, med absolutt sti, så kommandoen kan limes rett inn i en terminal.
+const NOKLER_MJS = join(dirname(fileURLToPath(import.meta.url)), "nokler.mjs");
 const KEYS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "nokler.json"), "utf8"));
 
 const readJson = (p) => {
@@ -113,30 +131,254 @@ export function report(root, { data, plugins = enabled(root) } = {}) {
   return { miljoer, problems, plugins: plugins.map((p) => ({ plugin: p, rows: rows(data, p) })) };
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  let r;
-  try {
-    const { root, data } = load();
-    r = report(root, { data });
-  } catch (e) {
-    console.log(`❌ ${e.message}`);
-    process.exit(1);
-  }
-  if (process.argv.includes("--json")) console.log(JSON.stringify(r, null, 2));
-  else {
-    for (const n of r.miljoer) console.log(`Neo, ${n.miljo}: ${n.url ?? "—"}, MCP-serveren ${n.mcpServer ?? "—"}${n.iRepoet ? " (står i .mcp.json)" : ""}`);
-    console.log("");
-    for (const p of r.plugins) {
-      console.log(`## ${p.plugin}\n`);
-      if (!p.rows.length) {
-        console.log("Leser ingenting fra config-fila.\n");
-        continue;
-      }
-      console.log("| Nøkkel | Verdi | Kilde | Hva |\n|---|---|---|---|");
-      for (const x of p.rows) console.log(`| ${x.ok ? "" : "❌ "}\`${x.path}\` | ${x.value === undefined ? "—" : JSON.stringify(x.value)} | ${x.source}${x.required ? ", påkrevd" : ""} | ${x.doc} |`);
-      console.log("");
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Trappa
+
+export const OK = "ok";
+export const ROD = "rod";
+export const START = "start";
+
+// Pluginene som går gjennom MCP med personens innlogging, og dem løypa består av. Resten er plugins for et system.
+const MCP_PLUGINS = ["monitoring", "data"];
+const LOYPA = ["forvaltning", "solution"];
+
+// Det skriptet spør verden om. Testene gir sine egne.
+export const PROBE = {
+  cmd(name, args) {
+    try {
+      return { ok: true, out: execFileSync(name, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }).trim() };
+    } catch (e) {
+      return { ok: false, out: String(e.stderr || e.stdout || e.message).trim() };
     }
-    for (const x of r.problems) console.log(`❌ ${x}`);
+  },
+  az(args) {
+    try {
+      return { ok: true, out: az(args).trim() };
+    } catch (e) {
+      return { ok: false, out: String(e.stderr || e.message).trim() };
+    }
+  },
+  keyNames: (data) => names(data),
+  token: (data) => neoToken(apiSettings(data)),
+  node: () => process.versions.node,
+};
+
+// Verten origin ligger på: github.com eller kundens GitHub Enterprise.
+export function host(url) {
+  const m = /^(?:[a-z+]+:\/\/(?:[^@/]+@)?|[^@/\s]+@)([^/:\s]+)/i.exec(String(url ?? "").trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
+const row = (hva, status, { verdi, handling } = {}) => ({ hva, status, ...(verdi ? { verdi } : {}), ...(handling ? { handling } : {}) });
+const firstLine = (t) => String(t ?? "").split("\n").find((l) => l.trim())?.trim() ?? "";
+const unset = (v) => typeof v !== "string" || !v.trim() || v.includes("<");
+const subdirs = (dir) => {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  } catch {
+    return [];
   }
-  process.exit(r.problems.length || r.plugins.some((p) => p.rows.some((x) => !x.ok)) ? 1 : 0);
+};
+
+// Trinnene i fast rekkefølge. Et trinn er rødt når en rad er rød, og neste handling er handlingen på den første røde.
+export async function trappa({ root = null, probe = {} } = {}) {
+  const p = { ...PROBE, ...probe };
+  const trinn = [];
+  const add = (id, navn, rader) => {
+    const rod = rader.find((r) => r.status === ROD);
+    trinn.push({ nr: trinn.length + 1, id, navn, status: rod ? ROD : OK, ...(rod ? { neste: rod.handling } : {}), rader });
+  };
+
+  // 1. Verktøyene.
+  const tool = (navn, args, install) => {
+    const r = p.cmd(navn, args);
+    return r.ok ? row(navn, OK, { verdi: firstLine(r.out) }) : row(navn, ROD, { handling: `Installer ${navn}: ${install}` });
+  };
+  const git = tool("git", ["--version"], "https://git-scm.com/downloads");
+  const gh = tool("gh", ["--version"], "https://cli.github.com");
+  const nodeV = String(p.node());
+  const node = Number(nodeV.split(".")[0]) >= 22 ? row("node", OK, { verdi: `v${nodeV}` }) : row("node", ROD, { verdi: `v${nodeV}`, handling: "Installer Node.js 22 eller nyere: https://nodejs.org" });
+  const azV = p.az(["version", "--query", '"azure-cli"', "-o", "tsv"]);
+  const azTool = azV.ok ? row("az", OK, { verdi: `azure-cli ${firstLine(azV.out)}` }) : row("az", ROD, { handling: "Installer Azure CLI: https://learn.microsoft.com/cli/azure/install-azure-cli" });
+  add("verktoy", "Verktøyene", [git, gh, node, azTool]);
+
+  // 2. Innloggingene. gh mot verten der origin ligger; uten origin, den verten gh er logget inn på.
+  const origin = root ? p.cmd("git", ["-C", root, "remote", "get-url", "origin"]) : { ok: false };
+  const vert = origin.ok ? host(origin.out) : null;
+  const logins = [];
+  const ghHva = vert ? `gh mot ${vert}` : "gh";
+  if (gh.status !== OK) logins.push(row(ghHva, ROD, { handling: "Installer gh først (trinn 1)" }));
+  else {
+    const st = p.cmd("gh", ["auth", "status", ...(vert ? ["--hostname", vert] : [])]);
+    const konto = st.out.split("\n").find((l) => /logged in/i.test(l));
+    logins.push(st.ok ? row(ghHva, OK, konto ? { verdi: konto.replace(/^[^A-Za-z]+/, "").trim() } : {}) : row(ghHva, ROD, { handling: `gh auth login --hostname ${vert ?? "<verten der repoet skal ligge: github.com eller kundens GitHub Enterprise>"}` }));
+  }
+  logins.push(row("Neo i nettleseren", START));
+  add("innlogging", "Innloggingene", logins);
+
+  // 3. Repoet og pluginene.
+  const repo = [];
+  let data;
+  let plugins = [];
+  if (!root) repo.push(row("Et git-repo", ROD, { handling: "Lag repoet fra malen, eller gå til repoet som finnes: /forvaltning:start" }));
+  else {
+    repo.push(row("Et git-repo", OK, { verdi: root }));
+    repo.push(origin.ok ? row("origin", OK, { verdi: origin.out }) : row("origin", ROD, { handling: "git remote add origin <adressen til repoet>, og git push -u origin main" }));
+    const kunde = existsSync(join(root, "kunde.yaml")) ? readKunde(root) : null;
+    const navn = kunde?.data?.kunde?.navn;
+    const feil = !kunde ? "mangler" : kunde.findings[0]?.message ?? (!navn || navn === "Eksempel kommune" ? "kunde.navn er ikke fylt ut" : null);
+    repo.push(feil ? row("kunde.yaml er fylt ut", ROD, { verdi: feil, handling: "Intervjuet fyller ut kunde.yaml: /forvaltning:start" }) : row("kunde.yaml er fylt ut", OK, { verdi: `${kunde.type}: ${navn}` }));
+    try {
+      data = load(root).data;
+      repo.push(row(CONFIG, OK));
+    } catch (e) {
+      repo.push(row(CONFIG, ROD, { verdi: e.message, handling: "/forvaltning:start skriver den, eller kopier den fra neo-forvaltning-mal" }));
+    }
+    plugins = enabled(root);
+    const mangler = LOYPA.filter((x) => !plugins.includes(x));
+    repo.push(mangler.length ? row("forvaltning og solution er på", ROD, { handling: `Legg ${mangler.map((x) => `"${x}@${MARKET}": true`).join(" og ")} under enabledPlugins i .claude/settings.json` }) : row("Pluginene er på", OK, { verdi: plugins.join(", ") }));
+  }
+  add("repo", "Repoet og pluginene", repo);
+
+  // 4. Maskinklienten og nøklene.
+  const mk = [];
+  if (!data) mk.push(row("Config-fila", ROD, { handling: "Rett trinn 3 først" }));
+  else {
+    const env = get(data, "neo.defaultEnv") ?? "sandkasse";
+    const hv = typeof data.hvelv === "string" && /^[A-Za-z0-9-]{3,24}$/.test(data.hvelv);
+    mk.push(hv ? row("Hvelvet", OK, { verdi: data.hvelv }) : row("Hvelvet", ROD, { handling: `Sett "hvelv" i ${CONFIG}: navnet på Key Vault-hvelvet nøklene ligger i` }));
+    const url = get(data, `neo.byEnv.${env}.url`);
+    mk.push(unset(url) ? row(`Adressen til ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.url i ${CONFIG}: adressen til API-et i Neo (api-serveren, ikke nettsiden)` }) : row(`Adressen til ${env}`, OK, { verdi: url }));
+    const id = get(data, `neo.byEnv.${env}.apiClient.clientId`);
+    mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `Maskinklienten i ${env} lages etter ditt ja: /forvaltning:start fyller ut navnet og scopene, du oppretter den, og klient-ID-en står i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
+    const list = needed(data, plugins);
+    // Innloggingen i az venter til hvelvet er kjent: den skal være i tenanten til hvelvet.
+    let azInne = false;
+    if (hv && list.length) {
+      if (azTool.status !== OK) mk.push(row("az", ROD, { handling: "Installer az først (trinn 1)" }));
+      else {
+        const acc = p.az(["account", "show", "--query", "user.name", "-o", "tsv"]);
+        azInne = acc.ok;
+        mk.push(acc.ok ? row("az", OK, { verdi: firstLine(acc.out) }) : row("az", ROD, { handling: `az login, i tenanten til hvelvet ${data.hvelv}` }));
+      }
+    }
+    let nokler = false;
+    if (!hv) mk.push(row("Nøklene i hvelvet", ROD, { handling: "Sett hvelvet først" }));
+    else if (!list.length) {
+      nokler = true;
+      mk.push(row("Nøklene i hvelvet", OK, { verdi: "pluginene som er på, trenger ingen" }));
+    } else if (!azInne) mk.push(row("Nøklene i hvelvet", ROD, { handling: "az login først" }));
+    else {
+      try {
+        const har = p.keyNames(data);
+        const borte = list.filter((n) => !n.valgfri && !har.has(n.navn));
+        nokler = !borte.length;
+        mk.push(borte.length ? row("Nøklene i hvelvet", ROD, { verdi: `mangler ${borte.map((n) => iHvelvet(data, n.navn)).join(", ")}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" fyll (slik /forvaltning:nokler sier)` }) : row("Nøklene i hvelvet", OK, { verdi: `${list.filter((n) => har.has(n.navn)).length} av ${list.length}` }));
+      } catch (e) {
+        mk.push(row("Nøklene i hvelvet", ROD, { verdi: e.message, handling: `Be om tilgang til å lese navnene i ${data.hvelv}, eller logg inn i tenanten til hvelvet med az login` }));
+      }
+    }
+    if (nokler && !unset(url) && !unset(id) && list.some((n) => n.navn === `neo--${env}-klient`)) {
+      try {
+        const t = await p.token(data);
+        mk.push(row("Neo godtar maskinklienten", OK, { verdi: t.scope ? `scopene: ${t.scope}` : "fikk et token" }));
+      } catch (e) {
+        mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: `Sjekk klient-ID-en, og at klienten ikke er stengt i Neo. Er hemmeligheten feil, kjører personen i en egen terminal: node "${NOKLER_MJS}" sett neo--${env}-klient (slik /forvaltning:nokler sier)` }));
+      }
+    }
+  }
+  add("maskinklient", "Maskinklienten og nøklene", mk);
+
+  // 5. MCP-koblingen, bare for pluginene som går gjennom MCP.
+  const mcp = [];
+  if (!plugins.some((x) => MCP_PLUGINS.includes(x))) mcp.push(row("Trengs ikke", OK, { verdi: "monitoring og data er ikke på" }));
+  else if (!data) mcp.push(row("Config-fila", ROD, { handling: "Rett trinn 3 først" }));
+  else {
+    for (const env of environments(data)) {
+      const n = neo(data, root, env);
+      if (!n.mcpServer) mcp.push(row(`MCP-serveren for ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.mcpServer (neo-${env}) i ${CONFIG}` }));
+      else if (n.iRepoet) mcp.push(row(`MCP-serveren ${n.mcpServer}`, OK, { verdi: "står i .mcp.json" }));
+      else mcp.push(row(`MCP-serveren ${n.mcpServer}`, ROD, { handling: `claude mcp add --scope project --transport http --client-id <klient-id> ${n.mcpServer} ${n.url ?? "<adressen>"}/api/mcp (kommandoen Neo viser under API-klienter → Koble til Claude)` }));
+    }
+    mcp.push(row("Innloggingen med /mcp", START));
+  }
+  add("mcp", "MCP-koblingen", mcp);
+
+  // 6. Kildene: registeret i felles/kilder/ har minst én kilde, intervjuet. Koblingene ser start.
+  const kilder = [];
+  const reg = root ? join(root, "felles", "kilder", "kilder.md") : null;
+  const antall = reg && existsSync(reg) ? readFileSync(reg, "utf8").split("\n").filter((l) => /^\|\s*[EK]\d+\s*\|/.test(l)).length : 0;
+  kilder.push(antall ? row("Kildene i felles/kilder/kilder.md", OK, { verdi: `${antall}` }) : row("Kildene i felles/kilder/kilder.md", ROD, { handling: "Intervjuet er den første kilden: /forvaltning:start" }));
+  kilder.push(row("Koblingene til kildene", START));
+  add("kilder", "Kildene", kilder);
+
+  // 7. Systemene: det pluginene for systemene leser fra config-fila, og pluginene integrasjonene trenger. Nøklene deres
+  // står i trinn 4.
+  const sys = [];
+  for (const s of plugins.filter((x) => !LOYPA.includes(x) && !MCP_PLUGINS.includes(x))) {
+    const bad = data ? rows(data, s).filter((x) => !x.nokkel && !x.ok) : [];
+    if (!bad.length) sys.push(row(s, OK));
+    for (const r of bad) sys.push(row(`${s}: ${r.path}`, ROD, { handling: KEYS[s] ? `Sett ${r.path} i ${CONFIG}: ${r.doc}` : r.doc }));
+  }
+  for (const i of root ? subdirs(join(root, "integrasjoner")) : []) {
+    if (KEYS[i] && !plugins.includes(i)) sys.push(row(`Pluginen ${i}`, ROD, { verdi: `integrasjoner/${i}/ finnes`, handling: `Legg "${i}@${MARKET}": true under enabledPlugins i .claude/settings.json` }));
+  }
+  if (!sys.length) sys.push(row("Ingen ennå", OK, { verdi: "ingen plugin for et system er på, og ingen integrasjon trenger en" }));
+  add("systemer", "Systemene integrasjonene trenger", sys);
+
+  return trinn;
+}
+
+const MERKE = { [OK]: "✅", [ROD]: "❌", [START]: "◻️" };
+
+export function render(trinn) {
+  const out = ["# Trappa", ""];
+  for (const t of trinn) {
+    out.push(`${t.nr}. ${MERKE[t.status]} ${t.navn}`);
+    for (const r of t.rader) out.push(`   ${MERKE[r.status]} ${r.hva}${r.status === START ? ": sjekkes av start" : ""}${r.verdi ? ` (${r.verdi})` : ""}`);
+    if (t.neste) out.push(`   → Neste: ${t.neste}`);
+  }
+  const forste = trinn.find((t) => t.status === ROD);
+  out.push("", forste ? `Første røde trinn: ${forste.nr}. ${forste.navn}.` : "Trappa er grønn.");
+  return out.join("\n");
+}
+
+const rootOrNull = () => {
+  try {
+    return repoRoot();
+  } catch {
+    return null;
+  }
+};
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const root = rootOrNull();
+  const steps = await trappa({ root });
+  let r = null;
+  try {
+    if (root) r = report(root, { data: load(root).data });
+  } catch {}
+  if (process.argv.includes("--json")) console.log(JSON.stringify({ trappa: steps, ...(r ?? {}) }, null, 2));
+  else {
+    console.log(render(steps));
+    if (r) {
+      console.log("\n# Det pluginene leser\n");
+      for (const n of r.miljoer) console.log(`Neo, ${n.miljo}: ${n.url ?? "—"}, MCP-serveren ${n.mcpServer ?? "—"}${n.iRepoet ? " (står i .mcp.json)" : ""}`);
+      console.log("");
+      for (const pl of r.plugins) {
+        console.log(`## ${pl.plugin}\n`);
+        if (!pl.rows.length) {
+          console.log("Leser ingenting fra config-fila.\n");
+          continue;
+        }
+        console.log("| Nøkkel | Verdi | Kilde | Hva |\n|---|---|---|---|");
+        for (const x of pl.rows) console.log(`| ${x.ok ? "" : "❌ "}\`${x.path}\` | ${x.value === undefined ? "—" : JSON.stringify(x.value)} | ${x.source}${x.required ? ", påkrevd" : ""} | ${x.doc} |`);
+        console.log("");
+      }
+      for (const x of r.problems) console.log(`❌ ${x}`);
+    }
+  }
+  const rodt = steps.some((t) => t.status === ROD) || !!r?.problems.length || !!r?.plugins.some((pl) => pl.rows.some((x) => !x.ok));
+  process.exit(rodt ? 1 : 0);
 }

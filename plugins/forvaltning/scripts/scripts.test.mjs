@@ -71,3 +71,12 @@ test("sjekken mot godkjent plan: samme endringer går, ny planHash teller ikke",
   assert.deepEqual(differences(approved, changed), ["case-types/byggesak.yaml: endringene er ikke de samme som ble godkjent"]);
   assert.deepEqual(differences(approved, [...plans, { action: "create", path: "workflows/ny.yaml", changes: [] }]), ["workflows/ny.yaml: var ikke med i planen som ble godkjent"]);
 });
+
+test("gjennomføringen fra main etter løkka: en fil som var ny eller endret og nå er uendret, er alt skrevet", () => {
+  const approved = summary(plans);
+  const skrevet = plans.map((p) => (p.action === "update" ? { ...p, action: "unchanged", changes: [] } : p));
+  assert.deepEqual(differences(approved, skrevet), []);
+  const ny = [{ path: "workflows/ny.yaml", action: "create", changes: [] }];
+  assert.deepEqual(differences(ny, [{ path: "workflows/ny.yaml", action: "unchanged" }]), []);
+  assert.deepEqual(differences([{ path: "a.yaml", action: "unchanged", changes: [] }], [{ path: "a.yaml", action: "update", changes: [] }]), ["a.yaml: var unchanged, er nå update"], "en fil som var uendret og nå er endret, stopper fortsatt");
+});

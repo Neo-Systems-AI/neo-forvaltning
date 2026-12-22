@@ -403,3 +403,42 @@ test("den bygde fila kjører gjennom en symlenke, og sier noe på hver vei", () 
   rmSync(dir, { recursive: true });
   rmSync(root, { recursive: true });
 });
+
+test("landskapet: målene og områdene i felles/landskapet/, med kilde på hver påstand og blir på hver kandidat", () => {
+  const L = "felles/landskapet";
+  const ok = {
+    ...GOOD(),
+    "felles/kilder/kilder.md": "| Id | Hva | Eier | Leses med |\n|---|---|---|---|\n| K1 | Organisasjonskartet | Kunden | fil |\n| E1 | Intervjuet ved start | Kunden | fil |\n",
+    [`${L}/README.md`]: "# Landskapet\n",
+    [`${L}/malene.md`]: "# Målene\n\n- Byggesakene tar for lang tid. [E1]\n\n## Rekkefølgen\n\n1. `pipefornyelse`: størst volum og enklest regel.\n",
+    [`${L}/byggesak.md`]: "# Byggesak\n\n## Overlappet\n\n- Pipefornyelse og tilbygg deler kontrollen. [K1]\n\n## Sakstypene\n\n| Familie | Kandidatene |\n|---|---|\n| Uten ansvarsrett | pipefornyelse |\n\n## pipefornyelse Pipefornyelse\n\n```yaml\nblir: sakstypen pipefornyelse, i familien byggesak uten ansvarsrett\nlosning: parkering\n```\n\n- Hjemmelen er pbl. § 20-5. [K1]\n- Fristene står i `malene.md`.\n\n### Hullene\n\n- Hvor mange søknader kommer i året?\n",
+  };
+  const root = repo(ok);
+  assert.deepEqual(check(root), []);
+  rmSync(root, { recursive: true });
+
+  const bad = repo({
+    ...ok,
+    [`${L}/malene.md`]: "# Målene\n\n- Byggesakene tar for lang tid.\n- Saksbehandlerne er for få. [K9]\n\n## Rekkefølgen\n\n1. `borte`: fordi.\n",
+    [`${L}/byggesak.md`]: "## pipefornyelse Pipefornyelse\n\n```yaml\nlosning: finnes-ikke\n```\n",
+    [`${L}/annet.md`]: "## pipefornyelse To ganger\n\n```yaml\nblir: x\n```\n\n## Sakstypene\n\n## Notater\n",
+    [`${L}/Notater.md`]: "",
+    [`${L}/vedlegg/x.md`]: "",
+    "losninger/parkering/landskapet/x.md": "",
+  });
+  const f = check(bad);
+  assert.deepEqual(msgs(f, "landskapet"), [
+    `${L}/Notater.md: ${L}/ har README.md, malene.md og én fil per område (<omrade>.md, små bokstaver og bindestrek), uten mapper. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort Notater.md`,
+    `${L}/annet.md: «## Notater» er verken en kandidat eller en seksjon i formen. En kandidat er «## <id> <tittel>» med en yaml-blokk rett under; før kandidatene kan «## Overlappet» og «## Sakstypene» stå. Gjør den til en kandidat, eller flytt innholdet dit det hører hjemme`,
+    `${L}/annet.md: «## Sakstypene» står etter kandidatene. Innledningen (Overlappet, Sakstypene) står før den første kandidaten. Flytt den opp`,
+    `${L}/byggesak.md: Kandidaten pipefornyelse står også i ${L}/annet.md. En kandidat står ett sted; gi den ene en ny id`,
+    `${L}/byggesak.md: pipefornyelse: blir mangler: hvilken sakstype eller familie kandidaten blir. Legg det inn i yaml-blokken (blir: <sakstypen eller familien>)`,
+    `${L}/byggesak.md: pipefornyelse: løsningen finnes-ikke finnes ikke (losninger/finnes-ikke/losning.yaml). Rett navnet, eller ta bort losning til løsningen er laget`,
+    `${L}/malene.md: K9 står ikke i registeret (felles/kilder/kilder.md). Rett id-en, eller legg kilden inn i registeret`,
+    `${L}/malene.md: Påstanden viser ikke til en kilde: «Byggesakene tar for lang tid.». Vis til kilden i felles/kilder/kilder.md ([K1], [E1]), eller flytt den til «Hullene»`,
+    `${L}/malene.md: Rekkefølgen viser til borte, som ikke er en kandidat i en områdefil. Rett id-en, eller skriv kandidaten`,
+    `${L}/vedlegg: ${L}/ har README.md, malene.md og én fil per område (<omrade>.md, små bokstaver og bindestrek), uten mapper. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort vedlegg`,
+  ]);
+  assert.deepEqual(msgs(f, "repo"), ["losninger/parkering/landskapet: Landskapet står bare i felles/landskapet/: det gjelder hele repoet, og en løsning bygger på vurderingen der. Flytt filene dit, og ta bort mappa"]);
+  rmSync(bad, { recursive: true });
+});

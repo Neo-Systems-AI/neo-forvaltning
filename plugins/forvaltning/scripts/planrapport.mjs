@@ -62,14 +62,18 @@ export function markdown({ plans, notInFiles }) {
   return out.join("\n");
 }
 
-// Forskjellene mellom en godkjent plan og nye svar, per fil. Tom liste: planen er den samme.
+// Forskjellene mellom en godkjent plan og nye svar, per fil. Tom liste: planen er den samme. En fil som var ny eller
+// endret i den godkjente planen og nå er uendret, er alt skrevet: greina ble gjennomført under løkka, og main
+// gjennomføres etter merge. Den er ikke en forskjell, og hoppes over.
 export function differences(approved, plans) {
   const now = new Map(summary(plans).map((p) => [p.path, p]));
   const diffs = [];
   for (const a of approved) {
     const n = now.get(a.path);
     if (!n) diffs.push(`${a.path}: mangler i den nye planen`);
-    else if (n.action !== a.action) diffs.push(`${a.path}: var ${a.action}, er nå ${n.action}`);
+    else if (n.action === "unchanged" && (a.action === "create" || a.action === "update")) {
+      // alt skrevet
+    } else if (n.action !== a.action) diffs.push(`${a.path}: var ${a.action}, er nå ${n.action}`);
     else if (JSON.stringify(n.changes) !== JSON.stringify(a.changes)) diffs.push(`${a.path}: endringene er ikke de samme som ble godkjent`);
     now.delete(a.path);
   }

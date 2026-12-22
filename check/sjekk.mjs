@@ -20,6 +20,7 @@ import * as kilder from "./kilder.mjs";
 import * as krav from "./krav.mjs";
 import * as oppsett from "./oppsett.mjs";
 import * as avvik from "./avvik.mjs";
+import * as landskapet from "./landskapet.mjs";
 import { render } from "./hos-kunden.mjs";
 
 export function version() {
@@ -28,9 +29,10 @@ export function version() {
   return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "package.json"), "utf8")).version;
 }
 
-// Referansene i personaene, til visningen av hemmelighetene i forvaltning: den bruker YAML-leseren til sjekken.
+// kunde.yaml, lest og sjekket med den samme leseren, til trappa i forvaltning (check-setup.mjs): den leser ingen YAML selv.
+export const readKunde = struktur.readKunde;
 
-export const CHECKS = [...struktur.CHECKS, ...kilder.CHECKS, ...krav.CHECKS, ...oppsett.CHECKS, ...avvik.CHECKS];
+export const CHECKS = [...struktur.CHECKS, ...kilder.CHECKS, ...landskapet.CHECKS, ...krav.CHECKS, ...oppsett.CHECKS, ...avvik.CHECKS];
 
 // Alt som sjekkes, med funnene. Sjekken kaller ingen tjeneste.
 export function run(root, { base = "origin/main" } = {}) {
@@ -48,6 +50,7 @@ export function run(root, { base = "origin/main" } = {}) {
   const ps = places(root);
   const status = (navn) => struktur.solutionStatus(root, navn);
   f.push(...kilder.checkKilder(root, ps, { base }));
+  f.push(...landskapet.checkLandskapet(root));
   const k = krav.checkKrav(root, ps, { status });
   f.push(...k.findings);
   f.push(...struktur.checkTester(root, k.ids));

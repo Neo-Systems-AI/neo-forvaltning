@@ -8,7 +8,7 @@ import { dirs, entries, isMap, items, list, mdFiles, places, points, readYaml, t
 
 export const CHECKS = [
   { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
-  { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per miljø, og ingen oppsett/ i en løsning eller i felles/" },
+  { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per miljø, landskapet bare i felles/, og ingen oppsett/ i en løsning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver løsning har losning.yaml med formål, eier, status og integrasjonene, og hva den bygger på når den er ute av utkast" },
@@ -59,7 +59,7 @@ const EGEN_OPPSETT = "Konfigen står i oppsett/ i roten, slik Neo eksporterer de
 export function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
-  if (!existsSync(join(root, file))) return { type: undefined, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, og hvem som godkjenner og forvalter. Kjør /forvaltning:oppstart, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
+  if (!existsSync(join(root, file))) return { type: undefined, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, og hvem som godkjenner og forvalter. Kjør /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   const y = readYaml(root, file, "kunde", f);
   if (y === undefined) return { type: undefined, findings: f };
   if (!isMap(y)) return { type: undefined, findings: [{ check: "kunde", file, message: "kunde.yaml er tom eller ikke et kart. Kopier den fra neo-forvaltning-mal og fyll den ut" }] };
@@ -69,7 +69,7 @@ export function readKunde(root) {
     else if (!text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
-  return { type: TYPER.includes(y.type) ? y.type : undefined, findings: f };
+  return { type: TYPER.includes(y.type) ? y.type : undefined, data: y, findings: f };
 }
 
 // Mappene typen sier, og ingen andre.
@@ -87,13 +87,14 @@ export function checkLayout(root, type, envs = []) {
     else if (envs.length && !envs.includes(n)) red(`snapshots/${n}`, `${n} er ikke et miljø i neo.environments (${envs.join(", ")}). Ta bort mappa, eller rett navnet til miljøet`);
   }
   for (const p of places(root)) {
-    const allowed = new Set(["README.md", ...(p.felles ? [] : ["losning.yaml", "test", "push"]), ...LEDD]);
+    const allowed = new Set(["README.md", ...(p.felles ? ["landskapet"] : ["losning.yaml", "test", "push"]), ...LEDD]);
     for (const n of entries(root, p.dir)) {
       if (allowed.has(n) || n.startsWith(".")) continue;
       const rel = `${p.dir}/${n}`;
       if (NUMMERERT[n]) red(rel, `Mappene har navn, ikke tall: ${n} heter ${NUMMERERT[n]}. Gi mappa nytt navn`);
       else if (n === "spor.yaml") red(rel, "Hva hvert krav ble, står i kravet selv (blir). Det finnes ingen sporingsfil. Flytt hver rad til blir i kravet den gjelder, og ta bort fila");
       else if (n === "oppsett") red(rel, EGEN_OPPSETT);
+      else if (n === "landskapet") red(rel, "Landskapet står bare i felles/landskapet/: det gjelder hele repoet, og en løsning bygger på vurderingen der. Flytt filene dit, og ta bort mappa");
       else red(rel, `${p.felles ? "felles/" : "En løsning"} har ${[...allowed].sort().join(", ")}. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem etter README.md i mappene, og ta bort ${rel.split("/").pop()}`);
     }
     const dataAllowed = p.felles ? DATA_FELLES : DATA_LOSNING;
@@ -140,7 +141,7 @@ export function checkLayout(root, type, envs = []) {
 export const MILJOER = ["sandkasse", "produksjon"];
 export function readConfig(root) {
   const file = ".claude/neo.config.json";
-  if (!existsSync(join(root, file))) return { envs: [], findings: [{ check: "config", file, message: "Mangler. Pluginene leser den. Kjør /forvaltning:oppstart, eller kopier den fra neo-forvaltning-mal" }] };
+  if (!existsSync(join(root, file))) return { envs: [], findings: [{ check: "config", file, message: "Mangler. Pluginene leser den. Kjør /forvaltning:start, eller kopier den fra neo-forvaltning-mal" }] };
   let data;
   try {
     data = JSON.parse(readFileSync(join(root, file), "utf8"));

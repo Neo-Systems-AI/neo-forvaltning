@@ -15,8 +15,8 @@ export const CHECKS = [
 // Spørsmålene til kunden står under denne overskriften, og er ikke påstander.
 const QUESTIONS = /^det kildene ikke svarer på/i;
 
-// Registeret: én rad per kilde i kilder.md, med id-en først (K1 for et dokument, E1 for en e-post, en samtale eller et
-// møte). «Trukket tilbake: <grunnen>» i raden trekker kilden tilbake.
+// Registeret: én rad per kilde i kilder.md, med id-en først (K1 for et dokument, E1 for en e-post, en samtale, et
+// intervju eller et møte). «Trukket tilbake: <grunnen>» i raden trekker kilden tilbake.
 export function registry(root, dir) {
   const file = join(root, dir, "kilder", "kilder.md");
   const ids = new Map();

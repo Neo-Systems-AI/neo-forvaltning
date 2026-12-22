@@ -58,8 +58,8 @@ En sakstype uten behandling (en logg, en kø som fordeles videre) har ingen veiv
    notert: Neo krever hele fila. Finnes noe i `felles/` alt, brukes det.
 5. **Bestill menneskestegene nå.** For hver integrasjon: det som må gjøres før løsningen kan prøves (en klient i
    Maskinporten, et scope som velges i et annet system, en rolle eller tilgang hos leverandøren, en nøkkel i hvelvet,
-   et abonnement), hvem som gjør det, og hva som beviser at det er gjort. Et menneske gjør bare det som krever en ekte
-   identitet, en hemmelighet eller brukerens ja; resten gjør agenten selv. Kommer de fram først i runden, stopper
+   et abonnement), hvem som gjør det, og hva som beviser at det er gjort. Hva et menneske gjør, står i README-en til
+   `solution`, under «Løkka»; resten gjør agenten selv. Kommer de fram først i runden, stopper
    løkka der. Team og roller i Neo er miljø, ikke konfig: spesifikasjonen sier hvilke som trengs og hva de skal kunne.
 6. **Ta valgene** med det kravene og mønstrene sier, og skriv grunnen. Et valg som bryter en grunnregel, sier hvorfor.
    Det som er usikkert, skrives som en hypotese testplanen prøver, ikke som et spørsmål som stopper arbeidet.
