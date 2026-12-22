@@ -53,6 +53,9 @@ opphav: forslag
   vedleggene, maskinverdiene i hvert valg, feltene som forhåndsutfylles, og om instansen skal skjules i innboksen. Sjekk
   at appen sender hendelser og at tjenesteeieren har rettighetene Neo trenger
   ([Altinn](../../../altinn/docs/altinn.md)). Opprett abonnementet på appen under integrasjonen i Neo.
+  Skriv etikettene i appen som markdown: en etikett som starter med et tall og punktum («1. trinn»), blir en nummerert
+  liste og viser bare teksten etter, så den skrives `1\. trinn` (i JSON `"1\\. trinn"`). Søkerens mobil og e-post
+  er forhåndsutfylt fra kontaktregisteret.
 - **Ikke gjør:** Ikke bygg flyten mot en app som ikke er publisert med hendelser på. Ikke la flyten gjette på stier i
   datamodellen; velg feltene fra appens skjema i panelet.
 - **Hvorfor:** En ny app sender ingen hendelser før det slås på, og Neo abonnerer ikke av seg selv: saken blir bare aldri
@@ -502,16 +505,17 @@ opphav: skrevet
 ```yaml
 id: en-klient-mange-integrasjoner
 klasse: felle
-gjelder: [workflow, AltinnSendMelding, DocumasterOpprettSaksmappe]
+gjelder: [workflow, workflow.integrationId, AltinnSendMelding, DocumasterOpprettSaksmappe, OppslagFolkeregister]
 opphav: skrevet
 ```
 
 - **Gjør:** Legg inn kundens Maskinporten-klienter i Neo, og la Altinn, KS Fiks og KRR velge hver sin
   ([Maskinporten](../../../maskinporten/docs/maskinporten.md)). Kjør «Hent status» på klienten eller «Verifiser» på integrasjonen
-  etter at kunden har lagt til et scope. Bind hver Altinn- og Documaster-node til integrasjonen den skal bruke. Slett
+  etter at kunden har lagt til et scope. Bind hver node til integrasjonen den skal bruke, med typen og navnet
+  (`integrationId: ref:integration:<TYPE>/<navn>`). Slett
   Altinn-abonnementene før integrasjonen fjernes.
-- **Ikke gjør:** Ikke regn med at en node finner «den eneste» integrasjonen. Ikke fjern integrasjonen med abonnementene
-  aktive.
+- **Ikke gjør:** Ikke regn med at en node finner «den eneste» integrasjonen, og ikke bruk `integrationId: org`: den
+  løses ikke for alle typene. Ikke fjern integrasjonen med abonnementene aktive.
 - **Hvorfor:** En node uten binding feiler før kallet. Neo ber ikke om et scope Maskinporten har sagt nei til, så et nytt
   scope tas i bruk først etter neste «Hent status» eller «Verifiser». Abonnementene hører til integrasjonen og appen,
   lever videre hos Altinn og sender til en adresse som ikke finnes.

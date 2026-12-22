@@ -10,8 +10,8 @@ Om sakstypen skal ha en veiviser:
 
 | Spørsmålet | Et ja betyr | Regelen |
 |---|---|---|
-| Har saken et fast hovedløp, mye å gå gjennom og brukere som ikke bruker den hver dag? | **En veiviser** | `nar-veiviser` |
-| Viser oppgavelista veien godt nok? | **Ingen veiviser** | `nar-veiviser` |
+| Har sakstypen saksbehandlere som skal gjennom saken fra start til avgjørelse? | **En veiviser**, og den er hovedarbeidet | `nar-veiviser` |
+| Er sakstypen bare en beholder for noe som kommer og går uten behandling (en logg, en kø som fordeles videre)? | **Ingen veiviser**, med grunnen i designet | `nar-veiviser` |
 | Er arbeidet på tvers av sakene i en runde? | **Veiviseren på runden**, ikke på hver sak | `veiviser-for-runden` |
 | Er veiviseren hovedarbeidet i sakstypen? | `isDefaultMode: true` | `nar-veiviser` |
 | Bygger hvert steg på det forrige? | `sequential: true` (standarden) | `rekkefolge-eller-fritt` |
@@ -41,8 +41,8 @@ krever: [02-status.md#status-er-tilstand, 06-oppgaver.md#oppgave-mal-finnes]
 opphav: praksis
 ```
 
-- **Gjør:** Sett opp statusløpet, oppgavene og flytene først. Lag veiviseren etterpå, som en vei gjennom det som alt
-  finnes.
+- **Gjør:** Tegn veiviseren først, som saksbehandlerens vei gjennom saken: hva hun leser, gjør og fører på hvert steg.
+  Bygg så statusløpet, oppgavene og flytene så hvert steg har det det leser fra, og la veiviseren vise det som finnes.
 - **Ikke gjør:** Ikke bruk veiviseren i stedet for oppgavemaler eller statuser. Ikke regn med at «Neste» setter status
   eller starter noe.
 - **Hvorfor:** Veiviseren lagrer bare bekreftelsene. Om et steg er ferdig, regnes ut av sakens data hver gang saken
@@ -54,15 +54,17 @@ opphav: praksis
 id: nar-veiviser
 klasse: valg
 gjelder: [caseType.wizard, caseType.wizard.isDefaultMode]
-opphav: forslag
+opphav: praksis
 ```
 
-- **Gjør:** Lag en veiviser når saken har et fast hovedløp, mange objekter å gå gjennom (relasjoner, kilder) og brukere
-  som ikke bruker saken hver dag. Sett `isDefaultMode: true` når veiviseren er hovedarbeidet i sakstypen; standarden er
-  `false`.
-- **Ikke gjør:** Ikke lag en veiviser for en enkel sak der oppgavelista viser veien, eller for unntakene.
-- **Hvorfor:** Veiviseren svarer på at brukeren ikke vet hvor hun skal trykke, og på at felt vises før de skal brukes. En
-  enkel sak får ingenting igjen for den.
+- **Gjør:** Gi hver sakstype med saksbehandling en veiviser, og sett `isDefaultMode: true`. Hvert objekt i sakstypen
+  (feltet, saksdataene, oppgaven, flyten) har en plass i et steg: der saksbehandleren leser det, gjør noe med det eller
+  fører det.
+- **Ikke gjør:** Ikke bygg objektene først og legg veiviseren oppå til slutt. Ikke velg bort veiviseren fordi
+  oppgavelista viser rekkefølgen; den viser ikke hva som skal leses og vurderes på hvert steg.
+- **Hvorfor:** Det er veiviseren som gjør at løsningen gir mening for den som bruker den. Konfig som er riktig objekt
+  for objekt, kan likevel være feil for saksbehandleren når den ikke er satt sammen til en vei gjennom saken. Unntaket
+  er en sakstype uten behandling, og det skrives med grunnen i designet.
 
 ## steg-er-en-jobb Ett steg er én jobb, og tittelen sier jobben
 

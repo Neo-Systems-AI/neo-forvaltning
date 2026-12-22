@@ -8,7 +8,7 @@ description: Lager sakene og dokumentene for hver datacase i formen kanalen leve
 Saken skal komme inn slik kanalen leverer den, så runden prøver hele veien fra innboksen og ikke bare
 saksbehandlingen.
 
-**Inn:** datacasene med personene og fasiten, og designet for kanalene. **Ut:** saken i datacasen, vedleggene i
+**Inn:** datacasene med personene og fasiten, og kanalene i spesifikasjonen. **Ut:** saken i datacasen, vedleggene i
 `losninger/<losning>/data/dokumenter/`, og mockene. Formen står i README.md i `data/`.
 
 ## Saken

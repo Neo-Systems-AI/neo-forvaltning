@@ -1,14 +1,15 @@
 ---
-name: 05-build-config
-description: Bygger konfigen til en løsning som filer i Neos eget format i oppsett/, i rekkefølgen Neo gir, fra kravene, designet, mønstrene for god konfig og skjemaet fra Neo - sakstypen med statusene, feltene og KI-oppsettet, saksdatamalene, veiviseren, oppgavene, flytene, instruksene, malene, innboksen og visningene - og skriver på hvert krav hva det ble (blir). En fil uten krav bak seg lages ikke. Bruk når designet er godkjent, og når funn fra en testrunde skal rettes i konfigen.
+name: 06-build-config
+description: Bygger konfigen til en løsning som filer i Neos eget format i oppsett/, i rekkefølgen Neo gir, fra kravene, spesifikasjonen med veien gjennom saken, testplanen, mønstrene for god konfig og skjemaet fra Neo - veiviseren, sakstypen med statusene, feltene og KI-oppsettet, saksdatamalene, oppgavene, flytene, instruksene, malene, innboksen og visningene - og skriver på hvert krav hva det ble (blir). En fil uten krav bak seg lages ikke. Bruk når spesifikasjonen og testplanen er skrevet, og når et funn fra en runde skal rettes i konfigen.
 ---
 
 # Konfigen
 
 Konfigen er løsningen slik Neo skal ha den, i filene Neo selv leser og skriver. Den bygges fra kravene med mønstrene,
-aldri ved å kopiere dagens prosess eller et annet oppsett, og hvert krav sier hva det ble.
+aldri ved å kopiere dagens prosess eller et annet oppsett, og hvert krav sier hva det ble. Den bygges mot
+testplanen, og hvert objekt har en plass i et steg i veiviseren.
 
-**Inn:** kravene, designet og `losning.yaml` (med oppskriftene designet valgte), det som er felles i `felles/`,
+**Inn:** kravene, spesifikasjonen og `losning.yaml` (med oppskriftene spesifikasjonen valgte), testplanen, det som er felles i `felles/`,
 oppskriftene i `${CLAUDE_PLUGIN_ROOT}/docs/oppskrifter/`, mønstrene for god konfig i `${CLAUDE_PLUGIN_ROOT}/docs/monstre/`, skjemaet fra Neo, og det som alt står i `oppsett/`. **Ut:** filene i `oppsett/`
 i roten av repoet, og `blir` på hvert krav.
 
@@ -26,10 +27,10 @@ i roten av repoet, og `blir` på hvert krav.
   skjemaet alene ikke viser hvordan et felt fylles.
 - **Det flere løsninger bruker** (felt uten sakstype, statussett, innboks-tagger) er én fil i `oppsett/`, og kravene i
   `felles/krav/` peker på den. Ett objekt i Neo, én fil.
-- **Det formatet ikke har ennå,** og det som er miljø og ikke konfig (team, roller, tilgang), står i designet som et
-  steg et menneske gjør i Neo, på kravet det oppfyller (`blir: { steg, hvorfor }`).
-- **Bygg etter oppskriftene designet valgte,** i rekkefølgen stegene står. Hvert steg sier hva det blir: en fil i
-  `oppsett/`, et valg i `design/`, eller et steg i Neo. Reglene steget viser til, er de som gjelder for klossen.
+- **Det formatet ikke har ennå,** og det som er miljø og ikke konfig (team, roller, tilgang), står i spesifikasjonen
+  som et steg et menneske gjør i Neo, på kravet det oppfyller (`blir: { steg, hvorfor }`).
+- **Bygg etter oppskriftene spesifikasjonen valgte,** i rekkefølgen stegene står. Hvert steg sier hva det blir: en fil i
+  `oppsett/`, et valg i spesifikasjonen, eller et steg i Neo. Reglene steget viser til, er de som gjelder for klossen.
 
 ## Mønstrene
 
@@ -41,22 +42,24 @@ i roten av repoet, og `blir` på hvert krav.
 
 ## Slik gjør du det
 
-1. **For hvert krav:** hvem skal lese eller handle på det, og med hvilken evne (vise, filtrere, flette, telle, bruke som
+1. **Veiviseren først.** Bygg hvert steg slik spesifikasjonen beskriver det, og bygg så objektene steget leser fra og
+   skriver til. Et objekt uten en plass i et steg lages ikke uten en grunn i spesifikasjonen.
+2. **For hvert krav:** hvem skal lese eller handle på det, og med hvilken evne (vise, filtrere, flette, telle, bruke som
    kilde)? Hvor kan det stå så den leseren får det? Hvem skriver det der (et menneske, agenten, en flyt), og hva starter
    skrivingen? Når det finnes flere veier, avgjør mønstrene.
-2. **Skriv filene i rekkefølgen Neo gir** (`applyOrder` i manifestet), fordi en fil peker på det som står før den i
+3. **Skriv filene i rekkefølgen Neo gir** (`applyOrder` i manifestet), fordi en fil peker på det som står før den i
    rekkefølgen, og Neo planlegger og skriver dem i den rekkefølgen. Hent rekkefølgen fra manifestet hver gang; den er
    ikke kopiert hit. Typer som ikke peker på hverandre, kan bygges i parallell, av hver sin agent med hver sin type,
    når de leser de samme nøklene. En fil som peker på noe som ikke er i `oppsett/` og ikke finnes i sandkassen, kan
    ikke planlegges.
-3. **Hendelsene planlegges med flytene.** Det innsikten skal telle over tid, må en flyt skrive når det skjer; en hendelse
+4. **Hendelsene planlegges med flytene.** Det innsikten skal telle over tid, må en flyt skrive når det skjer; en hendelse
    som ikke ble skrevet, kan ikke telles i ettertid.
-4. **KI-oppsettet per sakstype** er en del av sakstypen: modellen og verktøyene agenten har (`defaultAgentModelId`,
+5. **KI-oppsettet per sakstype** er en del av sakstypen: modellen og verktøyene agenten har (`defaultAgentModelId`,
    `defaultAgentToolIds`), KI-reglene (`aiCapabilityRules`), behandlingsregelen og saksdatainstruksene den kobler, og
    feltene der KI-en foreslår en verdi (`aiSuggestions`), hvert med et kriterium (`extractionCriterion`) for hva den skal
    se etter. Det som gjelder hele org-en (bryterne, de tillatte modellene, modellpolicyen), står i
    `felles/design/`. Et bytte av modell endrer hva saksbehandlerne får foreslått: si hva som må testes.
-5. **`blir` på hvert krav:** fila i `oppsett/`, fra roten, et steg et menneske gjør i Neo, eller et ønske til Neo når
+6. **`blir` på hvert krav:** fila i `oppsett/`, fra roten, et steg et menneske gjør i Neo, eller et ønske til Neo når
    produktet ikke har det, de to siste med hvorfor. Det Neo ikke skriver som fil ennå, er et steg på
    kravet, med hva et menneske gjør i Neo:
 
@@ -67,7 +70,7 @@ i roten av repoet, og `blir` på hvert krav.
      - steg: Teamet «Parkering» settes opp i Neo
        hvorfor: Team er miljø, ikke konfig
    ```
-6. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til alt er grønt, og les det som er gult. Den ser at
+7. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til alt er grønt, og les det som er gult. Den ser at
    hver fil i `oppsett/` er Neos fil og at hver fil i `blir` finnes. Om innholdet er gyldig, sier Neo i planen.
 
 ## Regler
@@ -85,6 +88,13 @@ i roten av repoet, og `blir` på hvert krav.
 - **Navn og tekst** er norsk bokmål og klarspråk, etter skrivereglene i `felles/design/` og mønstrene for navn og
   skriving.
 - **Ingen hemmeligheter** i konfigen.
+- **Navnene leses fra kilden, aldri fra hukommelsen:** feltene i laget, i appens datamodell og i snapshotet, med store
+  og små bokstaver som der, og utdataene til et steg slik noden har dem. Et steg kan bare lese det et steg før har gitt.
+- **Det som ser riktig ut og gir feil,** står som feller i mønstrene, og leses før flytene bygges: en variabel som
+  starter som tom tekst, har en verdi (`07-flyt.md#flyt-tom-streng-er-en-verdi`); et punkt fra en adresse slås opp i
+  Kartverkets adresser med kommunenummeret (`07-flyt.md#flyt-adresse-til-punkt`); et kartlagsøk gir 20 treff per
+  kall (`07-flyt.md#flyt-kartoppslag-i-saksdata`); en integrasjon pekes til med typen og navnet
+  (`11-integrasjoner.md#en-klient-mange-integrasjoner`).
 
 ## Ferdig når
 

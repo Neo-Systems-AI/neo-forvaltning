@@ -34,6 +34,15 @@ PR i repoet.
    beslutningstabellene, og se etter fellene (`klasse: felle`):
    en status som er arbeid, et felt ingen leser, et utfall som to statuser, det innsikten skal telle men ingen flyt
    skriver. Les én flate om gangen.
+   Se særlig etter disse, som ser riktige ut og stopper en kjøring eller gir feil svar:
+   - en sakstype med saksbehandling uten veiviser, eller et objekt uten en plass i et steg i veiviseren;
+   - en skriving av et tall, en dato, ja/nei eller et tabelloppslag fra en variabel som kan være tom tekst, uten en
+     betingelse foran;
+   - et navn på et felt eller et utdata som ikke finnes i kilden (laget, appens datamodell, noden), eller som har
+     andre store og små bokstaver;
+   - et punkt fra en adresse slått opp med «Søk adresse», ikke med Kartverkets adresser og kommunenummeret;
+   - et kartlagsøk som kan gi flere enn 20 treff, uten at resten hentes;
+   - en node som peker på en integrasjon med noe annet enn typen og navnet.
 4. **Svar** med rødt først, så gult, så info, med regel-id-en, objektet og ett tiltak per funn. Et tiltak er en endring
    i konfigen i repoet, ikke en endring rett i Neo.
 

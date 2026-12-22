@@ -37,14 +37,16 @@ Eksempel: slik settes en ny sakstype opp, i rekkefølgen delene bygger på hvera
 
 1. Bestem hva én sak er, og hvor mange sakstyper det blir (Kortversjonen over).
 2. Bestem navnene før noe bygges (`00-navn-pakking-og-versjoner.md#navn-er-nokkelen`, `navn-og-slug`).
-3. Lag statusløpet, med vedtaksstatusen, ventestatusen og ventingen på klagefristen med en gang (`02-status.md`).
-4. Lag feltene, med valgene, variantfeltet og utfallsfeltet først (`05-felt-og-saksdata.md`).
-5. Lag saksdatamalene: én for grunnlaget som kommer inn, én for vurderingen.
-6. Skriv behandlingsregelen, med variantene som seksjoner (`08-instrukser.md`).
-7. Lag oppgavesettet, bundet til statusene (`06-oppgaver.md`).
-8. Sett sammen sakstypen: knytt delene, gi agenten verktøyene (`agentens-verktoy-etter-kildene`), og kartlag bare når
+3. Tegn veiviseren: stegene saksbehandleren går gjennom, og hva hun leser, gjør og fører på hvert
+   (`03-veiviser.md#nar-veiviser`). Delene under bygges så hvert steg har det det trenger.
+4. Lag statusløpet, med vedtaksstatusen, ventestatusen og ventingen på klagefristen med en gang (`02-status.md`).
+5. Lag feltene, med valgene, variantfeltet og utfallsfeltet først (`05-felt-og-saksdata.md`).
+6. Lag saksdatamalene: én for grunnlaget som kommer inn, én for vurderingen.
+7. Skriv behandlingsregelen, med variantene som seksjoner (`08-instrukser.md`).
+8. Lag oppgavesettet, bundet til statusene (`06-oppgaver.md`).
+9. Sett sammen sakstypen: knytt delene, gi agenten verktøyene (`agentens-verktoy-etter-kildene`), og kartlag bare når
    saken avgjøres på kart (`kartlag-med-et-sporsmal`).
-9. Vurder en veiviser til slutt (`03-veiviser.md#nar-veiviser`).
+10. Hold hver del mot veiviseren: hver del har en plass i et steg (`03-veiviser.md#nar-veiviser`).
 
 ## en-sak-en-ting Én sak er én ting med ett løp
 

@@ -347,6 +347,25 @@ opphav: skrevet
 - **Hvorfor:** Standarden stopper flyten, så et felt som ikke løste, aldri blir en stille tom verdi. «Opprett sak» har
   bare stopp og hopp over, fordi det ikke finnes noe å tømme.
 
+## flyt-tom-streng-er-en-verdi En variabel som starter som tom tekst, har en verdi, og «Hopp over» slipper den gjennom
+
+```yaml
+id: flyt-tom-streng-er-en-verdi
+klasse: felle
+gjelder: [SetCaseFieldValue, SetCaseFieldValue.hoppOverUtenVerdi, SetGlobalVariable, GetGlobalVariable, SlaOppITabell]
+krever: [07-flyt.md#flyt-felt-uten-verdi]
+opphav: praksis
+```
+
+- **Gjør:** Sett skrivingen av et tall, en dato, ja/nei eller et oppslag bak en betingelse på at variabelen ikke er tom,
+  når variabelen starter som tom tekst og bare får en verdi i noen av greinene. Skriv tekst- og valgfeltene i samme steg
+  som før, og de typede feltene i et eget steg bak betingelsen.
+- **Ikke gjør:** Ikke regn med at «Hopp over» hopper over en tom tekst. Ikke slå opp i en tabell på en nøkkel som kan
+  være tom.
+- **Hvorfor:** «Hopp over» gjelder bare en variabel som ikke løste til noe. En tom tekst er en verdi: et tallfelt avviser
+  den, og hele kjøringen stopper der, også det som skulle skje etterpå. Et tabelloppslag på en tom nøkkel stopper på
+  samme måte, også med «Uten treff: fortsett».
+
 ## flyt-kontakt-bruk-den-som-finnes Et inntak lager kontakten med «Bruk den som finnes» og forgrener på flere treff
 
 ```yaml
@@ -421,6 +440,22 @@ opphav: skrevet
 - **Hvorfor:** De tre erstatter hele innholdet, også det saksbehandleren har skrevet. «Fyll felter» rører ikke det steget
   ikke setter. Legger noden til rader, har den ett forsøk, fordi et nytt forsøk legger raden til en gang til.
 
+## flyt-adresse-til-punkt Et punkt fra en adresse slås opp i Kartverkets adresser, avgrenset til kommunen
+
+```yaml
+id: flyt-adresse-til-punkt
+klasse: felle
+gjelder: [GeonorgeFinnMatrikkelnummer, GeonorgeFinnMatrikkelnummer.kommunenummer, GeonorgeSokAdresse]
+opphav: praksis
+```
+
+- **Gjør:** Bruk «Finn matrikkelnummer» (`GeonorgeFinnMatrikkelnummer`) med kommunenummeret når flyten trenger punktet
+  til en adresse fra et register eller et skjema. Den gir `punkt` bare når treffet er entydig, og `resultater` med alle
+  treffene ellers. Gi et hull et eget løp: en oppgave til saksbehandleren, ikke et tomt felt.
+- **Ikke gjør:** Ikke bruk «Søk adresse» (`GeonorgeSokAdresse`) til dette.
+- **Hvorfor:** «Søk adresse» blander Kartverkets adresser med stedsnavn og treff fra Google. En vanlig adresse gir da
+  flere treff og ikke noe punkt, og kilden flyten skriver i saken, stemmer ikke.
+
 ## flyt-kartoppslag-i-saksdata Et kartoppslag skriver hva det søkte i og hva det fant, også det som ikke traff
 
 ```yaml
@@ -438,6 +473,7 @@ opphav: praksis
 - **Ikke gjør:** Ikke la kartet alene være dokumentasjonen av oppslaget. Ikke opprett et nytt lag ved hver kjøring.
 - **Hvorfor:** Et oppslag uten treff er også et resultat, og det skal kunne etterprøves. Kilden gir høyst 20 treff per
   kall. «Opprett kartlag» oppretter alltid, så uten oppslaget først får saken et nytt lag hver gang.
+  Treff utover de 20 første hentes med `offset` så lenge `harMer` er ja; ellers mangler resten uten at noe feiler.
 
 Eksempel: En søknad om tiltak i utmark skal sjekkes mot verneområder og kulturminner innenfor 500 meter. Flyten lager
 sonen, slår opp i hvert kartlag og skriver én rad per oppslag i tabellen `oppslag` i saksgrunnlaget, også «ingen

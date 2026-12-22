@@ -9,8 +9,8 @@ Kunden eier løsningen etter overleveringen: prosesseieren skal forstå hva den 
 den, og den som godkjenner endringer, skal vite hva de godkjenner. Overleveringen er én PR i kunderepoet, skrevet for
 prosesseieren, ikke for den som bygget.
 
-**Inn:** løsningen (formålet i `losning.yaml`, kravene, designet, konfigen), siste testrunde med funnene og pakkene, og
-integrasjonene. **Ut:** en PR med overleveringen, godkjent etter kundens rutiner (godkjenneren står i `kunde.yaml`).
+**Inn:** løsningen (formålet i `losning.yaml`, kravene, spesifikasjonen, konfigen), resultatene, funnlista og
+opptakene fra endringens mappe, og integrasjonene. **Ut:** en PR med overleveringen, godkjent etter kundens rutiner (godkjenneren står i `kunde.yaml`).
 
 ## Det som skal med
 

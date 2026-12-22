@@ -15,7 +15,7 @@ for flere løsninger i `felles/krav/`. Formen på et krav står i `felles/krav/R
 
 - **Ett per vilkår, regel, steg, dokument eller rolle,** med en id som ikke endres. Et krav som har to «og», er ofte to.
 - **Kanalnøytralt:** «søknaden er mottatt innen fristen», ikke «Altinn-skjemaet sjekker datoen». Hvordan det oppfylles,
-  avgjøres i designet og oppsettet.
+  avgjøres i spesifikasjonen og konfigen.
 - **Hvem som utfører det:**
   - `deterministisk`: en fast regel på dataene, likt hver gang;
   - `agentisk`: en agent leser og foreslår, og et menneske godkjenner;
