@@ -26,10 +26,12 @@ navnet den har i CI. Bare navn. Exit 1 når en påkrevd nøkkel mangler, 2 når 
 
 ## Legg inn det som mangler
 
-Et menneske kjører det, i en terminal, med sin egen innlogging. Agenten kjører det aldri; be personen kjøre:
+**Agenten gir den ferdige kommandoen, og personen kjører den i en egen terminal,** med sin egen innlogging i `az`.
+Agenten kjører den aldri. Kommandoen har den absolutte stien til skriptet, slik sjekken over og trappa skriver den ut,
+så den kan limes rett inn:
 
 ```bash
-node "<forvaltning>/scripts/nokler.mjs" fyll
+node "/<stien til pluginen>/scripts/nokler.mjs" fyll
 ```
 
 Den går gjennom det som mangler, én om gangen, med hvor nøkkelen lages. Verdien limes inn uten å vises, og en

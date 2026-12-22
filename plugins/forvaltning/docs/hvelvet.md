@@ -31,9 +31,9 @@ Repoet sier bare hvilket hvelv nøklene ligger i, én gang, i `.claude/neo.confi
 - **Navnene er faste,** i formen `<system>--<navn>`, og pluginene bestemmer dem: hver plugin sier i nøkkelfila hvilke
   den trenger. Det eneste en person velger, er navnet på en Maskinporten-klient, og nøkkelen følger av det
   (`maskinporten--<klient>-nokkel`). README-en til hver plugin sier hvilke nøkler den bruker.
-- **Én kommando legger dem inn:** `/forvaltning:nokler`. Den viser hva pluginene som er på, trenger, og om det står i
-  hvelvet, og et menneske legger inn det som mangler uten at verdien vises. Når en plugin eller en klient kommer til,
-  kjøres den samme kommandoen igjen.
+- **Én kommando legger dem inn,** og hvordan står i `/forvaltning:nokler`. Den viser hva pluginene som er på, trenger,
+  og om det står i hvelvet, og et menneske legger inn det som mangler uten at verdien vises. Når en plugin eller en
+  klient kommer til, kjøres den samme kommandoen igjen.
 - **Skriptene henter verdien fra hvelvet for kjøringen,** med personens egen innlogging (`az login`), én gang per
   kjøring. Verdien holdes i minnet, skrives aldri til disk og aldri ut, og er borte når skriptet er ferdig.
 - **I CI** har jobbens hemmeligheter de samme navnene, med store bokstaver og `_` (`fiks--integrasjon-passord` →

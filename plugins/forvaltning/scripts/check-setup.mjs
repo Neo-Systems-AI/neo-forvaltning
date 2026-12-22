@@ -5,9 +5,10 @@
 // er trappa, ikke en logg.
 //
 //   1. Verktøyene                 git, gh, node og az
-//   2. Innloggingene              gh mot verten der repoets origin ligger, az, og Neo i nettleseren
+//   2. Innloggingene              gh mot verten der repoets origin ligger, og Neo i nettleseren
 //   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, og forvaltning og solution på
-//   4. Maskinklienten og nøklene  hvelvet, sandkassen, maskinklienten, nøklene i hvelvet (bare navn), og et token
+//   4. Maskinklienten og nøklene  hvelvet, sandkassen, maskinklienten, az i tenanten til hvelvet, nøklene i hvelvet
+//                                 (bare navn), og et token
 //   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
 //   6. Kildene                    registeret i felles/kilder/ har kilder, minst intervjuet
 //   7. Systemene                  det pluginene for systemene leser, og pluginene integrasjonene trenger
@@ -27,6 +28,8 @@ import { apiSettings, neoToken } from "./lib/neo-api.mjs";
 import { readKunde } from "./sjekk.mjs";
 
 export const MARKET = "neo-forvaltning";
+// Skriptet nøklene legges inn med, med absolutt sti, så kommandoen kan limes rett inn i en terminal.
+const NOKLER_MJS = join(dirname(fileURLToPath(import.meta.url)), "nokler.mjs");
 const KEYS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "nokler.json"), "utf8"));
 
 const readJson = (p) => {
@@ -211,13 +214,6 @@ export async function trappa({ root = null, probe = {} } = {}) {
     const konto = st.out.split("\n").find((l) => /logged in/i.test(l));
     logins.push(st.ok ? row(ghHva, OK, konto ? { verdi: konto.replace(/^[^A-Za-z]+/, "").trim() } : {}) : row(ghHva, ROD, { handling: `gh auth login --hostname ${vert ?? "<verten der repoet skal ligge: github.com eller kundens GitHub Enterprise>"}` }));
   }
-  let azInne = false;
-  if (azTool.status !== OK) logins.push(row("az", ROD, { handling: "Installer az først (trinn 1)" }));
-  else {
-    const acc = p.az(["account", "show", "--query", "user.name", "-o", "tsv"]);
-    azInne = acc.ok;
-    logins.push(acc.ok ? row("az", OK, { verdi: firstLine(acc.out) }) : row("az", ROD, { handling: "az login, i tenanten til hvelvet" }));
-  }
   logins.push(row("Neo i nettleseren", START));
   add("innlogging", "Innloggingene", logins);
 
@@ -257,18 +253,28 @@ export async function trappa({ root = null, probe = {} } = {}) {
     const id = get(data, `neo.byEnv.${env}.apiClient.clientId`);
     mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `Maskinklienten i ${env} lages etter ditt ja: /forvaltning:start fyller ut navnet og scopene, du oppretter den, og klient-ID-en står i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
     const list = needed(data, plugins);
+    // Innloggingen i az venter til hvelvet er kjent: den skal være i tenanten til hvelvet.
+    let azInne = false;
+    if (hv && list.length) {
+      if (azTool.status !== OK) mk.push(row("az", ROD, { handling: "Installer az først (trinn 1)" }));
+      else {
+        const acc = p.az(["account", "show", "--query", "user.name", "-o", "tsv"]);
+        azInne = acc.ok;
+        mk.push(acc.ok ? row("az", OK, { verdi: firstLine(acc.out) }) : row("az", ROD, { handling: `az login, i tenanten til hvelvet ${data.hvelv}` }));
+      }
+    }
     let nokler = false;
     if (!hv) mk.push(row("Nøklene i hvelvet", ROD, { handling: "Sett hvelvet først" }));
     else if (!list.length) {
       nokler = true;
       mk.push(row("Nøklene i hvelvet", OK, { verdi: "pluginene som er på, trenger ingen" }));
-    } else if (!azInne) mk.push(row("Nøklene i hvelvet", ROD, { handling: "az login først (trinn 2)" }));
+    } else if (!azInne) mk.push(row("Nøklene i hvelvet", ROD, { handling: "az login først" }));
     else {
       try {
         const har = p.keyNames(data);
         const borte = list.filter((n) => !n.valgfri && !har.has(n.navn));
         nokler = !borte.length;
-        mk.push(borte.length ? row("Nøklene i hvelvet", ROD, { verdi: `mangler ${borte.map((n) => iHvelvet(data, n.navn)).join(", ")}`, handling: "Et menneske legger dem inn i en terminal med /forvaltning:nokler" }) : row("Nøklene i hvelvet", OK, { verdi: `${list.filter((n) => har.has(n.navn)).length} av ${list.length}` }));
+        mk.push(borte.length ? row("Nøklene i hvelvet", ROD, { verdi: `mangler ${borte.map((n) => iHvelvet(data, n.navn)).join(", ")}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" fyll (slik /forvaltning:nokler sier)` }) : row("Nøklene i hvelvet", OK, { verdi: `${list.filter((n) => har.has(n.navn)).length} av ${list.length}` }));
       } catch (e) {
         mk.push(row("Nøklene i hvelvet", ROD, { verdi: e.message, handling: `Be om tilgang til å lese navnene i ${data.hvelv}, eller logg inn i tenanten til hvelvet med az login` }));
       }
@@ -278,7 +284,7 @@ export async function trappa({ root = null, probe = {} } = {}) {
         const t = await p.token(data);
         mk.push(row("Neo godtar maskinklienten", OK, { verdi: t.scope ? `scopene: ${t.scope}` : "fikk et token" }));
       } catch (e) {
-        mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: `Sjekk klient-ID-en, og at klienten ikke er stengt i Neo. Er hemmeligheten feil, legger et menneske den inn på nytt med /forvaltning:nokler (neo--${env}-klient)` }));
+        mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: `Sjekk klient-ID-en, og at klienten ikke er stengt i Neo. Er hemmeligheten feil, kjører personen i en egen terminal: node "${NOKLER_MJS}" sett neo--${env}-klient (slik /forvaltning:nokler sier)` }));
       }
     }
   }

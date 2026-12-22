@@ -24,9 +24,9 @@ gang, og gå til det første røde trinnet. Det som er grønt, gjøres ikke på 
 | # | Trinnet | Rødt betyr |
 |---|---|---|
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) eller `az` mangler |
-| 2 | Innloggingene | `gh` er ikke logget inn mot verten der repoets `origin` ligger, eller `az` er ikke logget inn |
+| 2 | Innloggingene | `gh` er ikke logget inn mot verten der repoets `origin` ligger |
 | 3 | Repoet og pluginene | Repoet, `origin`, `kunde.yaml`, config-fila eller pluginene mangler |
-| 4 | Maskinklienten og nøklene | Hvelvet, sandkassen, maskinklienten, en nøkkel i hvelvet, eller Neo avviser klienten |
+| 4 | Maskinklienten og nøklene | Hvelvet, sandkassen, maskinklienten, `az` i tenanten til hvelvet, en nøkkel i hvelvet, eller Neo avviser klienten |
 | 5 | MCP-koblingen | En MCP-server mangler i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
 | 7 | Systemene | En plugin for et system mangler noe i config-fila, eller en integrasjon mangler pluginen sin |
@@ -50,9 +50,8 @@ Si hva som skjer før det skjer, og hva som ble gjort etterpå.
 
 ## Menneskestegene
 
-Agenten gjør alt den har en kanal til: kommandoene, filene, nettleseren med personens egen innlogging, og MCP. Det
-bare et menneske kan gjøre, er det som krever en ekte identitet, en hemmelighet, eller personens ja. Det gis ferdig
-forberedt:
+Agenten gjør alt den har en kanal til: kommandoene, filene, nettleseren med personens egen innlogging, og MCP. Hva
+et menneske gjør, står i README-en til `solution`, under «Løkka». Det gis ferdig forberedt:
 
 - **Kommandoen** som skal kjøres, klar til å limes inn, med verdiene fylt ut.
 - **Lenken** rett til siden, ikke til forsiden.
@@ -65,14 +64,21 @@ Imens fortsetter agenten med det som ikke venter på steget. Før et steg gis ti
 
 ### 1. Verktøyene
 
-Gi installasjonen for det som mangler, for personens maskin: Homebrew på macOS (`brew install git gh node azure-cli`),
-winget på Windows. Den som ikke har en terminal åpen, får vite hvordan den åpnes. Sjekken er trappa på nytt.
+Gi installasjonen for det som mangler, for personens maskin, og si hvordan en terminal åpnes for den som ikke har en
+åpen:
+
+- **macOS med [Homebrew](https://brew.sh):** `brew install git gh node azure-cli`. Uten Homebrew: installeren fra
+  hver side under.
+- **Windows:** `winget install Git.Git GitHub.cli OpenJS.NodeJS.LTS Microsoft.AzureCLI`.
+- **Sidene:** [git](https://git-scm.com/downloads), [gh](https://cli.github.com), [Node.js](https://nodejs.org) (22
+  eller nyere) og [az](https://learn.microsoft.com/cli/azure/install-azure-cli).
+
+Sjekken er trappa på nytt.
 
 ### 2. Innloggingene
 
 - **`gh`:** `gh auth login --hostname <verten>`, der verten er den repoet ligger på: `github.com`, eller kundens GitHub
   Enterprise. Uten repo ennå: verten der det skal ligge.
-- **`az`:** `az login`, i tenanten til hvelvet.
 - **Neo:** personen logger inn i sandkassen i nettleseren. Agenten åpner siden og ser at det er riktig org.
 
 ### 3. Repoet og pluginene
@@ -82,22 +88,32 @@ GitHub Enterprise. Har ikke kunden en organisasjon ennå, ligger repoet hos forv
 flyttes til kundens organisasjon når den finnes (GitHub flytter historikken, PR-ene og tilgangene med). `forvalter` i
 `kunde.yaml` sier hvem det er.
 
-Finnes repoet, klon det og gå inn i det. Ellers lages det som en kopi av malens filer, ikke med «Use this template»,
-fordi malen og repoet kan ligge på ulike GitHub-verter:
+Finnes repoet, kloner agenten det. Ellers lages det som en kopi av malens filer, ikke med «Use this template», fordi
+malen og repoet kan ligge på ulike GitHub-verter. Agenten kopierer malens filer inn lokalt, uten historikken:
 
-1. **En org-admin** i organisasjonen der repoet skal ligge, lager et tomt, privat repo uten README, lisens eller
-   `.gitignore`. Agenten gir lenken til siden (`https://<verten>/organizations/<org>/repositories/new`) og navnet.
-2. Kopier malens filer inn, uten historikken:
+```bash
+git clone --depth 1 https://github.com/Neo-Systems-AI/neo-forvaltning-mal.git <repo>
+cd <repo> && rm -rf .git && git init -b main
+git add -A && git commit -m "Fra neo-forvaltning-mal $(cat VERSION)"
+```
 
-   ```bash
-   git clone --depth 1 https://github.com/Neo-Systems-AI/neo-forvaltning-mal.git <repo>
-   cd <repo> && rm -rf .git && git init -b main
-   git add -A && git commit -m "Fra neo-forvaltning-mal $(cat VERSION)"
-   git remote add origin <adressen til det nye repoet> && git push -u origin main
-   ```
+Så repoet på GitHub og den første pushen. Hvem som gjør det, avhenger av om personen har rett til å lage repoer i
+org-en (`gh api orgs/<org> --hostname <verten>` sier det, eller et forsøk):
 
-3. **Den første pushen gjør org-admin.** Har org-en et regelsett som krever PR, kan org-admin gå forbi det; alt etter
-   den går som PR.
+- **Personen har retten:** agenten spør, og etter ja lager agenten repoet og pusher, med personens innlogging i `gh`:
+
+  ```bash
+  gh repo create <org>/<repo> --private --source . --remote origin --push
+  ```
+
+- **Ellers gjør org-admin det.** Agenten gir org-admin lenken (`https://<verten>/organizations/<org>/repositories/new`),
+  navnet, at repoet er privat og tomt (uten README, lisens eller `.gitignore`), og kommandoene for den første
+  pushen. Har org-en et regelsett som krever PR, kan org-admin gå forbi det for den første pushen; alt etter den går
+  som PR. Sjekken er at `origin` svarer: `git ls-remote origin`.
+
+**Start Claude Code på nytt i repoet.** Pluginene og innstillingene i repoet lastes bare når Claude Code startes der.
+Personen avslutter økta, går inn i repoet med `cd <repo>`, starter `claude`, godtar markedsplassen og pluginene når
+Claude Code spør, og kjører `/forvaltning:start` igjen. Start fortsetter fra trappa. Sjekken er at trinn 3 er grønt.
 
 Så intervjuet (under), og det som skrives fra det:
 
@@ -115,27 +131,13 @@ Commit på en gren og åpne en PR. Den første PR-en er også den første person
 ### 4. Maskinklienten og nøklene
 
 **Config-fila** (`.claude/neo.config.json`) har hvelvet, miljøene og maskinklienten, og ingen hemmeligheter, heller
-ikke referanser:
-
-```json
-{
-  "version": 1,
-  "hvelv": "<hvelvet, for eksempel kv-kunde>",
-  "neo": {
-    "environments": ["sandkasse", "produksjon"],
-    "defaultEnv": "sandkasse",
-    "byEnv": {
-      "sandkasse": { "url": "https://<adressen>", "apiClient": { "clientId": "<klient-id>" } },
-      "produksjon": { "url": "https://<adressen>" }
-    }
-  }
-}
-```
+ikke referanser. Formen er fila malen har med plassholderne; agenten fyller ut plassholderne.
 
 - **Adressene** er API-et i Neo for hvert miljø: api-serveren, ikke nettsiden. Nettsiden svarer ikke på `/api/config`.
 - **Hvelvet** er kundens Key Vault for kundens systemer (oppgavene står i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`), og
   personen som legger nøklene inn, har tilgang til det. Et testrepo eller en demo bruker forvalterens felles hvelv, og
   får da et kort navn for repoet, `nokkelPrefiks`, så nøklene ikke krasjer med de andre repoenes.
+- **`az login`** venter til hvelvet er kjent, og gjøres i tenanten til hvelvet.
 
 **Maskinklienten lages etter personens ja.** Forklar hva den er (en tjenestekonto i sandkassen som skriptene kaller
 Neo med, og som aldri kan skrive i produksjonen), og spør. Med ja fyller agenten ut skjemaet i sandkassen med
@@ -157,9 +159,8 @@ under. Personen trykker opprett selv, fordi Neo viser hemmeligheten én gang, og
 `read`, `create` og `update` på hvert, og ikke mer: saker, kontakter, innboksen og kjøringene trenger den ikke.
 Klient-ID-en er ikke en hemmelighet; agenten leser den av siden og skriver den i config-fila.
 
-**Nøklene** legger personen inn i en terminal med `/forvaltning:nokler`, også maskinklientens hemmelighet
-(`neo--sandkasse-klient`, med prefikset foran i et delt hvelv). Verdien vises ikke, og står aldri i repoet eller i
-samtalen. Sjekken er trappa: nøklene står i hvelvet, og Neo gir maskinklienten et token med scopene. En 403 i
+**Nøklene** legges inn slik `/forvaltning:nokler` sier, også maskinklientens hemmelighet (`neo--sandkasse-klient`,
+med prefikset foran i et delt hvelv). Verdien står aldri i repoet eller i samtalen. Sjekken er trappa: nøklene står i hvelvet, og Neo gir maskinklienten et token med scopene. En 403 i
 snapshotet sier hvilket scope som mangler.
 
 ### 5. MCP-koblingen
@@ -206,6 +207,9 @@ selv (Enhetsregisteret, kommunens nettsider, GitHub-organisasjonen), og spør om
 ble skrevet, og det personen sa, står som påstander med den som kilde (`[E1]`). Det personen ikke vet, står som
 spørsmål under «Det kildene ikke svarer på». Svarer personen senere, er det en ny kilde.
 
+Det start skriver i `felles/forstaelse/` fra intervjuet, er den første versjonen av det felles; løypa i README-en til
+`solution` sier hvordan den bygges videre.
+
 Intervjuet kan tas i biter: delen om personen først, kommunen før repoet lages, og målet og rammene når repoet finnes.
 Er en del allerede i kildene, spørres det ikke på nytt.
 
@@ -230,7 +234,8 @@ den er:
 3. **Detaljen i én prosess som er bestemt:** rett til løsningen. `/solution:02-research-process`.
 
 De to første skriver landskapet i `felles/landskapet/`; den tredje går rett til løsningen. Har repoet et landskap
-eller en løsning fra før, er veien valgt; vis den, og spør om personen vil fortsette der.
+eller en løsning fra før, er veien valgt; vis den, og spør om personen vil fortsette der. Hvor research på kunden
+(01) står i forhold til veivalget, står i løypa i README-en til `solution`.
 
 ## Regler
 

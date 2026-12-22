@@ -14,9 +14,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 | # | Trinnet | Hva skriptet ser |
 |---|---|---|
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) og `az` |
-| 2 | Innloggingene | `gh` mot verten der repoets `origin` ligger, og `az` |
+| 2 | Innloggingene | `gh` mot verten der repoets `origin` ligger |
 | 3 | Repoet og pluginene | Git-repoet, `origin`, `kunde.yaml` fylt ut, config-fila, og `forvaltning` og `solution` på |
-| 4 | Maskinklienten og nøklene | Hvelvet, adressen til sandkassen, maskinklienten, nøklene i hvelvet (bare navnene), og et token fra Neo |
+| 4 | Maskinklienten og nøklene | Hvelvet, adressen til sandkassen, maskinklienten, `az` i tenanten til hvelvet (når hvelvet er kjent), nøklene i hvelvet (bare navnene), og et token fra Neo |
 | 5 | MCP-koblingen | MCP-serverne i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` har kilder |
 | 7 | Systemene | Det hver plugin for et system leser fra config-fila, og pluginene integrasjonene i `integrasjoner/` trenger |

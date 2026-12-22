@@ -42,6 +42,9 @@ Inngangen er [`docs/`](./docs/README.md): mønstrene for god konfig og oppskrift
 
 ## Kom i gang
 
+Installer [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), start det med `claude`, og legg til
+markedsplassen og pluginen:
+
 ```
 /plugin marketplace add Neo-Systems-AI/neo-forvaltning
 /plugin install forvaltning@neo-forvaltning

@@ -8159,6 +8159,7 @@ var CHECKS6 = [
 ];
 var DIR = "felles/landskapet";
 var NAVN2 = /^[a-z0-9]+(-[a-z0-9]+)*\.md$/;
+var INNLEDNING = /^(overlappet|sakstypene)$/i;
 var HULL = /^(hullene|det kildene ikke svarer på)/i;
 function checkLandskapet(root) {
   const f = [];
@@ -8187,7 +8188,15 @@ function checkLandskapet(root) {
       }
     }
     if (rel.endsWith("/malene.md")) continue;
-    for (const it of items(md)) {
+    const its = items(md);
+    const kandidatLinjer = new Set(its.map((it) => it.line));
+    const forste = its.length ? Math.min(...its.map((it) => it.line)) : Infinity;
+    for (const h of headings(md)) {
+      if (kandidatLinjer.has(h.line)) continue;
+      if (!INNLEDNING.test(h.text)) red(rel, `\xAB## ${h.text}\xBB er verken en kandidat eller en seksjon i formen. En kandidat er \xAB## <id> <tittel>\xBB med en yaml-blokk rett under; f\xF8r kandidatene kan \xAB## Overlappet\xBB og \xAB## Sakstypene\xBB st\xE5. Gj\xF8r den til en kandidat, eller flytt innholdet dit det h\xF8rer hjemme`, h.line);
+      else if (h.line > forste) red(rel, `\xAB## ${h.text}\xBB st\xE5r etter kandidatene. Innledningen (Overlappet, Sakstypene) st\xE5r f\xF8r den f\xF8rste kandidaten. Flytt den opp`, h.line);
+    }
+    for (const it of its) {
       if (it.error) {
         red(rel, `${it.id}: yaml-blokken kan ikke leses (${it.error}). Rett YAML-en der feilen sier`, it.line);
         continue;

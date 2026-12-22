@@ -1,6 +1,6 @@
 ---
 name: 08-prepare-test-run
-description: Gjør klar en runde for en løsning i Neo - konfigversjonen som skal testes gjennomført i sandkassen (kundens testrigg), nullpunktet skrevet i endringens resultater med sha-en, kanalene Claude bruker (maskinklienten mot API og MCP, og brukerens egen innlogging i nettleseren) prøvd, hvert signal koblet til eller sagt fra om, integrasjonene og menneskestegene sjekket, og sandkassen holdt stille. Bruk når testplanen er skrevet og en konfigversjon skal prøves, før hver runde i løkka.
+description: Gjør klar en runde for en løsning i Neo - konfigversjonen som skal testes gjennomført i sandkassen (kundens testrigg), nullpunktet skrevet i endringens resultater med sha-en, kanalene Claude bruker (maskinklienten mot API-et, MCP-serveren og nettleseren med personens egen innlogging) prøvd, hvert signal koblet til eller sagt fra om, integrasjonene og menneskestegene sjekket, og sandkassen holdt stille. Bruk når testplanen er skrevet og en konfigversjon skal prøves, før hver runde i løkka.
 ---
 
 # Gjør klar runden
@@ -9,9 +9,9 @@ En runde er bare verdt noe hvis den kan sammenlignes med neste, og hvis det som 
 gjør sandkassen klar og skriver nullpunktet, så runden starter likt og ingen tror noe var friskt fordi ingen så på det.
 
 **Utgangspunktet er at kunden ikke klarer noe selv.** Agenten gjør alt den kan gjennom tre kanaler: maskinklienten mot
-Neo sitt API, Neo sin MCP-server med den samme klienten, og brukerens egen innlogging i nettleseren. Den lager ingen
-egne kontoer og ber aldri om et passord. Det som står igjen for et menneske, er bare det som krever en ekte identitet
-eller en rett bare kunden har, og det sies før runden.
+Neo sitt API, Neo sin MCP-server med personens egen innlogging, og personens egen innlogging i nettleseren. Den lager
+ingen egne kontoer og ber aldri om et passord. Hva som står igjen for et menneske, står i README-en til `solution`,
+under «Løkka», og det sies før runden.
 
 **Inn:** testplanen, spesifikasjonen, endringens mappe (`losninger/<losning>/push/<endringen>/`) og forrige runde.
 **Ut:** nullpunktet, øverst i en ny seksjon i `resultater.md` i endringens mappe.
@@ -78,8 +78,8 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
   En rød melding som ikke stemmer med det systemet selv sier, er et funn, ikke en stopp.
 - **Stegene i Neo utenfor filene** (en veiviser som skal publiseres, en strøm, en innstilling) gjør agenten i sandkassen
   med brukerens innlogging, og tar snapshot etterpå.
-- **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier. Det er bare det som krever
-  en ekte identitet, en hemmelighet eller brukerens ja.
+- **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier. Hva et menneske gjør, står
+  i README-en til `solution`, under «Løkka».
 
 ## 6. Sandkassen holdes stille
 

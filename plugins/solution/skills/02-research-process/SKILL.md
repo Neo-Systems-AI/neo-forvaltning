@@ -10,8 +10,8 @@ som gjelder, med kilde, så hvert krav og hvert valg senere kan spores tilbake.
 
 **Inn:** en idé, en kunngjøring, en utlysning, et ønske fra kunden, eller en kandidat i landskapet
 (`felles/landskapet/`), og det som gjelder hele kunden (i `felles/forstaelse/`, i et kunderepo). **Ut:** `kilder/` og
-`forstaelse/` i løsningen, og `losning.yaml` i status `utkast` med formålet og eieren når løsningen er ny. Formen står
-i README.md i hver mappe.
+`forstaelse/` i løsningen, og `losning.yaml`: i status `utkast` med formålet og eieren når løsningen er ny, og fylt ut
+når den kommer fra landskapet, der fila alt er laget. Formen står i README.md i hver mappe.
 
 **Kommer løsningen fra landskapet,** bygger researchen på vurderingen der: hjemmelen, volumet, det som kan
 automatiseres og hullene er utgangspunktet, og kandidaten viser til løsningen (`losning`). Hullene er de første
@@ -35,12 +35,12 @@ prosessen noe eget i en av dem, står det i løsningen med en henvisning dit.
 1. **Finn kildene.** Hjemmelen fra Lovdata (lovene og forskriftene, med ordrett tekst og datoen for versjonen),
    kunngjøringen eller utlysningen, skjemaene og malene kunden bruker, veiledere, praksis fra Sivilombudet og
    klageorganet, og offentlig journal for slike saker. Er det en idé uten kunngjøring, er ideen selv den første kilden.
-2. **Lagre hver kilde uendret,** med opphavet: lenke, utgiver, datoen dokumentet har, og datoen det ble lest. En lagret
-   kilde endres aldri; en ny versjon får en ny id. Personopplysninger lagres ikke.
+2. **Lagre eller registrer hver kilde,** slik README.md i `kilder/` sier: med opphavet, hvem som eier den, og hvordan
+   Claude leser den. En lagret kilde endres aldri; en ny versjon får en ny id. Personopplysninger lagres ikke.
 3. **Skriv forståelsen per dimensjon,** med kilde per påstand. Hjemmelen siteres ordrett, med paragrafen.
 4. **Skriv det kildene ikke svarer på** som spørsmål til kunden, per dimensjon. Ikke fyll hull med antakelser.
-5. **Kontrollér mot kildene.** En egen agent, som ikke skrev forståelsen, leser hver påstand mot den lagrede kilden og
-   lister avvikene. Les hjemmelen særlig nøye: en påstand om hva loven krever, uten at paragrafen sier det, blir et
+5. **Kontrollér mot kildene.** En egen agent, som ikke skrev forståelsen, leser hver påstand mot kilden der den bor
+   (fila, eller gjennom connectoren eller MCP-serveren), og lister avvikene. Les hjemmelen særlig nøye: en påstand om hva loven krever, uten at paragrafen sier det, blir et
    krav som ikke skulle vært der.
 6. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn.
 

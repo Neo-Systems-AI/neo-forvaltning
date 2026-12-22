@@ -112,7 +112,8 @@ test("et rødt trinn har én neste handling, fra den første røde raden", async
   assert.equal(by.verktoy.status, "rod");
   assert.match(by.verktoy.neste, /^Installer gh: https:\/\/cli\.github\.com/);
   assert.match(by.innlogging.neste, /Installer gh først/);
-  assert.equal(by.maskinklient.neste, "az login først (trinn 2)");
+  assert.equal(by.maskinklient.neste, "az login, i tenanten til hvelvet kv-kunde", "az venter til hvelvet er kjent, i trinn 4");
+  assert.ok(!by.innlogging.rader.some((r) => r.hva === "az"));
   assert.match(render(t), /Første røde trinn: 1\. Verktøyene/);
   const ute = await trappa({ root: ferdig(), probe: verden({ ute: ["gh"] }).probe });
   assert.equal(ute.find((x) => x.id === "innlogging").neste, "gh auth login --hostname ghe.eksempel.test");
@@ -146,7 +147,7 @@ test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avs
   const mangler = await trappa({ root: ferdig(), probe: verden({ nokler: [] }).probe });
   const mk = mangler.find((x) => x.id === "maskinklient");
   assert.equal(mk.rader.find((r) => r.hva === "Nøklene i hvelvet").verdi, "mangler neo--sandkasse-klient");
-  assert.match(mk.neste, /\/forvaltning:nokler/);
+  assert.match(mk.neste, /^Personen kjører i en egen terminal: node "\/.+\/scripts\/nokler\.mjs" fyll/, "kommandoen har den absolutte stien");
   assert.ok(!mk.rader.some((r) => r.hva === "Neo godtar maskinklienten"), "uten nøkkelen spørres ikke Neo");
   const avslatt = await trappa({ root: ferdig(), probe: verden({ token: false }).probe });
   assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
