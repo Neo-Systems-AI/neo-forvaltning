@@ -64,6 +64,13 @@ endringene, `unchanged`, eller `rejected` med grunnene. Rett fila til den ikke e
 - **Skrives etter sakstypene:** et nytt oppgavemal-sett med steg som venter på en sakstype som kobler det.
 - **Ikke styrt fra repoet:** det som finnes i sandkassen uten en fil her. Gjennomføringen rører det ikke.
 
+En grønn plan sier at Neo kan skrive filene, ikke at alt er koblet. Neo kan merke et steg eller en mal som «trenger
+konfig» etter gjennomføringen, for eksempel en peker til en integrasjon som ikke løser, selv om planen var grønn. Det
+sees i Neo etter gjennomføringen.
+
+En aktiv flyt som skriver i saker, står som avvist med `CASE_ACCESS_REQUIRED`: maskinklienten kan ikke skrive den mens
+den er aktiv. En person i Neo gjør den inaktiv, og planen lages på nytt.
+
 ## Regler
 
 - Planen endrer ingenting i Neo.

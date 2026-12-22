@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.3.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.4.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7602,7 +7602,7 @@ var CHECKS = [
   { name: "losning", about: "Hver l\xF8sning har losning.yaml med form\xE5l, eier, status og integrasjonene, og hva den bygger p\xE5 n\xE5r den er ute av utkast" },
   { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har status, hvem og det de venter p\xE5" },
   { name: "persona", about: "Hver persona har navn og rolle, og ingen hemmeligheter: personen logger inn selv" },
-  { name: "test", about: "Hver testcase har en beskrivelse og kravene den pr\xF8ver, testplanen har et punkt per krav, og hver runde heter etter datoen" },
+  { name: "test", about: "Hver testcase har en beskrivelse og kravene den pr\xF8ver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger p\xE5, hver med rolle og f\xF8dselsnummer, og fakta fra en kilde har datoen de ble lest" }
 ];
 var TYPER = ["kunde", "standard"];
@@ -7625,7 +7625,9 @@ var LEDD = ["kilder", "forstaelse", "krav", "design", "data"];
 var DATA_FELLES = ["README.md", "kilder.yaml", "verden"];
 var DATA_LOSNING = ["README.md", "datakart.md", "caser", "dokumenter"];
 var ROTEN = ["felles", "losninger", "integrasjoner", "test", "oppsett", "snapshots", "reports"];
-var RUNDE = /^\d{4}-\d{2}-\d{2}(-\d+)?\.md$/;
+var PUSH_FILER = ["resultater.md", "funnliste.md", "overlevering.md", "bevis"];
+var BEVIS = /\.(png|jpe?g|gif|webp|json|txt)$/i;
+var NAVN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 var EGEN_OPPSETT = "Konfigen st\xE5r i oppsett/ i roten, slik Neo eksporterer den, og kravene peker p\xE5 fila der (blir: fil: oppsett/\u2026). En l\xF8sning og felles/ har ingen egen oppsett/. Flytt filene til oppsett/ i roten, og rett blir i kravene";
 function readKunde(root) {
   const file = "kunde.yaml";
@@ -7656,7 +7658,7 @@ function checkLayout(root, type, envs = []) {
     else if (envs.length && !envs.includes(n)) red(`snapshots/${n}`, `${n} er ikke et milj\xF8 i neo.environments (${envs.join(", ")}). Ta bort mappa, eller rett navnet til milj\xF8et`);
   }
   for (const p of places(root)) {
-    const allowed = /* @__PURE__ */ new Set(["README.md", ...p.felles ? [] : ["losning.yaml", "test"], ...LEDD]);
+    const allowed = /* @__PURE__ */ new Set(["README.md", ...p.felles ? [] : ["losning.yaml", "test", "push"], ...LEDD]);
     for (const n of entries(root, p.dir)) {
       if (allowed.has(n) || n.startsWith(".")) continue;
       const rel = `${p.dir}/${n}`;
@@ -7672,12 +7674,26 @@ function checkLayout(root, type, envs = []) {
     }
     if (!p.felles) {
       for (const n of entries(root, `${p.dir}/test`)) {
-        if (["testcaser", "runder", "testplan.md", "README.md"].includes(n) || n.startsWith(".")) continue;
-        red(`${p.dir}/test/${n}`, "test/ i en l\xF8sning har testcaser/, testplan.md og runder/. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort resten");
+        if (["testcaser", "testplan.md", "README.md"].includes(n) || n.startsWith(".")) continue;
+        if (n === "runder") red(`${p.dir}/test/runder`, "Rundene st\xE5r i push-mappa, som seksjoner i push/<navn>/resultater.md, og funnene i funnliste.md der. Flytt hver runde inn som en seksjon med konfigversjonen \xF8verst, og ta bort test/runder/");
+        else red(`${p.dir}/test/${n}`, "test/ i en l\xF8sning har testcaser/ og testplan.md. Rundene st\xE5r i push/<navn>/. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort resten");
       }
-      for (const n of entries(root, `${p.dir}/test/runder`)) {
-        if (n.startsWith(".") || RUNDE.test(n)) continue;
-        red(`${p.dir}/test/runder/${n}`, "En runde heter etter datoen, \xC5\xC5\xC5\xC5-MM-DD.md, og \xC5\xC5\xC5\xC5-MM-DD-2.md for neste runde samme dag. Gi fila nytt navn");
+      for (const n of entries(root, `${p.dir}/push`)) {
+        if (n === "README.md" || n.startsWith(".")) continue;
+        const rel = `${p.dir}/push/${n}`;
+        if (!dirs(root, `${p.dir}/push`).includes(n)) {
+          red(rel, "push/ har \xE9n mappe per push, med navnet p\xE5 endringen. Flytt fila inn i push-mappa den h\xF8rer til");
+          continue;
+        }
+        if (!NAVN.test(n)) red(rel, "Navnet p\xE5 et push har sm\xE5 bokstaver, tall og bindestrek. Gi mappa nytt navn");
+        for (const m of entries(root, rel)) {
+          if (PUSH_FILER.includes(m) || m.startsWith(".")) continue;
+          red(`${rel}/${m}`, `Et push har ${PUSH_FILER.join(", ")}, og ingenting annet. En runde er en seksjon i resultater.md, ikke en egen fil. Flytt innholdet inn i en av dem, og ta bort ${m}`);
+        }
+        for (const m of entries(root, `${rel}/bevis`)) {
+          if (m.startsWith(".") || BEVIS.test(m)) continue;
+          red(`${rel}/bevis/${m}`, "bevis/ har skjermbilder, opptak og logger (png, jpg, gif, webp, json, txt), uten mapper. Ta bort fila, eller lagre beviset i en av formene");
+        }
       }
     }
   }
@@ -8165,7 +8181,7 @@ function render(root) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.3.0";
+  if (true) return "4.4.0";
   return JSON.parse(readFileSync8(join8(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var CHECKS6 = [...CHECKS, ...CHECKS2, ...CHECKS3, ...CHECKS4, ...CHECKS5];

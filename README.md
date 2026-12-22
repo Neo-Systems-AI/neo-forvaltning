@@ -8,7 +8,7 @@ sitt i [Neo](https://neosystems.ai), og for den som lager Altinn-skjemaer.
 
 | Plugin | Hva |
 |---|---|
-| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: oppstarten med maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen etter merge med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, og sjekken av repoet |
+| [`forvaltning`](./plugins/forvaltning) | Repoet og veien inn og ut av Neo: oppstarten med maskinklienten i sandkassen, snapshot, planen for alle filene samlet og gjennomføringen av en konfigversjon (fra greina under testen, fra main etter merge) med skript mot Neo sitt API, config-fila for alle pluginene, hemmelighetene som referanser til hvelvet, og sjekken av repoet |
 | [`solution`](./plugins/solution) | Løypa fra en idé til en løsning som er testet i UI og gitt til kunden: research, krav, design, konfig i Neos format i `oppsett/`, testene og funnene, og gjennomgangen av konfigen mot mønstrene |
 | [`monitoring`](./plugins/monitoring) | Flytene og kjøringene i et tidsvindu, og feilsøk av én kjøring |
 | [`data`](./plugins/data) | Spørsmål om sakene, bare lesing, med personopplysninger maskert |

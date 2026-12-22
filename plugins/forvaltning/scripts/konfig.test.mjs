@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyApproved, planAll, yamlFiles } from "./konfig.mjs";
+import { applyApproved, configVersion, planAll, yamlFiles } from "./konfig.mjs";
 import { summary } from "./planrapport.mjs";
 import { NeoApiError } from "./lib/neo-api.mjs";
 
@@ -96,4 +97,22 @@ test("en 409 fra Neo stopper, og sier at planen må lages på nytt", async () =>
 
 test("filene i oppsettet er .yaml-filene i alle undermappene", () => {
   assert.deepEqual(yamlFiles(oppsett()).sort(), ["case-types/byggesak.yaml", "task-template-sets/standard.yaml"]);
+});
+
+test("konfigversjonen er commiten og greina, og filer som ikke er committet, stopper gjennomføringen", () => {
+  const root = mkdtempSync(join(tmpdir(), "konfigversjon-"));
+  const git = (...a) => execFileSync("git", a, { cwd: root, encoding: "utf8" });
+  git("init", "-q", "-b", "skolestart/frist");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+  mkdirSync(join(root, "oppsett"));
+  writeFileSync(join(root, "oppsett", "a.yaml"), "a: 1\n");
+  git("add", "-A");
+  git("commit", "-qm", "første");
+  const v = configVersion(["oppsett"], { cwd: root });
+  assert.equal(v.branch, "skolestart/frist");
+  assert.equal(v.sha, git("rev-parse", "HEAD").trim());
+  writeFileSync(join(root, "oppsett", "a.yaml"), "a: 2\n");
+  assert.throws(() => configVersion(["oppsett"], { cwd: root }), /ikke committet/);
+  rmSync(root, { recursive: true });
 });
