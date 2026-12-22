@@ -14,7 +14,7 @@ export const CHECKS = [
   { name: "losning", about: "Hver løsning har losning.yaml med formål, eier, status og integrasjonene, og hva den bygger på når den er ute av utkast" },
   { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem og det de venter på" },
   { name: "persona", about: "Hver persona har navn og rolle, og ingen hemmeligheter: personen logger inn selv" },
-  { name: "test", about: "Hver testcase har en beskrivelse og kravene den prøver, testplanen har et punkt per krav, og hver runde heter etter datoen" },
+  { name: "test", about: "Hver testcase har en beskrivelse og kravene den prøver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger på, hver med rolle og fødselsnummer, og fakta fra en kilde har datoen de ble lest" },
 ];
 
@@ -48,8 +48,11 @@ const DATA_FELLES = ["README.md", "kilder.yaml", "verden"];
 const DATA_LOSNING = ["README.md", "datakart.md", "caser", "dokumenter"];
 // Mappene på roten. Det som starter med punktum (.claude, .github), og filene på roten, står utenfor.
 export const ROTEN = ["felles", "losninger", "integrasjoner", "test", "oppsett", "snapshots", "reports"];
-// En runde i UI: datoen, og et løpenummer når det er flere runder samme dag.
-export const RUNDE = /^\d{4}-\d{2}-\d{2}(-\d+)?\.md$/;
+// Et push i en løsning: én endring med ett formål, i push/<navn>/ med det faste settet. Rundene står i resultater.md.
+export const PUSH_FILER = ["resultater.md", "funnliste.md", "overlevering.md", "bevis"];
+// Bevisene fra rundene: skjermbilder, opptak (GIF) og logger.
+export const BEVIS = /\.(png|jpe?g|gif|webp|json|txt)$/i;
+const NAVN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EGEN_OPPSETT = "Konfigen står i oppsett/ i roten, slik Neo eksporterer den, og kravene peker på fila der (blir: fil: oppsett/…). En løsning og felles/ har ingen egen oppsett/. Flytt filene til oppsett/ i roten, og rett blir i kravene";
 
 // kunde.yaml: typen, kunden (eieren av oppsettet), godkjenneren, forvalteren og versjonene repoet er laget for.
@@ -84,7 +87,7 @@ export function checkLayout(root, type, envs = []) {
     else if (envs.length && !envs.includes(n)) red(`snapshots/${n}`, `${n} er ikke et miljø i neo.environments (${envs.join(", ")}). Ta bort mappa, eller rett navnet til miljøet`);
   }
   for (const p of places(root)) {
-    const allowed = new Set(["README.md", ...(p.felles ? [] : ["losning.yaml", "test"]), ...LEDD]);
+    const allowed = new Set(["README.md", ...(p.felles ? [] : ["losning.yaml", "test", "push"]), ...LEDD]);
     for (const n of entries(root, p.dir)) {
       if (allowed.has(n) || n.startsWith(".")) continue;
       const rel = `${p.dir}/${n}`;
@@ -100,12 +103,23 @@ export function checkLayout(root, type, envs = []) {
     }
     if (!p.felles) {
       for (const n of entries(root, `${p.dir}/test`)) {
-        if (["testcaser", "runder", "testplan.md", "README.md"].includes(n) || n.startsWith(".")) continue;
-        red(`${p.dir}/test/${n}`, "test/ i en løsning har testcaser/, testplan.md og runder/. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort resten");
+        if (["testcaser", "testplan.md", "README.md"].includes(n) || n.startsWith(".")) continue;
+        if (n === "runder") red(`${p.dir}/test/runder`, "Rundene står i push-mappa, som seksjoner i push/<navn>/resultater.md, og funnene i funnliste.md der. Flytt hver runde inn som en seksjon med konfigversjonen øverst, og ta bort test/runder/");
+        else red(`${p.dir}/test/${n}`, "test/ i en løsning har testcaser/ og testplan.md. Rundene står i push/<navn>/. Det som ikke har en form, finnes ikke. Flytt innholdet inn i en av dem, og ta bort resten");
       }
-      for (const n of entries(root, `${p.dir}/test/runder`)) {
-        if (n.startsWith(".") || RUNDE.test(n)) continue;
-        red(`${p.dir}/test/runder/${n}`, "En runde heter etter datoen, ÅÅÅÅ-MM-DD.md, og ÅÅÅÅ-MM-DD-2.md for neste runde samme dag. Gi fila nytt navn");
+      for (const n of entries(root, `${p.dir}/push`)) {
+        if (n === "README.md" || n.startsWith(".")) continue;
+        const rel = `${p.dir}/push/${n}`;
+        if (!dirs(root, `${p.dir}/push`).includes(n)) { red(rel, "push/ har én mappe per push, med navnet på endringen. Flytt fila inn i push-mappa den hører til"); continue; }
+        if (!NAVN.test(n)) red(rel, "Navnet på et push har små bokstaver, tall og bindestrek. Gi mappa nytt navn");
+        for (const m of entries(root, rel)) {
+          if (PUSH_FILER.includes(m) || m.startsWith(".")) continue;
+          red(`${rel}/${m}`, `Et push har ${PUSH_FILER.join(", ")}, og ingenting annet. En runde er en seksjon i resultater.md, ikke en egen fil. Flytt innholdet inn i en av dem, og ta bort ${m}`);
+        }
+        for (const m of entries(root, `${rel}/bevis`)) {
+          if (m.startsWith(".") || BEVIS.test(m)) continue;
+          red(`${rel}/bevis/${m}`, "bevis/ har skjermbilder, opptak og logger (png, jpg, gif, webp, json, txt), uten mapper. Ta bort fila, eller lagre beviset i en av formene");
+        }
       }
     }
   }

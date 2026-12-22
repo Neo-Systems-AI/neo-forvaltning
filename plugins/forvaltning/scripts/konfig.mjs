@@ -8,12 +8,14 @@
 //   node konfig.mjs export                snapshot: oppsettet som filer i <snapshotDir>/<miljø>
 //   node konfig.mjs plan                  planen for alle filene i <oppsettDir>, samlet: <reportsDir>/plan-<miljø>.md og .json
 //   node konfig.mjs plan --fil <sti>      planen for én fil (stien under <oppsettDir>), med de andre filene, som JSON
-//   node konfig.mjs apply                 gjennomfører den godkjente planen (<reportsDir>/plan-<miljø>.json), fil for fil
+//   node konfig.mjs apply                 gjennomfører den godkjente planen (<reportsDir>/plan-<miljø>.json), fil for fil,
+//                                         og sier hvilken konfigversjon (commit og gren) sandkassen nå har
 //
 //   --miljo <miljø>   et miljø i neo.environments (standard: neo.defaultEnv). Plan og apply virker bare i en sandkasse.
 //
 // Exit: 0 ok · 1 Neo avviste noe, eller planen er ikke den som ble godkjent · 2 feil bruk eller config.
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -96,6 +98,23 @@ export async function applyApproved(api, oppsettDir, approved, { log = console.l
   return { ok: true, applied };
 }
 
+/**
+ * Konfigversjonen som gjennomføres: commiten og greina. Sandkassen er kundens testrigg, og en runde tester én
+ * versjon, så filene og planen må være committet. Det som ikke er committet, har ingen versjon å vise til.
+ */
+export function configVersion(paths, { cwd = process.cwd() } = {}) {
+  const git = (...a) => execFileSync("git", a, { cwd, encoding: "utf8" }).trim();
+  let sha;
+  try {
+    sha = git("rev-parse", "HEAD");
+  } catch {
+    throw new Usage("Fant ingen git-commit. Gjennomføringen viser til en konfigversjon, så repoet må være et git-repo med en commit.");
+  }
+  const dirty = git("status", "--porcelain", "--", ...paths);
+  if (dirty) throw new Usage(`Filene som gjennomføres, er ikke committet:\n${dirty}\nCommit dem først, så sandkassen får en konfigversjon runden kan vise til.`);
+  return { sha, branch: git("rev-parse", "--abbrev-ref", "HEAD") };
+}
+
 const parse = (argv) => {
   const [command, ...rest] = argv;
   const opt = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
@@ -156,8 +175,10 @@ export async function main(argv, { log = console.log, err = console.error } = {}
   }
   // apply
   if (!existsSync(planJson)) throw new Usage(`Fant ikke den godkjente planen (${planJson}). Lag den med «node konfig.mjs plan» og få PR-en godkjent først.`);
+  const v = configVersion([oppsettDir, reports]);
+  log(`Konfigversjonen: ${v.sha} på ${v.branch}${v.branch === "main" ? "" : " (en gren: sandkassen er testriggen, main er det som er godkjent)"}`);
   const result = await applyApproved(api, oppsettDir, JSON.parse(readFileSync(planJson, "utf8")), { log });
-  log(`Skrevet: ${result.applied.length} fil(er).`);
+  log(`Skrevet: ${result.applied.length} fil(er), fra ${v.sha.slice(0, 7)} på ${v.branch}.`);
   if (!result.ok) {
     err(result.reason);
     return 1;

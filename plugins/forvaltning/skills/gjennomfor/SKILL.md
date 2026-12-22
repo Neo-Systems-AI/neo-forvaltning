@@ -1,14 +1,26 @@
 ---
 name: gjennomfor
-description: Gjennomfører en godkjent plan i Neo sin sandkasse med ett skript og maskinklienten. Skriptet lager planen på nytt, stopper om den ikke er den som ble godkjent, og skriver fil for fil; Neo skriver hver fil i én transaksjon og nekter om sandkassen er endret siden planen. Promoteringen til produksjon gjøres av kundens org-admin i Neo. Bruk bare når PR-en med planen er godkjent.
+description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskinklienten, og sier hvilken konfigversjon (commit og gren) sandkassen fikk. Skriptet lager planen på nytt, stopper om den ikke er den som ble godkjent, og skriver fil for fil; Neo skriver hver fil i én transaksjon og nekter om sandkassen er endret siden planen. Sandkassen er kundens testrigg: under test- og fiksløkka gjennomføres en konfigversjon fra greina, og main er det som er godkjent. Promoteringen til produksjon gjøres av kundens org-admin i Neo. Bruk når en konfigversjon skal prøves i sandkassen, og når PR-en med planen er godkjent.
 ---
 
 # Gjennomføringen
 
 ## Før du starter
 
-- PR-en med planen er godkjent etter kundens egne rutiner (den som godkjenner, står i `kunde.yaml`), og merget. Er
-  den ikke det, stopp og si det. Gjennomfør fra `main`, så filene og planen er de som ble godkjent.
+- **Sandkassen er kundens testrigg.** Det som prøves der, er en konfigversjon: en commit med filene og planen. To
+  måter å gjennomføre på:
+  - **Under løkka** (bygg, gjennomfør, test, før funnene, rett): fra greina med endringen, før merge. Runden viser til
+    konfigversjonen skriptet skriver ut. Greina merges når runden er ren, og PR-en er godkjent etter kundens egne rutiner
+    (den som godkjenner, står i `kunde.yaml`).
+  - **Etter merge:** fra `main`, så sandkassen har det som er godkjent, før org-admin promoterer.
+- Filene og planen er committet. Skriptet stopper ellers, fordi en runde må kunne vise til versjonen den testet.
+- **Åpne ikke flyten i editoren i Neo mellom planen og gjennomføringen.** Editoren lagrer flyten når et steg eller en
+  nedtrekksliste åpnes (plasseringen, hva som er valgt), og gjennomføringen stopper da på «Planen er ikke den som ble
+  godkjent». Les kjøringer og flyter i historikken eller med maskinklienten, eller lag planen på nytt etterpå.
+- **En aktiv flyt som skriver i saker,** avvises i planen for et token med `CASE_ACCESS_REQUIRED`. Maskinklienten har
+  ikke tilgang til å endre saker, så den kan ikke skrive en slik flyt mens den er aktiv. Da gjør en person i Neo flyten
+  inaktiv, planen lages på nytt, gjennomføringen kjøres, og personen aktiverer flyten igjen. Si fra før løkka starter,
+  så det skjer én gang og ikke midt i en runde.
 - Skriptet kaller sandkassen med maskinklienten (`neo.byEnv.sandkasse.apiClient`). Produksjonen endres ikke herfra:
   endringen promoteres fra sandkassen av kundens org-admin i Neo, og den står da i revisjonsloggen.
 
@@ -30,15 +42,18 @@ description: Gjennomfører en godkjent plan i Neo sin sandkasse med ett skript o
    - **Planen er ikke den som ble godkjent:** lag planen på nytt (`/forvaltning:plan`) og få den godkjent.
    - **409:** noe er endret i sandkassen mellom planen og skrivingen. Lag planen på nytt.
    - **422:** Neo avviste fila. Grunnene står i svaret.
+   - **Avvist med `CASE_ACCESS_REQUIRED`:** flyten er aktiv og skriver i saker (se «Før du starter»).
    - **403 `TOKEN_…`:** sandkassen er satt til begrenset tilgang for tokens (for eksempel bare utkast av flyter, ikke
      KI-oppsettet). Endringen gjøres da i Neo av en person, eller org-admin åpner tilgangen.
 
    Det som alt er skrevet, står: hver fil er sin egen transaksjon.
 3. Snapshot av sandkassen (`/forvaltning:snapshot`). Filene som ble gjennomført, er nå like i `oppsett/` og i
    snapshotet.
-4. Si til kunden at endringen ligger i sandkassen og kan promoteres, og hva som bør testes før det. Forhåndsvisningen
-   av promoteringen i Neo viser om produksjonen mangler en integrasjon eller postboks en flyt er bundet til (et gap
-   på flyten): den settes opp i produksjonen, med samme navn og adresse, før promoteringen.
+4. Se etter det Neo merker som «trenger konfig» på det som ble skrevet (flytene, malene). Neo validerer noe først etter
+   at fila er skrevet, så en grønn plan sier ikke at alt er koblet. Det som er merket, er et funn i runden.
+5. Etter merge: si til kunden at endringen ligger i sandkassen og kan promoteres, og hva som bør testes før det.
+   Forhåndsvisningen av promoteringen i Neo viser om produksjonen mangler en integrasjon eller postboks en flyt er
+   bundet til (et gap på flyten): den settes opp i produksjonen, med samme navn og adresse, før promoteringen.
 
 ## Det Neo gjør med hver fil
 
