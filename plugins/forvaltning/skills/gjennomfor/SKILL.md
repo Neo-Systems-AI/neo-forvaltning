@@ -20,7 +20,7 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
 - **En aktiv flyt som skriver i saker,** avvises i planen for et token med `CASE_ACCESS_REQUIRED`. Maskinklienten har
   ikke tilgang til å endre saker, så den kan ikke skrive en slik flyt mens den er aktiv. Da slår agenten flyten av i
   sandkassen, lager planen på nytt, gjennomfører, og slår flyten på igjen. Det gjøres med maskinklienten
-  (`set_workflow_active`, som tar token i sandkassen) eller med brukerens innlogging, med bryteren i lista over flyter,
+  (`set_workflow_active`; ruta tar token i sandkassen etter tilgangskartet, men om klienten har scopet, prøves første gang) eller med brukerens innlogging, med bryteren i lista over flyter,
   så editoren ikke åpnes. Krever det å slå flyten på igjen at en person godkjenner skrivingen i saker, sier Neo det, og
   da gjør brukeren det.
 - Skriptet kaller sandkassen med maskinklienten (`neo.byEnv.sandkasse.apiClient`). Produksjonen endres ikke herfra:
