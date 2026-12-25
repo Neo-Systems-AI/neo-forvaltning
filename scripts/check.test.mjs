@@ -109,10 +109,17 @@ test("et skript som sammenligner process.argv[1] med seg selv uten å løse opp 
   assert.deepEqual(run(root).filter((x) => x.check === "inngang").map((x) => `${x.file}:${x.line}`), ["plugins/p/scripts/a.mjs:1", "plugins/p/scripts/b.mjs:1"]);
 });
 
-test("en nøkkel i hvelvet har et fast navn (<system>--<navn>) og doc", () => {
+test("en nøkkel i hvelvet har et fast navn (<system>--<navn>) og doc, og en nøkkel til feilsøking er valgfri", () => {
   const root = repo();
-  writeFileSync(join(root, "plugins/p/neo-config.keys.json"), JSON.stringify({ plugin: "p", keys: [], nokler: [{ navn: "p--a", doc: "d" }, { navn: "p--<klient>-nokkel", fil: true, doc: "d" }, { navn: "p.b", doc: "d" }] }));
-  assert.deepEqual(run(root).map((x) => x.message), ['Hver nøkkel i hvelvet har navn (<system>--<navn>, med <klient> eller <miljø> der det varierer) og doc, og ellers bare valgfri og fil: {"navn":"p.b","doc":"d"}']);
+  const nokler = [
+    { navn: "p--a", doc: "d" },
+    { navn: "p--<klient>-nokkel", fil: true, valgfri: true, formal: "feilsoking", doc: "d" },
+    { navn: "p.b", doc: "d" },
+    { navn: "p--c", formal: "feilsoking", doc: "d" },
+  ];
+  writeFileSync(join(root, "plugins/p/neo-config.keys.json"), JSON.stringify({ plugin: "p", keys: [], nokler }));
+  const tekst = 'Hver nøkkel i hvelvet har navn (<system>--<navn>, med <klient> eller <miljø> der det varierer) og doc, og ellers bare valgfri, fil og formal (bare "feilsoking", og da er den valgfri): ';
+  assert.deepEqual(run(root).map((x) => x.message), [`${tekst}{"navn":"p.b","doc":"d"}`, `${tekst}{"navn":"p--c","formal":"feilsoking","doc":"d"}`]);
 });
 
 test("malen.json er ikke eldre enn malen på main, og sjekken finnes i check/", async () => {

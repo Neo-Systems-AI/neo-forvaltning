@@ -29,7 +29,7 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
   const data = { version: 1, hvelv: "kv-kunde", neo, krr: { miljo: "test", klient: "krr" }, maskinporten: { miljo: "test", klienter: { krr: { clientId: "c" }, fiks: { clientId: "f" } } } };
   const bad = (plugin, d = data) => rows(d, plugin).filter((x) => !x.ok).map((x) => x.path);
   assert.deepEqual(bad("krr"), []);
-  assert.deepEqual(rows(data, "maskinporten").filter((x) => x.nokkel), [], "Maskinporten-klientene har ingen nøkkel i hvelvet: tilgangen sjekkes med «Hent status» i Neo");
+  assert.deepEqual(rows(data, "maskinporten").filter((x) => x.nokkel).map((x) => [x.nokkel, x.required, x.formal]), [["maskinporten--krr-nokkel", false, "feilsoking"], ["maskinporten--fiks-nokkel", false, "feilsoking"]], "feilsøkingsnøkkelen per klient er valgfri");
   assert.deepEqual(bad("krr", { ...data, krr: { miljo: "test", klient: "borte" } }), ["maskinporten.klienter.borte"]);
   assert.deepEqual(bad("documaster"), ["documaster.apiUrl", "documaster.tokenUrl", "documaster.clientId", "documaster.scope"]);
   assert.deepEqual(bad("documaster", { ...data, hvelv: undefined }).at(-1), "nøkkel documaster--client-secret", "uten hvelv kan nøkkelen ikke finnes");

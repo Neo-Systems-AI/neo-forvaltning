@@ -52,7 +52,7 @@ export function write(data, navn, verdi, { exec } = {}) {
 }
 
 async function fyllEn(data, n) {
-  console.log(`\n${n.navn}${n.valgfri ? " (valgfri)" : ""}  ←  ${n.plugin}`);
+  console.log(`\n${n.navn}${n.formal === "feilsoking" ? " (valgfri, bare til feilsøking)" : n.valgfri ? " (valgfri)" : ""}  ←  ${n.plugin}`);
   console.log(`  ${n.doc}`);
   let verdi;
   if (n.fil) {
@@ -96,7 +96,7 @@ export async function main(argv, { log = console.log } = {}) {
     return 0;
   }
   log(`Hvelvet: ${data.hvelv}${data.nokkelPrefiks ? `, delt: repoets nøkler står med prefikset ${data.nokkelPrefiks}--` : ""}\n\n| Nøkkel | Plugin | I hvelvet | I CI som |\n|---|---|---|---|`);
-  for (const r of rows) log(`| \`${r.navn}\` | ${r.plugin} | ${r.finnes ? `ja (\`${iHvelvet(data, r.navn)}\`)` : r.valgfri ? "nei (valgfri)" : "❌ nei"} | \`${envName(r.navn)}\` |`);
+  for (const r of rows) log(`| \`${r.navn}\` | ${r.plugin} | ${r.finnes ? `ja (\`${iHvelvet(data, r.navn)}\`)` : r.formal === "feilsoking" ? "nei (valgfri, bare til feilsøking)" : r.valgfri ? "nei (valgfri)" : "❌ nei"} | \`${envName(r.navn)}\` |`);
   const mangler = rows.filter((r) => !r.finnes && !r.valgfri);
   if (mangler.length) log(`\n${mangler.length} mangler. Et menneske legger dem inn i en egen terminal med:\n  ${FYLL}`);
   return mangler.length ? 1 : 0;

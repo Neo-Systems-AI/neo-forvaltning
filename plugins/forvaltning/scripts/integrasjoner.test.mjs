@@ -77,6 +77,8 @@ test("oppgavene hos kunden: et ferdig steg uten bevis er gult og neste steg, så
   assert.ok(fiks.rader.some((x) => x.status === "mangler" && x.hva === "nøkkel fiks--svarinn-passord"), "en hemmelighet systemet trenger, er rød når den mangler");
   assert.match(render(r), /## ❌ fiks\n\n- ✅ Pluginen fiks/);
   assert.match(render(r), /- ⚠️ maskinporten\/klient er ferdig uten bevis/);
+  const info = mp.rader.find((x) => /maskinporten--fiks-nokkel/.test(x.hva));
+  assert.equal(info?.status, "info", "feilsøkingsnøkkelen er informasjon, ikke noe som mangler");
 });
 
 test("alt på plass: neste steg er «Verifiser» i Neo, og et hvelv som ikke kan leses, er ukjent", () => {

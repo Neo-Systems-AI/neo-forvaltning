@@ -22,6 +22,8 @@ derfra. Uten maskinklient ennå: `--uten-neo`.
 - ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet systemet trenger, mangler til den står i hvelvet.
 - ⚠️ ferdig uten bevis: steget er satt ferdig, men ikke verifisert. Det er neste steg, før noe nytt.
 - ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
+- ℹ️ til informasjon: en nøkkel som bare er til feilsøking (`formal: feilsoking` i nøkkelfila), og som ikke står i
+  hvelvet. Den mangler ikke.
 
 ## Det Neo skal ha
 

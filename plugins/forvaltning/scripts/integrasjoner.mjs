@@ -110,6 +110,9 @@ const VENTER = "venter";
 const UKJENT = "ukjent";
 // Ferdig uten bevis: gult, men det er fortsatt neste steg.
 const BEVIS = "bevis";
+// Til informasjon: en nøkkel som bare er til feilsøking (`formal: "feilsoking"` i nøkkelfila), og som ikke står i hvelvet.
+// Den mangler ikke; den teller ikke i statusen.
+const INFO = "info";
 
 // Neste oppgave i hos-kunden.md: den første som ikke er ferdig, og som ikke venter på noe annet.
 function nesteOppgave(mine, status) {
@@ -172,6 +175,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       else
         for (const k of nokler) {
           if (keyNames.has(k.nokkel)) add(`nøkkel ${iHvelvet(data, k.nokkel)}`, OK);
+          else if (k.formal === "feilsoking") add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (bare til feilsøking med systemets eget svar; valgfri)`, INFO);
           else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Personen legger den inn i en egen terminal, slik hvelvet.md sier (Når et system viser en hemmelighet)");
         }
     }
@@ -196,7 +200,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   return { systems: out, ukjente };
 }
 
-const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️" };
+const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️", [INFO]: "ℹ️" };
 
 export function render({ systems, ukjente }, { kilde } = {}) {
   const out = ["# Integrasjonene", ""];

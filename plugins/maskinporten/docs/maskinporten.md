@@ -10,8 +10,9 @@ kunden, i test og i produksjon:
 Da får hver klient bare de scopene integrasjonen trenger, og et scope som mangler, stopper ikke de andre
 integrasjonene.
 
-Neo lager nøkkelparet for hver klient, og den private nøkkelen forlater aldri Neo. Det finnes ingen annen nøkkel på
-klienten. Ingen Maskinporten-tilgang delegeres til forvalteren. Kunden eier klientene.
+Neo lager nøkkelparet for hver klient, og den private nøkkelen forlater aldri Neo. En nøkkel til feilsøking på
+klienten er valgfri og kundens egen, ved siden av nøkkelen Neo lager. Ingen Maskinporten-tilgang delegeres til
+forvalteren. Kunden eier klientene.
 
 Klient-ID-en og scopene står i `maskinporten.klienter` i `.claude/neo.config.json`, med et navn per klient (`altinn`,
 `fiks`, `krr`). Pluginene for Altinn, KS Fiks og KRR viser til klienten med navnet. Tilgangen sjekkes med «Hent status»
@@ -20,7 +21,8 @@ på klientregistreringen i Neo, som agenten lager så snart klienten finnes.
 ## Hvem gjør hva
 
 Agenten gjør stegene i Samarbeidsportalen og i Neo i nettleseren, med innloggingen til den som har rettigheten. Et
-menneske gjør det som krever en ekte identitet: innloggingen, signeringen og rettigheten i Altinn. Identiteten for
+menneske gjør det som krever en ekte identitet eller en hemmelighet: innloggingen, signeringen, rettigheten i Altinn,
+og den private nøkkelen til feilsøking. Identiteten for
 innloggingen, og organisasjonen den handler for, står i personaene i `test/personaer/` (`samarbeidsportalen`).
 
 | Siden | Test | Produksjon |
@@ -84,6 +86,28 @@ Gjøres så snart klienten finnes. Neo lager nøkkelparet og viser den offentlig
 - **Ferdig når** «Hent status» i Neo ikke viser noen av de to feilene under [Slik prøves det](#slik-prøves-det).
 - **Verifiseres:** «Hent status» på klientregistreringen i Neo, med status for hvert scope (`ui`).
 
+### Valgfritt: legg en nøkkel til feilsøking på klienten
+
+Med en egen nøkkel på klienten kan agenten spørre Maskinporten og systemene selv (`/maskinporten:api`, `/altinn:api`,
+`/fiks:api`, `/krr:api`) når noe stopper mellom Neo og systemet. Nøkkelen er kundens, og kan tas av klienten når kunden
+vil. Den trengs ikke for oppsettet: tilgangen før noe bygges sjekkes med «Hent status» i Neo.
+
+- **Hvem:** personen lager nøkkelparet og legger den private nøkkelen i hvelvet, i en egen terminal. Agenten legger
+  den offentlige nøkkelen på klienten i Samarbeidsportalen.
+- **Kommandoene** personen kjører, i en mappe fra `mktemp -d`, aldri i repoet, med navnet på klienten fylt ut:
+
+  ```bash
+  cd "$(mktemp -d)"
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out <klient>.pem
+  openssl pkey -in <klient>.pem -pubout -out <klient>.pub.pem
+  node "<stien til pluginen forvaltning>/scripts/nokler.mjs sett" maskinporten--<klient>-nokkel   # stien til <klient>.pem
+  rm <klient>.pem
+  ```
+
+- **Fyller ut:** den offentlige nøkkelen (`<klient>.pub.pem`) på klienten i selvbetjeningen.
+- **Ferdig når** den private nøkkelen står i hvelvet, og den offentlige nøkkelen er på klienten.
+- **Verifiseres:** `/maskinporten:api token <klient>` gir et token med scopene klienten har (`api`).
+
 ## Verdiene
 
 | Verdien | Hvor | Hemmelig |
@@ -91,8 +115,9 @@ Gjøres så snart klienten finnes. Neo lager nøkkelparet og viser den offentlig
 | Miljøet klientene er registrert i (`test` eller `produksjon`) | `maskinporten.miljo` | Nei |
 | Klient-ID-en | `maskinporten.klienter.<klient>.clientId` | Nei |
 | Scopene | `maskinporten.klienter.<klient>.scopes` | Nei |
+| Kundens private nøkkel til feilsøking (PEM), valgfri | `maskinporten--<klient>-nokkel` i hvelvet | Ja |
 
-`<klient>` er `altinn`, `fiks` eller `krr`. Ingenting om Maskinporten står i hvelvet: den private nøkkelen blir i Neo.
+`<klient>` er `altinn`, `fiks` eller `krr`. Den private nøkkelen Neo bruker, blir i Neo og står ikke i hvelvet.
 
 ## I Neo
 

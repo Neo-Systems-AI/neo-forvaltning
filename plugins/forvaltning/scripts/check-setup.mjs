@@ -64,9 +64,10 @@ export function expand(data, navn) {
 }
 
 // En rad for en nøkkel i hvelvet. Om den står der, sier /forvaltning:nokler; her er den bare satt når hvelvet er det.
-const keyRow = (data, n, doc, { valgfri = false, fil = false } = {}) => {
+// `formal: "feilsoking"` i nøkkelfila: nøkkelen er bare til feilsøking med systemets eget svar, og er aldri påkrevd.
+const keyRow = (data, n, doc, { valgfri = false, fil = false, formal } = {}) => {
   const hv = typeof data?.hvelv === "string" && /^[A-Za-z0-9-]{3,24}$/.test(data.hvelv);
-  return { path: `nøkkel ${n}`, nokkel: n, value: hv ? `${data.hvelv}/${data.nokkelPrefiks ? `${data.nokkelPrefiks}--` : ""}${n}` : undefined, source: hv ? "hvelvet" : "usatt", required: !valgfri, valgfri, fil, ok: hv || valgfri, doc: hv ? doc : `${doc}. hvelv er ikke satt i config-fila` };
+  return { path: `nøkkel ${n}`, nokkel: n, value: hv ? `${data.hvelv}/${data.nokkelPrefiks ? `${data.nokkelPrefiks}--` : ""}${n}` : undefined, source: hv ? "hvelvet" : "usatt", required: !valgfri, valgfri, fil, ...(formal ? { formal } : {}), ok: hv || valgfri, doc: hv ? doc : `${doc}. hvelv er ikke satt i config-fila` };
 };
 
 // Neo per miljø, for en plugin som snakker med Neo. Gjennom MCP er MCP-serveren påkrevd. Med skript (`neoApi`) er
@@ -117,7 +118,7 @@ export function rows(data, plugin, keys = KEYS) {
 // Nøklene pluginene som er på, trenger i hvelvet, hver én gang.
 export function needed(data, plugins, keys = KEYS) {
   const seen = new Map();
-  for (const p of plugins) for (const r of rows(data, p, keys)) if (r.nokkel && !seen.has(r.nokkel)) seen.set(r.nokkel, { navn: r.nokkel, doc: r.doc, valgfri: r.valgfri, fil: r.fil, plugin: p });
+  for (const p of plugins) for (const r of rows(data, p, keys)) if (r.nokkel && !seen.has(r.nokkel)) seen.set(r.nokkel, { navn: r.nokkel, doc: r.doc, valgfri: r.valgfri, fil: r.fil, ...(r.formal ? { formal: r.formal } : {}), plugin: p });
   return [...seen.values()];
 }
 

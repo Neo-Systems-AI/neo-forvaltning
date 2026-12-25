@@ -18,7 +18,10 @@ test("nøklene som trengs, følger av pluginene som er på og klientene, med de 
     ["neo--sandkasse-klient", false, false],
     ["fiks--integrasjon-passord", true, false],
     ["fiks--svarinn-passord", true, false],
+    ["maskinporten--fiks-nokkel", true, true],
+    ["maskinporten--krr-nokkel", true, true],
   ]);
+  assert.deepEqual(needed(data, ["maskinporten"]).map((n) => n.formal), ["feilsoking", "feilsoking"], "Maskinporten-nøkkelen er bare til feilsøking, og det står i nøkkelfila");
   assert.deepEqual(needed(data, ["monitoring", "data"]), [], "pluginene som går gjennom MCP, trenger ingen");
   const uten = rows({ ...data, hvelv: undefined }, "documaster").find((r) => r.nokkel === "documaster--client-secret");
   assert.deepEqual([uten.ok, uten.source], [false, "usatt"], "uten hvelv kan nøkkelen ikke finnes");

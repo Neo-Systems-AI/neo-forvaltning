@@ -27,9 +27,9 @@ navnet (`altinn.klient`, `fiks.klient`, `krr.klient`), så Maskinporten-pluginen
 
 - **`miljo`:** miljøet klientene er registrert i, `test` eller `produksjon`. Et system i et annet miljø enn klientene
   stopper med en feil, så test og produksjon aldri blandes.
-- **Ingen nøkkel i hvelvet** hører til oppsettet. Neo lager nøkkelparet, og tilgangen sjekkes med «Hent status» på
-  klientregistreringen i Neo. `/maskinporten:api token` trenger en egen nøkkel på klienten, `maskinporten--<navn>-nokkel`
-  i hvelvet; uten den sier skriptet navnet på nøkkelen.
+- **Nøkkelen til feilsøking** er nøkkelen `maskinporten--<navn>-nokkel` i hvelvet, en PEM, kundens egen og valgfri.
+  Den legges inn med `/forvaltning:nokler`, slik [oppskriften](./docs/maskinporten.md) sier. Skriptet henter den for
+  kjøringen, med personens egen innlogging, holder den i minnet og skriver den aldri ut. Neo bruker sin egen nøkkel.
 - **Uten `kid`** brukes thumbprinten av nøkkelen (RFC 7638), slik selvbetjeningen gjør.
 
 ## Det kunden må ha selv

@@ -22,9 +22,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/maskinporten.mjs" token <klient> [--scope "<
 - `--consumer-org` ber om et delegert token på vegne av en annen organisasjon.
 - Avslaget kommer fram som Maskinporten ga det: status, `error` og `error_description`.
 
-Klientene står i `.claude/neo.config.json` under `maskinporten.klienter`. `token` trenger en egen nøkkel på klienten,
-`maskinporten--<klient>-nokkel` i hvelvet. Oppsettet lager ingen slik nøkkel: tilgangen sjekkes med «Hent status» på klientregistreringen i Neo, og den private nøkkelen blir i Neo.
-Uten nøkkelen sier skriptet navnet på den; bruk da «Hent status» i Neo.
+Klientene står i `.claude/neo.config.json` under `maskinporten.klienter`. `token` bruker kundens nøkkel til feilsøking,
+`maskinporten--<klient>-nokkel` i hvelvet, hentet for kjøringen. Hvordan den lages, står i `docs/maskinporten.md`, under
+«Valgfritt: legg en nøkkel til feilsøking på klienten». Får skriptet den ikke, sier det navnet på nøkkelen, og personen
+logger inn med `az login` eller ber om tilgang.
 
 ## Reglene
 

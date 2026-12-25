@@ -94,5 +94,6 @@ Bare hemmelighetene står i hvelvet. Hvor resten står i config-fila, sier tabel
 | `entra--sso-client-secret`, `entra--scim-token` | [Entra ID](../../entra/docs/entra.md#verdiene) |
 | `exchange--client-secret` | [Exchange Online](../../entra/docs/exchange.md#verdiene) |
 | `documaster--client-secret` | [Documaster](../../documaster/docs/documaster.md#verdiene) |
+| `maskinporten--<klient>-nokkel`, valgfri, bare til feilsøking | [Maskinporten](../../maskinporten/docs/maskinporten.md#verdiene) |
 | `fiks--integrasjon-passord`, `fiks--svarinn-passord` | [KS Fiks](../../fiks/docs/fiks.md#verdiene) |
 | `altinn--subscription-key` | [Altinn](../../altinn/docs/altinn.md#verdiene) |
