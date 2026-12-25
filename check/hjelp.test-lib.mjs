@@ -59,5 +59,5 @@ export const GOOD = () => ({
   "snapshots/sandkasse/case-types/parkering.yaml": caseType("parkering"),
   "snapshots/sandkasse/ikke-med.md": "# Ikke med i filene\n",
   "test/personaer/saksbehandler.yaml": "navn: Sara Saksbehandler\nrolle: saksbehandler\n",
-  "integrasjoner/altinn/hos-kunden.md": "## delegering Deleger tilgangen\n\n```yaml\nstatus: ikke-startet\nhvem: Hovedadministratoren\n```\n",
+  "integrasjoner/altinn/hos-kunden.md": "## delegering Deleger tilgangen\n\n```yaml\nstatus: ikke-startet\nhvem: Hovedadministratoren\ngjor: menneske\n```\n",
 });

@@ -9,14 +9,16 @@
     {
       "path": "klienter",
       "required": true,
-      "doc": "Klientene med navn: { <navn>: { clientId, kid, scopes } }. Altinn, Fiks og KRR viser til en klient med navnet. Uten kid brukes thumbprinten av nøkkelen"
+      "doc": "Klientene med navn: { <navn>: { clientId, scopes } }. Altinn, Fiks og KRR viser til en klient med navnet. Tilgangen sjekkes med «Hent status» på klientregistreringen i Neo"
     }
   ],
   "nokler": [
     {
       "navn": "maskinporten--<klient>-nokkel",
       "fil": true,
-      "doc": "Den private nøkkelen (PEM) til hver klient i maskinporten.klienter, fra selvbetjeningen i Maskinporten"
+      "valgfri": true,
+      "formal": "feilsoking",
+      "doc": "Kundens egen private nøkkel (PEM) på klienten, bare til feilsøking med systemenes eget svar (/maskinporten:api, /altinn:api, /fiks:api, /krr:api). Neo bruker sin egen nøkkel, som aldri forlater Neo"
     }
   ]
 }

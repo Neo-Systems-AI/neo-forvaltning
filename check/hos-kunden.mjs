@@ -1,5 +1,6 @@
-// Lista kunden jobber fra: oppgavene i integrasjoner/<system>/hos-kunden.md samlet på tvers av systemene, med det som
-// kan gjøres nå, det som venter, og lenken til oppskriften. Lages ved behov og committes ikke; kilden er oppgavene.
+// Lista kunden jobber fra: menneskestegene i integrasjoner/<system>/hos-kunden.md samlet på tvers av systemene, med det
+// som kan gjøres nå, det som venter, og lenken til oppskriften. Stegene agenten gjør (gjor: agent), står ikke her; et
+// steg uten gjor står her, så ingenting kunden må gjøre, faller ut. Lages ved behov og committes ikke; kilden er oppgavene.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { anchor } from "./les.mjs";
@@ -17,15 +18,16 @@ const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 export function render(root) {
   const base = recipeBase(root);
-  const all = tasks(root).filter((t) => !t.error);
-  const status = new Map(all.map((t) => [t.ref, t.fields.status]));
+  const alle = tasks(root).filter((t) => !t.error);
+  const status = new Map(alle.map((t) => [t.ref, t.fields.status]));
+  const all = alle.filter((t) => t.fields.gjor !== "agent");
   const open = all.filter((t) => t.fields.status !== "ferdig");
   const waiting = (t) => t.etter.filter((e) => status.get(e) !== "ferdig");
   const now = open.filter((t) => !waiting(t).length);
   const later = open.filter((t) => waiting(t).length);
   const row = (t, extra = []) => `| ${t.system} | [${cell(t.title || t.id)}](integrasjoner/${t.system}/hos-kunden.md#${anchor(`${t.id} ${t.title}`)}) | ${cell(t.fields.status)} | ${cell(t.fields.hvem)} | ${extra.map((x) => `${cell(x)} | `).join("")}[${t.system}](${base}) |`;
-  const out = ["# Det kunden må gjøre", "", "Oppgavene kunden selv gjør for at Neo skal kobles til systemene, samlet fra `integrasjoner/*/hos-kunden.md`.", ""];
-  if (!all.length) return [...out, "Ingen integrasjoner har oppgaver hos kunden ennå.", ""].join("\n");
+  const out = ["# Det kunden må gjøre", "", "Oppgavene kunden selv gjør for at Neo skal kobles til systemene, samlet fra `integrasjoner/*/hos-kunden.md`. Det agenten gjør, står ikke her.", ""];
+  if (!all.length) return [...out, "Ingen integrasjoner har oppgaver kunden selv gjør ennå.", ""].join("\n");
   out.push("## Nå", "");
   if (now.length) out.push("| System | Oppgaven | Status | Hvem | Oppskriften |", "|---|---|---|---|---|", ...now.map((t) => row(t)), "");
   else out.push("Ingenting kan gjøres nå: alt som står igjen, venter på noe annet.", "");

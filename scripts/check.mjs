@@ -124,8 +124,8 @@ export function checkKeys(root, p, keys) {
   if (!Array.isArray(keys.keys)) f.push({ check: "config", file: kf, message: "keys mangler (en tom liste når pluginen ikke leser noe)" });
   for (const k of keys.keys ?? []) if (!k.path || !k.doc) f.push({ check: "config", file: kf, message: `Hver nøkkel har path og doc: ${JSON.stringify(k)}` });
   for (const n of keys.nokler ?? []) {
-    const ok = /^[a-z0-9]+(-[a-z0-9]+)*--([a-z0-9]|<klient>|<miljø>)+(-([a-z0-9]+|<klient>|<miljø>))*$/.test(String(n.navn ?? "")) && n.doc && Object.keys(n).every((k) => ["navn", "doc", "valgfri", "fil"].includes(k));
-    if (!ok) f.push({ check: "config", file: kf, message: `Hver nøkkel i hvelvet har navn (<system>--<navn>, med <klient> eller <miljø> der det varierer) og doc, og ellers bare valgfri og fil: ${JSON.stringify(n)}` });
+    const ok = /^[a-z0-9]+(-[a-z0-9]+)*--([a-z0-9]|<klient>|<miljø>)+(-([a-z0-9]+|<klient>|<miljø>))*$/.test(String(n.navn ?? "")) && n.doc && Object.keys(n).every((k) => ["navn", "doc", "valgfri", "fil", "formal"].includes(k)) && (n.formal === undefined || (n.formal === "feilsoking" && n.valgfri === true));
+    if (!ok) f.push({ check: "config", file: kf, message: `Hver nøkkel i hvelvet har navn (<system>--<navn>, med <klient> eller <miljø> der det varierer) og doc, og ellers bare valgfri, fil og formal (bare "feilsoking", og da er den valgfri): ${JSON.stringify(n)}` });
   }
   return f;
 }

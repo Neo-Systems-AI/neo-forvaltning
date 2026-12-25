@@ -9,6 +9,7 @@ Oppsettet i Neo som filer i et repo, endret med PR og godkjent av kunden. Brukes
 | `forvaltning:snapshot` | Henter sandkassens oppsett som filer Neo skriver | nei |
 | `forvaltning:plan` | Neo prøver alle filene samlet i sandkassen uten å lagre, og sier hva hver vil gjøre, til PR-en | nei |
 | `forvaltning:gjennomfor` | Gjør en godkjent plan i sandkassen, fil for fil | ja, i sandkassen |
+| `forvaltning:integrasjoner` | Integrasjonene satt opp trinn for trinn: hva sandkassen og systemene trenger, regnet ut av pekerne i `oppsett/`, tilgangen sjekket først, stegene i systemene gjort med brukerens innlogging eller API, menneskestegene forberedt, og hvert steg verifisert med beviset i `hos-kunden.md` | ja, integrasjonene i sandkassen, i Neo-UI |
 | `forvaltning:nokler` | Nøklene pluginene trenger i hvelvet, om de står der, og den ene kommandoen som legger dem inn | nei |
 | `forvaltning:env` | Trappa: trinnene fra verktøyene til systemene, grønt eller rødt med én neste handling, og hva hver plugin som er på, trenger i config-fila | nei |
 | `forvaltning:oppdater` | Repoet og pluginene oppdatert: pluginene mot markedsplassen, og endringene i malen tatt inn som en treveis-sammenslåing per fil, i én PR, med det som er nytt mellom versjonene | nei |
@@ -27,6 +28,10 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 - `skriv-eksport.mjs` legger eksporten ut som filer, fjerner det Neo ikke lenger har, og skriver `ikke-med.md`.
 - `planrapport.mjs` setter sammen planen av Neo sine svar, og sjekker før gjennomføringen at planen er den som ble
   godkjent.
+- `integrasjoner.mjs` regner ut hva integrasjonene trenger, og hva som mangler per system: pekerne i `oppsett/`,
+  integrasjonene og postboksene i sandkassen (`GET /api/config/environment`), systemenes del av config-fila,
+  navnene i hvelvet og oppgavene i `integrasjoner/<system>/hos-kunden.md` med beviset. Bare lesing; trappa bruker den
+  i trinn 7.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som
   mangler (`fyll`) eller bytter én (`sett`). `fyll` og `sett` kjøres av et menneske.
 - `vakt.mjs` er en hook som stopper agenten fra å hente eller legge inn en verdi i hvelvet selv og fra å lese filer med

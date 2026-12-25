@@ -12,7 +12,7 @@
 //                                 (bare navn), og et token
 //   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
 //   6. Kildene                    registeret i felles/kilder/ har kilder, minst intervjuet
-//   7. Systemene                  det pluginene for systemene leser, og pluginene integrasjonene trenger
+//   7. Systemene                  per system det integrasjonene trenger, med neste steg (integrasjoner.mjs)
 //
 // Under trappa står én tabell per plugin som er på, med det pluginen leser fra `.claude/neo.config.json`: hva som er
 // satt, hvor verdien kom fra, og hva som mangler. Hva hver plugin trenger, står i `nokler.json` ved siden av (samlet
@@ -25,8 +25,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONFIG, environments, get, load, neo, repoRoot } from "./lib/neo-config.mjs";
 import { az, iHvelvet, names } from "./lib/nokler.mjs";
-import { apiSettings, neoToken } from "./lib/neo-api.mjs";
-import { readKunde } from "./sjekk.mjs";
+import { apiSettings, neoApi, neoToken } from "./lib/neo-api.mjs";
+import { readKunde, tasks as readTasks } from "./sjekk.mjs";
+import { analyse, oppsettDir, refsIn } from "./integrasjoner.mjs";
 import { avvik, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
 
 export const MARKET = "neo-forvaltning";
@@ -63,9 +64,10 @@ export function expand(data, navn) {
 }
 
 // En rad for en nøkkel i hvelvet. Om den står der, sier /forvaltning:nokler; her er den bare satt når hvelvet er det.
-const keyRow = (data, n, doc, { valgfri = false, fil = false } = {}) => {
+// `formal: "feilsoking"` i nøkkelfila: nøkkelen er bare til feilsøking med systemets eget svar, og er aldri påkrevd.
+const keyRow = (data, n, doc, { valgfri = false, fil = false, formal } = {}) => {
   const hv = typeof data?.hvelv === "string" && /^[A-Za-z0-9-]{3,24}$/.test(data.hvelv);
-  return { path: `nøkkel ${n}`, nokkel: n, value: hv ? `${data.hvelv}/${data.nokkelPrefiks ? `${data.nokkelPrefiks}--` : ""}${n}` : undefined, source: hv ? "hvelvet" : "usatt", required: !valgfri, valgfri, fil, ok: hv || valgfri, doc: hv ? doc : `${doc}. hvelv er ikke satt i config-fila` };
+  return { path: `nøkkel ${n}`, nokkel: n, value: hv ? `${data.hvelv}/${data.nokkelPrefiks ? `${data.nokkelPrefiks}--` : ""}${n}` : undefined, source: hv ? "hvelvet" : "usatt", required: !valgfri, valgfri, fil, ...(formal ? { formal } : {}), ok: hv || valgfri, doc: hv ? doc : `${doc}. hvelv er ikke satt i config-fila` };
 };
 
 // Neo per miljø, for en plugin som snakker med Neo. Gjennom MCP er MCP-serveren påkrevd. Med skript (`neoApi`) er
@@ -93,8 +95,7 @@ export function neoRows(data, { api = false } = {}) {
 }
 
 // Radene for én plugin: Neo når den snakker med Neo, hver nøkkel i config-fila, klientene den viser til, og nøklene i
-// hvelvet den trenger. Nøklene
-// står relativt til pluginens del av config-fila (`window` er `monitoring.window`).
+// hvelvet den trenger. Nøklene står relativt til pluginens del av config-fila (`window` er `monitoring.window`).
 export function rows(data, plugin, keys = KEYS) {
   const spec = keys[plugin];
   if (!spec) return [{ path: plugin, ok: false, doc: `${plugin} er ikke en plugin i ${MARKET}` }];
@@ -108,7 +109,6 @@ export function rows(data, plugin, keys = KEYS) {
       const klient = get(data, `maskinporten.klienter.${v}`);
       out.push({ path: `maskinporten.klienter.${v}`, value: klient?.clientId ? `clientId ${klient.clientId}` : undefined, source: klient ? "config" : "usatt", required: true, ok: !!klient?.clientId, doc: `Klienten ${path} viser til, med clientId` });
       if (blank(get(data, "maskinporten.miljo"))) out.push({ path: "maskinporten.miljo", source: "usatt", required: true, ok: false, doc: "Miljøet klientene er registrert i" });
-      out.push(keyRow(data, `maskinporten--${v}-nokkel`, `Den private nøkkelen (PEM) til klienten ${v}`, { fil: true }));
     }
   }
   for (const n of spec.nokler ?? []) for (const navn of expand(data, n.navn)) out.push(keyRow(data, navn, n.doc, n));
@@ -118,7 +118,7 @@ export function rows(data, plugin, keys = KEYS) {
 // Nøklene pluginene som er på, trenger i hvelvet, hver én gang.
 export function needed(data, plugins, keys = KEYS) {
   const seen = new Map();
-  for (const p of plugins) for (const r of rows(data, p, keys)) if (r.nokkel && !seen.has(r.nokkel)) seen.set(r.nokkel, { navn: r.nokkel, doc: r.doc, valgfri: r.valgfri, fil: r.fil, plugin: p });
+  for (const p of plugins) for (const r of rows(data, p, keys)) if (r.nokkel && !seen.has(r.nokkel)) seen.set(r.nokkel, { navn: r.nokkel, doc: r.doc, valgfri: r.valgfri, fil: r.fil, ...(r.formal ? { formal: r.formal } : {}), plugin: p });
   return [...seen.values()];
 }
 
@@ -165,6 +165,7 @@ export const PROBE = {
   },
   keyNames: (data) => names(data),
   token: (data) => neoToken(apiSettings(data)),
+  environment: (data) => neoApi(apiSettings(data)).get("/api/config/environment"),
   node: () => process.versions.node,
   // Pluginene som er installert, og versjonene i markedsplassen slik den ligger på maskinen. Uten nett.
   plugins() {
@@ -279,8 +280,10 @@ export async function trappa({ root = null, probe = {} } = {}) {
   }
   add("repo", "Repoet og pluginene", repo);
 
-  // 4. Maskinklienten og nøklene.
+  // 4. Maskinklienten og nøklene. Navnene i hvelvet og om Neo godtar klienten, brukes igjen i trinn 7.
   const mk = [];
+  let tokenOk = false;
+  let keyNames = null;
   if (!data) mk.push(row("Config-fila", ROD, { handling: "Rett trinn 3 først" }));
   else {
     const env = get(data, "neo.defaultEnv") ?? "sandkasse";
@@ -290,10 +293,12 @@ export async function trappa({ root = null, probe = {} } = {}) {
     mk.push(unset(url) ? row(`Adressen til ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.url i ${CONFIG}: adressen til API-et i Neo (api-serveren, ikke nettsiden)` }) : row(`Adressen til ${env}`, OK, { verdi: url }));
     const id = get(data, `neo.byEnv.${env}.apiClient.clientId`);
     mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `Maskinklienten i ${env} lages etter ditt ja: /forvaltning:start fyller ut navnet og scopene, du oppretter den, og klient-ID-en står i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
-    const list = needed(data, plugins);
+    // Trinn 4 krever bare nøkkelen til maskinklienten før tokenet hentes. Systemenes nøkler vises i trinn 7.
+    const alle = needed(data, plugins);
+    const klient = alle.find((n) => n.navn === `neo--${env}-klient`);
     // Innloggingen i az venter til hvelvet er kjent: den skal være i tenanten til hvelvet.
     let azInne = false;
-    if (hv && list.length) {
+    if (hv && alle.length) {
       if (azTool.status !== OK) mk.push(row("az", ROD, { handling: "Installer az først (trinn 1)" }));
       else {
         const acc = p.az(["account", "show", "--query", "user.name", "-o", "tsv"]);
@@ -303,23 +308,25 @@ export async function trappa({ root = null, probe = {} } = {}) {
     }
     let nokler = false;
     if (!hv) mk.push(row("Nøklene i hvelvet", ROD, { handling: "Sett hvelvet først" }));
-    else if (!list.length) {
+    else if (!alle.length) {
       nokler = true;
       mk.push(row("Nøklene i hvelvet", OK, { verdi: "pluginene som er på, trenger ingen" }));
     } else if (!azInne) mk.push(row("Nøklene i hvelvet", ROD, { handling: "az login først" }));
     else {
       try {
         const har = p.keyNames(data);
-        const borte = list.filter((n) => !n.valgfri && !har.has(n.navn));
-        nokler = !borte.length;
-        mk.push(borte.length ? row("Nøklene i hvelvet", ROD, { verdi: `mangler ${borte.map((n) => iHvelvet(data, n.navn)).join(", ")}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" fyll (slik /forvaltning:nokler sier)` }) : row("Nøklene i hvelvet", OK, { verdi: `${list.filter((n) => har.has(n.navn)).length} av ${list.length}` }));
+        keyNames = har;
+        nokler = !klient || har.has(klient.navn);
+        if (!klient) mk.push(row("Nøklene i hvelvet", OK, { verdi: "navnene er lest; systemenes nøkler står i trinn 7" }));
+        else mk.push(nokler ? row("Nøklene i hvelvet", OK, { verdi: `${iHvelvet(data, klient.navn)} står der; systemenes nøkler står i trinn 7` }) : row("Nøklene i hvelvet", ROD, { verdi: `mangler ${iHvelvet(data, klient.navn)}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" sett ${klient.navn} (slik /forvaltning:nokler sier)` }));
       } catch (e) {
         mk.push(row("Nøklene i hvelvet", ROD, { verdi: e.message, handling: `Be om tilgang til å lese navnene i ${data.hvelv}, eller logg inn i tenanten til hvelvet med az login` }));
       }
     }
-    if (nokler && !unset(url) && !unset(id) && list.some((n) => n.navn === `neo--${env}-klient`)) {
+    if (nokler && klient && !unset(url) && !unset(id)) {
       try {
         const t = await p.token(data);
+        tokenOk = true;
         mk.push(row("Neo godtar maskinklienten", OK, { verdi: t.scope ? `scopene: ${t.scope}` : "fikk et token" }));
       } catch (e) {
         mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: `Sjekk klient-ID-en, og at klienten ikke er stengt i Neo. Er hemmeligheten feil, kjører personen i en egen terminal: node "${NOKLER_MJS}" sett neo--${env}-klient (slik /forvaltning:nokler sier)` }));
@@ -351,18 +358,32 @@ export async function trappa({ root = null, probe = {} } = {}) {
   kilder.push(row("Koblingene til kildene", START));
   add("kilder", "Kildene", kilder);
 
-  // 7. Systemene: det pluginene for systemene leser fra config-fila, og pluginene integrasjonene trenger. Nøklene deres
-  // står i trinn 4.
+  // 7. Systemene: det integrasjonene trenger, regnet ut av pekerne i oppsettet, systemenes del av config-fila, navnene i
+  // hvelvet, oppgavene hos kunden og integrasjonene i sandkassen (integrasjoner.mjs). Én rad per system, med neste steg.
   const sys = [];
-  for (const s of plugins.filter((x) => !LOYPA.includes(x) && !MCP_PLUGINS.includes(x))) {
-    const bad = data ? rows(data, s).filter((x) => !x.nokkel && !x.ok) : [];
-    if (!bad.length) sys.push(row(s, OK));
-    for (const r of bad) sys.push(row(`${s}: ${r.path}`, ROD, { handling: KEYS[s] ? `Sett ${r.path} i ${CONFIG}: ${r.doc}` : r.doc }));
+  if (!data) sys.push(row("Config-fila", ROD, { handling: "Rett trinn 3 først" }));
+  else {
+    let environment = null;
+    if (tokenOk) {
+      try {
+        environment = await p.environment(data);
+      } catch (e) {
+        environment = { feil: firstLine(e.message) };
+      }
+    }
+    const r = analyse({ data, refs: refsIn(root, oppsettDir(data)), environment, keyNames, plugins, systemDirs: subdirs(join(root, "integrasjoner")), tasks: readTasks(root) });
+    // Bare det som mangler, er rødt. Ferdig uten bevis, det som venter, og det som ikke kunne leses, er gult. Uten token
+    // fra trinn 4 kan sandkassen ikke leses, og da er det trinn 4 som må rettes.
+    for (const s of r.systems) {
+      const forste = s.rader.find((x) => x.neste === s.neste) ?? s.rader.find((x) => x.status === s.status);
+      if (s.status === "ok") sys.push(row(s.system, OK));
+      else if (s.status === "mangler") sys.push(row(s.system, ROD, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
+      else if (s.status === "ukjent" && !tokenOk) sys.push(row(s.system, GUL, { verdi: forste?.hva, handling: "Rett trinn 4 først" }));
+      else sys.push(row(s.system, GUL, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
+    }
+    for (const u of r.ukjente) sys.push(row(u.ref, START, { verdi: u.files.join(", ") }));
   }
-  for (const i of root ? subdirs(join(root, "integrasjoner")) : []) {
-    if (KEYS[i] && !plugins.includes(i)) sys.push(row(`Pluginen ${i}`, ROD, { verdi: `integrasjoner/${i}/ finnes`, handling: `Legg "${i}@${MARKET}": true under enabledPlugins i .claude/settings.json` }));
-  }
-  if (!sys.length) sys.push(row("Ingen ennå", OK, { verdi: "ingen plugin for et system er på, og ingen integrasjon trenger en" }));
+  if (!sys.length) sys.push(row("Ingen ennå", OK, { verdi: "oppsettet peker ikke på noen integrasjon, og ingen plugin for et system er på" }));
   add("systemer", "Systemene integrasjonene trenger", sys);
 
   return trinn;

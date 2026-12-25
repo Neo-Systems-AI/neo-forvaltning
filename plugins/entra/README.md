@@ -18,8 +18,10 @@ rekkefølgen, hvem som gjør hva, kontrollen og feilene, og viser til skriptet f
 
 ## Config
 
-Ingen. Pluginen leser ingenting fra `.claude/neo.config.json`. `entra:set-up-sso` bruker
-Neos MCP-server når den er koblet til for organisasjonen (eier eller administrator), og virker uten.
+Verdiene som ikke er hemmelige, står under `entra` i `.claude/neo.config.json`: `tenantId`, `sso.clientId`, `domene`
+og `exchange.clientId`. Agenten leser dem av i Entra og skriver dem der. Hemmelighetene (`entra--sso-client-secret`,
+`entra--scim-token` og `exchange--client-secret`) legger personen i hvelvet. `entra:set-up-sso` bruker Neos
+MCP-server når den er koblet til for organisasjonen (eier eller administrator), og virker uten.
 
 ## Det kunden må ha selv
 

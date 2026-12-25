@@ -6,7 +6,7 @@ description: Setter opp innlogging med Microsoft Entra ID (SSO) og automatisk br
 # SSO og SCIM mot Entra ID
 
 **Oppskriften står i `${CLAUDE_PLUGIN_ROOT}/docs/entra.md`:** hva kunden trenger, oppgavene i rekkefølge med når hver
-er ferdig, hva som legges i hvelvet, hva forvalteren gjør i Neo, kontrollrunden, driften og feilene. Les den først.
+er ferdig og verifisert, verdiene (i config-fila og i hvelvet), det som gjøres i Neo, kontrollrunden, driften og feilene. Les den først.
 Her står hvem som gjør hva, hvilket steg i skriptet som gjør hver oppgave, og hva du kontrollerer før neste.
 
 Kommandoene mot Entra er `node "${CLAUDE_PLUGIN_ROOT}/scripts/entra.mjs" <steg>`, kjørt av **mennesket** i sin egen

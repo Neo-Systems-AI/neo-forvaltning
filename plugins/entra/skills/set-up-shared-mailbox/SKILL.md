@@ -6,7 +6,7 @@ description: Kobler en felles postboks i Exchange Online (postmottak@ og lignend
 # Felles postboks fra Exchange til innboksen
 
 **Oppskriften står i `${CLAUDE_PLUGIN_ROOT}/docs/exchange.md`:** hva kunden trenger, oppgavene i rekkefølge med når hver
-er ferdig, hva som legges i hvelvet, hva forvalteren gjør i Neo, driften og feilkodene Neo gir. Les den først. Her står
+er ferdig og verifisert, verdiene (i config-fila og i hvelvet), det som gjøres i Neo, driften og feilkodene Neo gir. Les den først. Her står
 hvem som gjør hva, hvilket steg i skriptet som gjør hver oppgave, og kontrollen.
 
 Kommandoene er `node "${CLAUDE_PLUGIN_ROOT}/scripts/entra.mjs" <steg>`, kjørt av **mennesket** med sin egen innlogging
