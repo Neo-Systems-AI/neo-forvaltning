@@ -63,13 +63,13 @@ test("rapporten viser Neo sine svar: endringer, det som blir stående, avvist og
   assert.match(md, /workflow «Gammel»/);
 });
 
-test("sjekken mot godkjent plan: samme endringer går, ny planHash teller ikke", () => {
+test("sjekken mot den committede planen: samme endringer går, ny planHash teller ikke", () => {
   const approved = summary(plans);
   const again = plans.map((p) => ({ ...p, planHash: "ny" }));
   assert.deepEqual(differences(approved, again), []);
   const changed = plans.map((p) => (p.path === "case-types/byggesak.yaml" ? { ...p, changes: [] } : p));
-  assert.deepEqual(differences(approved, changed), ["case-types/byggesak.yaml: endringene er ikke de samme som ble godkjent"]);
-  assert.deepEqual(differences(approved, [...plans, { action: "create", path: "workflows/ny.yaml", changes: [] }]), ["workflows/ny.yaml: var ikke med i planen som ble godkjent"]);
+  assert.deepEqual(differences(approved, changed), ["case-types/byggesak.yaml: endringene er ikke de samme som i den committede planen"]);
+  assert.deepEqual(differences(approved, [...plans, { action: "create", path: "workflows/ny.yaml", changes: [] }]), ["workflows/ny.yaml: var ikke med i den committede planen"]);
 });
 
 test("gjennomføringen fra main etter løkka: en fil som var ny eller endret og nå er uendret, er alt skrevet", () => {

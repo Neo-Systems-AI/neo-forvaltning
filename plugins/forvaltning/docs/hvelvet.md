@@ -24,19 +24,27 @@ testorganisasjonene og testidentitetene forvalteren bygger med.
 Dette er regelen for hver hemmelighet et system viser i et skjermbilde: et passord i Fiks forvaltning, en client
 secret i Entra ID, SCIM-tokenet i Neo. Oppskriftene viser hit.
 
-1. **Agenten fører personen fram** til knappen som lager hemmeligheten, og sier hva den skal hete i hvelvet.
-2. **Agenten slutter å se.** Fra personen trykker på knappen, til personen sier at hemmeligheten er lagret, tar agenten
-   ikke skjermbilder og leser ikke siden, verken med nettleserverktøyene eller på annen måte.
-3. **Personen legger den rett i hvelvet,** i en egen terminal, med kommandoen agenten gir:
+1. **Agenten forbereder alt,** slik et menneskesteg gis (README-en til `solution`, under «Løkka»): den fyller ut
+   skjemaet fram til knappen som lager hemmeligheten, og starter kommandoen som legger den i hvelvet, i en terminal
+   personen ser, så den står og venter på verdien:
 
    ```bash
    node "/<stien til pluginen forvaltning>/scripts/nokler.mjs" sett <navn>
    ```
 
-   Verdien limes inn uten å vises.
-4. **Trenger Neo den også,** limer personen den inn i feltet i Neo i samme øyeblikk, før skjermbildet lukkes. SCIM-tokenet
-   går motsatt vei: Neo viser det, og personen limer det inn i hvelvet og i Entra ID.
-5. **Personen sier fra** når den er lagret. Agenten ser igjen, og verifiserer slik oppskriften sier.
+   Kommandoen leser verdien uten å vise den.
+2. **Agenten ber om bare det personen må gjøre,** som nummererte handlinger: trykk på knappen, lim verdien inn i
+   terminalen, og si fra. Trenger et annet system den også, er det en handling til, i samme øyeblikk og før
+   skjermbildet lukkes: lim den inn i feltet i Neo. SCIM-tokenet går motsatt vei: Neo viser det, og personen limer det
+   inn i hvelvet og i Entra ID.
+3. **Agenten slutter å se.** Fra den har bedt om handlingene, til personen sier at hemmeligheten er lagret, tar agenten
+   ikke skjermbilder og leser ikke siden, med nettleserverktøyene eller på annen måte. Terminalen leser den aldri etter
+   at kommandoen er startet, heller ikke når personen har sagt fra.
+4. **Personen sier fra** når den er lagret.
+5. **Agenten går til siden på nytt før den leser den.** Den navigerer selv til adressen en gang til, så skjermbildet
+   med hemmeligheten er borte, og stoler ikke på at personen har lukket det.
+6. **Agenten ser at verdien ligger i hvelvet,** med sjekken av nøklene (`nokler.mjs` uten argumenter, som bare viser
+   navnene), og verifiserer så steget slik oppskriften sier.
 
 Lukkes skjermbildet før hemmeligheten er lagret, lages en ny. Ingen kommando henter den ut av hvelvet igjen.
 
@@ -90,7 +98,7 @@ Bare hemmelighetene står i hvelvet. Hvor resten står i config-fila, sier tabel
 
 | Navn | System |
 |---|---|
-| `neo--sandkasse-klient` | Maskinklienten i sandkassen |
+| `neo--sandkasse-klient` | Maskinklienten i sandkassen (API-klienter i Neo, typen «System») |
 | `entra--sso-client-secret`, `entra--scim-token` | [Entra ID](../../entra/docs/entra.md#verdiene) |
 | `exchange--client-secret` | [Exchange Online](../../entra/docs/exchange.md#verdiene) |
 | `documaster--client-secret` | [Documaster](../../documaster/docs/documaster.md#verdiene) |

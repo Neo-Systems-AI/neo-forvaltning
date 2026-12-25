@@ -8,8 +8,9 @@
 //   2. Innloggingene              gh mot verten der repoets origin ligger, og Neo i nettleseren
 //   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, forvaltning og solution på,
 //                                 og det som er bak (gult): pluginene og repoet mot pluginen
-//   4. Maskinklienten og nøklene  hvelvet, sandkassen, maskinklienten, az i tenanten til hvelvet, nøklene i hvelvet
-//                                 (bare navn), og et token
+//   4. Maskinklienten og nøklene  hvelvet, adressene til sandkassen (API-et, og Neo i nettleseren), maskinklienten, az i
+//                                 tenanten til hvelvet, nøklene i hvelvet (bare navn), og et token. Gult: adressen i
+//                                 nettleseren mangler, eller to miljøer har samme adresse
 //   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
 //   6. Kildene                    registeret i felles/kilder/ har kilder, minst intervjuet
 //   7. Systemene og utstederne    per system integrasjonene kobles til, og per utsteder av klientene deres, med
@@ -88,11 +89,12 @@ export function neoRows(data, { api = false } = {}) {
       out.push({ path, value: v, source: unset(v) ? "usatt" : "config", required, ok: !required || !unset(v), doc });
     };
     if (!api) row("mcpServer", true, `MCP-serveren for ${env} i .mcp.json`);
-    row("url", api && env === standard, `Adressen til Neo for ${env}`);
+    row("url", api && env === standard, `Adressen til API-et i Neo for ${env}`);
+    row("webUrl", false, `Adressen til Neo i nettleseren for ${env}`);
     if (api && env === standard) {
       const base = `neo.byEnv.${env}.apiClient`;
       const id = get(data, `${base}.clientId`);
-      out.push({ path: `${base}.clientId`, value: id, source: unset(id) ? "usatt" : "config", required: true, ok: !unset(id), doc: `Maskinklienten skriptene kaller ${env} med (API-klienter → Ny API-klient, slaget «Maskin»)` });
+      out.push({ path: `${base}.clientId`, value: id, source: unset(id) ? "usatt" : "config", required: true, ok: !unset(id), doc: `Maskinklienten skriptene kaller ${env} med (API-klienter i Neo, typen «System»)` });
     }
   }
   return out;
@@ -222,6 +224,35 @@ export function host(url) {
   return m ? m[1].toLowerCase() : null;
 }
 
+// Hvorfor Neo avslo tokenet til maskinklienten, lest av svaret. Neo svarer `invalid_client` på alt som gjelder klienten,
+// og beskrivelsen skiller tilfellene: klienten finnes ikke i miljøet, klienten er stengt, eller hemmeligheten er feil.
+export function tokenFeil(melding, { env, nokler = NOKLER_MJS } = {}) {
+  const m = String(melding ?? "");
+  const sett = `node "${nokler}" sett neo--${env}-klient (slik /forvaltning:nokler sier)`;
+  if (/client not found|missing client|unknown client/i.test(m)) return { slag: "finnes-ikke", handling: `Klienten finnes ikke i ${env}: Neo kjenner ikke klient-ID-en i neo.byEnv.${env}.apiClient.clientId. Se under API-klienter i Neo. Står klienten der med en annen klient-ID, rett ID-en i ${CONFIG}. Står den ikke der, lag en ny API-klient av typen «System», slik /forvaltning:start sier i trinn 4` };
+  if (/disabled/i.test(m)) return { slag: "stengt", handling: `Klienten er stengt i ${env}. Åpne den under API-klienter i Neo (Handlinger → Åpne)` };
+  if (/client_secret|client secret/i.test(m)) return { slag: "hemmelighet", handling: `Hemmeligheten i hvelvet er ikke den Neo har for klienten. Lag en ny under API-klienter i Neo (Handlinger → Ny hemmelighet), og legg den i hvelvet: ${sett}` };
+  return { slag: "ukjent", handling: `Les svaret fra Neo. Se under API-klienter i Neo at klienten finnes og er aktiv. Er hemmeligheten byttet, legg den nye i hvelvet: ${sett}` };
+}
+
+// Miljøene som står med samme adresse som et annet. Hvert miljø i Neo har sin egen, så en lik adresse er en kopi.
+const adr = (v) => (typeof v === "string" && v.trim() && !v.includes("<") ? v.trim().replace(/\/+$/, "").toLowerCase() : null);
+export function likeAdresser(data) {
+  const ut = [];
+  const standard = get(data, "neo.defaultEnv") ?? "sandkasse";
+  const envs = [standard, ...environments(data).filter((e) => e !== standard)];
+  for (const felt of ["url", "webUrl"]) {
+    const sett = new Map();
+    for (const env of envs) {
+      const a = adr(get(data, `neo.byEnv.${env}.${felt}`));
+      if (!a) continue;
+      if (sett.has(a)) ut.push({ env, felt, lik: sett.get(a), adresse: get(data, `neo.byEnv.${env}.${felt}`) });
+      else sett.set(a, env);
+    }
+  }
+  return ut;
+}
+
 const row = (hva, status, { verdi, handling } = {}) => ({ hva, status, ...(verdi ? { verdi } : {}), ...(handling ? { handling } : {}) });
 const firstLine = (t) => String(t ?? "").split("\n").find((l) => l.trim())?.trim() ?? "";
 const unset = (v) => typeof v !== "string" || !v.trim() || v.includes("<");
@@ -247,7 +278,7 @@ function versjonene(root, plugins, p) {
   if (inst) {
     const pf = pluginFunn({ liste: inst.liste, root, roots: rotene(root), paa: plugins, marked: inst.marked });
     const funn = [...pf.funn].sort((a, b) => REKKE.indexOf(a.type) - REKKE.indexOf(b.type) || a.plugin.localeCompare(b.plugin));
-    for (const f of funn) ut.push(row(f.tekst, GUL, { handling: f.type === "ikke-installert" ? `claude plugin install ${f.plugin}@${MARKET} --scope project, og start Claude Code på nytt` : "/forvaltning:oppdater" }));
+    for (const f of funn) ut.push(row(f.tekst, GUL, { handling: f.type === "ikke-installert" ? `claude plugin install ${f.plugin}@${MARKET} --scope project` : "/forvaltning:oppdater" }));
     if (!funn.length && pf.rader.length) ut.push(row("Pluginene er oppdatert", OK, { verdi: [...new Set(pf.rader.map((r) => `${r.plugin} ${r.versjon}`))].join(", ") }));
   }
   const v = repoet(root);
@@ -329,9 +360,12 @@ export async function trappa({ root = null, probe = {} } = {}) {
     const hv = typeof data.hvelv === "string" && /^[A-Za-z0-9-]{3,24}$/.test(data.hvelv);
     mk.push(hv ? row("Hvelvet", OK, { verdi: data.hvelv }) : row("Hvelvet", ROD, { handling: `Sett "hvelv" i ${CONFIG}: navnet på Key Vault-hvelvet nøklene ligger i` }));
     const url = get(data, `neo.byEnv.${env}.url`);
-    mk.push(unset(url) ? row(`Adressen til ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.url i ${CONFIG}: adressen til API-et i Neo (api-serveren, ikke nettsiden)` }) : row(`Adressen til ${env}`, OK, { verdi: url }));
+    mk.push(unset(url) ? row(`API-et i ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.url i ${CONFIG}: adressen til API-et i Neo (api-serveren, ikke nettsiden)` }) : row(`API-et i ${env}`, OK, { verdi: url }));
+    const web = get(data, `neo.byEnv.${env}.webUrl`);
+    mk.push(unset(web) ? row(`Neo i nettleseren, ${env}`, GUL, { verdi: "adressen står ikke i config-fila", handling: `/forvaltning:start spør én gang, og skriver den i neo.byEnv.${env}.webUrl` }) : row(`Neo i nettleseren, ${env}`, OK, { verdi: web }));
+    for (const l of likeAdresser(data)) mk.push(row(`${l.env} har samme adresse som ${l.lik}`, GUL, { verdi: `neo.byEnv.${l.env}.${l.felt}: ${l.adresse}`, handling: `Hvert miljø i Neo har sin egen adresse. Sett adressen til ${l.env}, eller la neo.byEnv.${l.env}.${l.felt} stå tom til kunden har miljøet` }));
     const id = get(data, `neo.byEnv.${env}.apiClient.clientId`);
-    mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `Maskinklienten i ${env} lages etter ditt ja: /forvaltning:start fyller ut navnet og scopene, du oppretter den, og klient-ID-en står i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
+    mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `/forvaltning:start fyller ut skjemaet under API-klienter i ${env} (typen «System»), du trykker «Opprett klient», og klient-ID-en skrives i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
     // Trinn 4 krever bare nøkkelen til maskinklienten før tokenet hentes. Systemenes nøkler vises i trinn 7.
     const alle = needed(data, plugins, manifester, { refs: refsIn(root, oppsettDir(data), manifester) });
     const klient = alle.find((n) => n.navn === `neo--${env}-klient`);
@@ -357,7 +391,7 @@ export async function trappa({ root = null, probe = {} } = {}) {
         keyNames = har;
         nokler = !klient || har.has(klient.navn);
         if (!klient) mk.push(row("Nøklene i hvelvet", OK, { verdi: "navnene er lest; systemenes nøkler står i trinn 7" }));
-        else mk.push(nokler ? row("Nøklene i hvelvet", OK, { verdi: `${iHvelvet(data, klient.navn)} står der; systemenes nøkler står i trinn 7` }) : row("Nøklene i hvelvet", ROD, { verdi: `mangler ${iHvelvet(data, klient.navn)}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" sett ${klient.navn} (slik /forvaltning:nokler sier)` }));
+        else mk.push(nokler ? row("Nøklene i hvelvet", OK, { verdi: `${iHvelvet(data, klient.navn)} står der; systemenes nøkler står i trinn 7` }) : row("Nøklene i hvelvet", ROD, { verdi: `mangler ${iHvelvet(data, klient.navn)}`, handling: `Personen limer inn verdien i en terminal: node "${NOKLER_MJS}" sett ${klient.navn} (slik /forvaltning:nokler sier)` }));
       } catch (e) {
         mk.push(row("Nøklene i hvelvet", ROD, { verdi: e.message, handling: `Be om tilgang til å lese navnene i ${data.hvelv}, eller logg inn i tenanten til hvelvet med az login` }));
       }
@@ -368,7 +402,7 @@ export async function trappa({ root = null, probe = {} } = {}) {
         tokenOk = true;
         mk.push(row("Neo godtar maskinklienten", OK, { verdi: t.scope ? `scopene: ${t.scope}` : "fikk et token" }));
       } catch (e) {
-        mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: `Sjekk klient-ID-en, og at klienten ikke er stengt i Neo. Er hemmeligheten feil, kjører personen i en egen terminal: node "${NOKLER_MJS}" sett neo--${env}-klient (slik /forvaltning:nokler sier)` }));
+        mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: tokenFeil(e.message, { env }).handling }));
       }
     }
   }
@@ -466,7 +500,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     console.log(render(steps));
     if (r) {
       console.log("\n# Det pluginene leser\n");
-      for (const n of r.miljoer) console.log(`Neo, ${n.miljo}: ${n.url ?? "—"}, MCP-serveren ${n.mcpServer ?? "—"}${n.iRepoet ? " (står i .mcp.json)" : ""}`);
+      for (const n of r.miljoer) console.log(`Neo, ${n.miljo}: API-et ${n.url || "—"}, i nettleseren ${n.webUrl || "—"}, MCP-serveren ${n.mcpServer ?? "—"}${n.iRepoet ? " (står i .mcp.json)" : ""}`);
       console.log("");
       for (const pl of r.plugins) {
         console.log(`## ${pl.plugin}\n`);

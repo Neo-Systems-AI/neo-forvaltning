@@ -22,6 +22,9 @@ kundens eget repo (`integrasjoner/<system>/hos-kunden.md`, med beviset per steg)
 Først av alt: [hvelvet](../plugins/forvaltning/docs/hvelvet.md) (Azure Key Vault), kanalen for hemmelighetene mellom
 kunden og forvalteren.
 
+Det skillene i `forvaltning` har felles under oppsettet (hvordan agenten snakker med personen, pluginene uten
+omstart, og hvordan verdiene kommer inn på `main`), står i [Slik går oppsettet](../plugins/forvaltning/docs/oppsettet.md).
+
 Systemene:
 
 | System | Hva det er | Hva Neo bruker det til | Klientene er utstedt av |

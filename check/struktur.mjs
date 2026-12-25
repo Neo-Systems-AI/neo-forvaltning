@@ -61,7 +61,8 @@ export const BEVIS = /\.(png|jpe?g|gif|webp|json|txt)$/i;
 const NAVN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EGEN_OPPSETT = "Konfigen står i oppsett/ i roten, slik Neo eksporterer den, og kravene peker på fila der (blir: fil: oppsett/…). En løsning og felles/ har ingen egen oppsett/. Flytt filene til oppsett/ i roten, og rett blir i kravene";
 
-// kunde.yaml: typen, kunden (eieren av oppsettet), godkjenneren, forvalteren og versjonene repoet er laget for.
+// kunde.yaml: typen, kunden (eieren av oppsettet), godkjenneren (kan stå tom), forvalteren og versjonene repoet er
+// laget for.
 export function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
@@ -72,7 +73,8 @@ export function readKunde(root) {
   if (!TYPER.includes(y.type)) f.push({ check: "kunde", file, message: `type må være ${TYPER.join(" eller ")}. Sett type: kunde for én kommune eller virksomhet, type: standard for standardløsninger` });
   for (const k of ["kunde", "godkjenner", "forvalter"]) {
     if (!isMap(y[k])) f.push({ check: "kunde", file, message: `${k} mangler. Legg det inn i kunde.yaml, slik malen viser` });
-    else if (!text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
+    // En tom godkjenner er et gyldig valg: kunden avgjør selv om noen godkjenner før merge.
+    else if (k !== "godkjenner" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
   return { type: TYPER.includes(y.type) ? y.type : undefined, data: y, findings: f };

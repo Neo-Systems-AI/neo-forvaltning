@@ -1,9 +1,9 @@
 // Planen til PR-en, satt sammen av svarene fra Neo (`konfig.mjs plan`): planen per fil fra `plan-set` og det
 // sandkassen har uten fil fra `not-in-files`. Skriptet vurderer ingenting selv: hva som endres, og om det går, er
-// Neo sitt svar. Før gjennomføringen sammenlignes en ny plan med den godkjente: samme handling og samme endringer
+// Neo sitt svar. Før gjennomføringen sammenlignes en ny plan med den committede: samme handling og samme endringer
 // for hver fil.
 
-// Det som godkjennes: per fil handlingen og endringene. `planHash` er med, men sammenlignes ikke: den endres når
+// Det som sammenlignes: per fil handlingen og endringene. `planHash` er med, men sammenlignes ikke: den endres når
 // sandkassen endres, også når planen er den samme.
 export const summary = (plans) =>
   plans.map((p) => ({
@@ -62,8 +62,8 @@ export function markdown({ plans, notInFiles }) {
   return out.join("\n");
 }
 
-// Forskjellene mellom en godkjent plan og nye svar, per fil. Tom liste: planen er den samme. En fil som var ny eller
-// endret i den godkjente planen og nå er uendret, er alt skrevet: greina ble gjennomført under løkka, og main
+// Forskjellene mellom den committede planen og nye svar, per fil. Tom liste: planen er den samme. En fil som var ny eller
+// endret i den committede planen og nå er uendret, er alt skrevet: greina ble gjennomført under løkka, og main
 // gjennomføres etter merge. Den er ikke en forskjell, og hoppes over.
 export function differences(approved, plans) {
   const now = new Map(summary(plans).map((p) => [p.path, p]));
@@ -74,9 +74,9 @@ export function differences(approved, plans) {
     else if (n.action === "unchanged" && (a.action === "create" || a.action === "update")) {
       // alt skrevet
     } else if (n.action !== a.action) diffs.push(`${a.path}: var ${a.action}, er nå ${n.action}`);
-    else if (JSON.stringify(n.changes) !== JSON.stringify(a.changes)) diffs.push(`${a.path}: endringene er ikke de samme som ble godkjent`);
+    else if (JSON.stringify(n.changes) !== JSON.stringify(a.changes)) diffs.push(`${a.path}: endringene er ikke de samme som i den committede planen`);
     now.delete(a.path);
   }
-  for (const path of now.keys()) diffs.push(`${path}: var ikke med i planen som ble godkjent`);
+  for (const path of now.keys()) diffs.push(`${path}: var ikke med i den committede planen`);
   return diffs;
 }

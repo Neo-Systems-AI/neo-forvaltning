@@ -7,7 +7,8 @@
 //   node nokler.mjs fyll          legg inn det som mangler (et menneske, i en terminal)
 //   node nokler.mjs sett <navn>   skriv én på nytt, for eksempel når den byttes (et menneske, i en terminal)
 //
-// Med personens egen innlogging i az. Agenten kjører bare sjekk.
+// Med personens egen innlogging i az. Verdien limer et menneske inn; agenten kan starte kommandoen i en terminal
+// personen ser, så den står og venter, og kjører ellers bare sjekk.
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,8 +22,8 @@ import { manifestene } from "./manifester.mjs";
 
 export class Usage extends Error {}
 
-// Kommandoen et menneske legger nøklene inn med, med den absolutte stien til dette skriptet, klar til å limes inn i en
-// egen terminal.
+// Kommandoen et menneske legger nøklene inn med, med den absolutte stien til dette skriptet, klar til å startes i en
+// terminal personen ser.
 export const FYLL = `node "${fileURLToPath(import.meta.url)}" fyll`;
 
 // Hva som trengs, og om det står i hvelvet. `navnene` er settet fra hvelvet.
@@ -78,7 +79,7 @@ export async function main(argv, { log = console.log } = {}) {
   const { root, data } = load();
   const manifester = manifestene();
   const list = needed(data, enabled(root), manifester, { refs: refsIn(root, oppsettDir(data), manifester) });
-  if ((command === "fyll" || command === "sett") && !process.stdin.isTTY) throw new Usage(`${command} kjøres av et menneske i en terminal, med sin egen innlogging i az. Agenten kjører bare sjekk.`);
+  if ((command === "fyll" || command === "sett") && !process.stdin.isTTY) throw new Usage(`${command} trenger en terminal med et menneske, som limer inn verdien med sin egen innlogging i az. Start kommandoen i en terminal personen ser, eller gi personen den. Uten en terminal kjøres bare sjekk.`);
   if (command === "sett") {
     const n = list.find((x) => x.navn === arg);
     if (!n) throw new Usage(`${arg ?? "(ingen)"} er ikke en nøkkel pluginene som er på, trenger. De er: ${list.map((x) => x.navn).join(", ") || "ingen"}`);
@@ -101,7 +102,7 @@ export async function main(argv, { log = console.log } = {}) {
   log(`Hvelvet: ${data.hvelv}${data.nokkelPrefiks ? `, delt: repoets nøkler står med prefikset ${data.nokkelPrefiks}--` : ""}\n\n| Nøkkel | Plugin | I hvelvet | I CI som |\n|---|---|---|---|`);
   for (const r of rows) log(`| \`${r.navn}\` | ${r.plugin} | ${r.finnes ? `ja (\`${iHvelvet(data, r.navn)}\`)` : r.formal === "feilsoking" ? "nei (valgfri, bare til feilsøking)" : r.valgfri ? "nei (valgfri)" : "❌ nei"} | \`${envName(r.navn)}\` |`);
   const mangler = rows.filter((r) => !r.finnes && !r.valgfri);
-  if (mangler.length) log(`\n${mangler.length} mangler. Et menneske legger dem inn i en egen terminal med:\n  ${FYLL}`);
+  if (mangler.length) log(`\n${mangler.length} mangler. Et menneske limer inn verdiene, med:\n  ${FYLL}`);
   return mangler.length ? 1 : 0;
 }
 

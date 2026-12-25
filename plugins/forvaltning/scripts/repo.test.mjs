@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { enabled, host, render, report, rows, trappa } from "./check-setup.mjs";
+import { enabled, host, likeAdresser, render, report, rows, tokenFeil, trappa } from "./check-setup.mjs";
 
 // Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
 process.env.NEO_FORVALTNING_MANIFESTER = fileURLToPath(new URL("../..", import.meta.url));
@@ -166,7 +166,7 @@ test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avs
   const mangler = await trappa({ root: ferdig(), probe: verden({ nokler: [] }).probe });
   const mk = mangler.find((x) => x.id === "maskinklient");
   assert.equal(mk.rader.find((r) => r.hva === "Nøklene i hvelvet").verdi, "mangler neo--sandkasse-klient");
-  assert.match(mk.neste, /^Personen kjører i en egen terminal: node "\/.+\/scripts\/nokler\.mjs" sett neo--sandkasse-klient/, "kommandoen har den absolutte stien");
+  assert.match(mk.neste, /^Personen limer inn verdien i en terminal: node "\/.+\/scripts\/nokler\.mjs" sett neo--sandkasse-klient/, "kommandoen har den absolutte stien");
   assert.ok(!mk.rader.some((r) => r.hva === "Neo godtar maskinklienten"), "uten nøkkelen spørres ikke Neo");
   const avslatt = await trappa({ root: ferdig(), probe: verden({ token: false }).probe });
   assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
@@ -211,7 +211,7 @@ test("MCP-koblingen trengs bare for monitoring og data; systemene har én rad hv
     ["KS Fiks (fiks)", "Pluginen fiks"],
     ["Kontakt- og reservasjonsregisteret (krr)", "integrasjoner/krr/hos-kunden.md"],
   ]);
-  assert.match(by.systemer.neste, /^\/forvaltning:integrasjoner: Legg "maskinporten@neo-forvaltning": true/);
+  assert.match(by.systemer.neste, /^\/forvaltning:integrasjoner: claude plugin install maskinporten@neo-forvaltning --scope project/);
 });
 
 test("trinn 7: en type i sandkassen som ingen plugin kjenner, er en gul rad med /forvaltning:oppdater", async () => {
@@ -240,7 +240,7 @@ test("trinn 3: det som er bak, og en plugin som ikke står i installasjonslista,
   const repoTrinn = t.find((x) => x.id === "repo");
   assert.equal(repoTrinn.status, "ok", "gult alene gjør ikke trinnet rødt");
   assert.deepEqual(repoTrinn.rader.filter((r) => r.status === "gul").map((r) => [r.hva, r.verdi ?? null, r.handling]), [
-    ["solution@neo-forvaltning er på i .claude/settings.json, men står ikke i installasjonslista (claude plugin list)", null, "claude plugin install solution@neo-forvaltning --scope project, og start Claude Code på nytt"],
+    ["solution@neo-forvaltning er på i .claude/settings.json, men står ikke i installasjonslista (claude plugin list)", null, "claude plugin install solution@neo-forvaltning --scope project"],
     ["forvaltning@neo-forvaltning er 0.9.0 (project), markedsplassen har 1.0.0", null, "/forvaltning:oppdater"],
     ["forvaltning@neo-forvaltning er installert flere steder med ulike versjoner: 0.9.0 (project), 1.0.0 (user)", null, "/forvaltning:oppdater"],
     ["Repoet følger pluginen", "malen: repoet 0.10.0, pluginen 0.10.1", "/forvaltning:oppdater"],
@@ -250,4 +250,48 @@ test("trinn 3: det som er bak, og en plugin som ikke står i installasjonslista,
   assert.deepEqual(iTakt.find((x) => x.id === "repo").rader.slice(-2).map((r) => [r.hva, r.status]), [["Pluginene er oppdatert", "ok"], ["Repoet følger pluginen", "ok"]]);
   const uten = await trappa({ root, probe: { ...verden().probe, plugins: () => { throw new Error("command not found: claude"); } } });
   assert.match(uten.find((x) => x.id === "repo").rader.find((r) => r.hva === "Pluginene som er installert").handling, /claude --version/);
+});
+
+test("Neo avslår tokenet: svaret sier om klienten ikke finnes, er stengt, eller har feil hemmelighet", async () => {
+  const neste = async (svar) => {
+    const v = verden();
+    const t = await trappa({ root: ferdig(), probe: { ...v.probe, token: async () => { throw new Error(`Neo avslo tokenet for maskinklienten (k): ${svar}`); } } });
+    return t.find((x) => x.id === "maskinklient").neste;
+  };
+  const borte = await neste("401 invalid_client client not found");
+  assert.match(borte, /^Klienten finnes ikke i sandkasse/);
+  assert.match(borte, /API-klienter i Neo/);
+  assert.match(borte, /typen «System»/);
+  assert.ok(!/nokler\.mjs/.test(borte), "en klient som ikke finnes, rettes ikke med en ny hemmelighet i hvelvet");
+  assert.equal(tokenFeil("401 invalid_client missing client", { env: "sandkasse" }).slag, "finnes-ikke");
+  assert.match(await neste("401 invalid_client client is disabled"), /^Klienten er stengt i sandkasse\. Åpne den/);
+  const feil = await neste("401 invalid_client invalid client_secret");
+  assert.match(feil, /^Hemmeligheten i hvelvet er ikke den Neo har/);
+  assert.match(feil, /node "\/.+\/scripts\/nokler\.mjs" sett neo--sandkasse-klient/);
+  assert.equal(tokenFeil("500 noe annet", { env: "sandkasse" }).slag, "ukjent");
+});
+
+test("adressen til Neo i nettleseren: gul når den mangler, og vist når den står i config-fila", async () => {
+  const rad = (t) => t.find((x) => x.id === "maskinklient").rader.find((r) => r.hva === "Neo i nettleseren, sandkasse");
+  const uten = await trappa({ root: ferdig(), probe: verden().probe });
+  assert.equal(rad(uten).status, "gul");
+  assert.match(rad(uten).handling, /neo\.byEnv\.sandkasse\.webUrl/);
+  assert.equal(uten.find((x) => x.id === "maskinklient").status, "ok", "gult stopper ikke trinnet");
+  const config = { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://api.neo.test", webUrl: "https://neo.test", apiClient: { clientId: "k" } }, produksjon: { url: "" } } } };
+  const med = await trappa({ root: ferdig({ ".claude/neo.config.json": config }), probe: verden().probe });
+  assert.equal(rad(med).status, "ok");
+  assert.equal(rad(med).verdi, "https://neo.test");
+  assert.match(render(med), /Neo i nettleseren, sandkasse \(https:\/\/neo\.test\)/);
+});
+
+test("to miljøer med samme adresse er gult; en tom adresse og en plassholder er ikke det", async () => {
+  const miljoer = (byEnv) => ({ neo: { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv } });
+  assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://api.neo.test" }, produksjon: { url: "https://API.neo.test/" } })), [{ env: "produksjon", felt: "url", lik: "sandkasse", adresse: "https://API.neo.test/" }]);
+  assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://<neo-adresse>" }, produksjon: { url: "https://<neo-adresse>" } })), [], "plassholderne i malen er ikke en adresse");
+  assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://api.neo.test", webUrl: "https://neo.test" }, produksjon: { url: "", webUrl: "" } })), []);
+  assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://a.test", webUrl: "https://neo.test" }, produksjon: { url: "https://b.test", webUrl: "https://neo.test" } })).map((l) => l.felt), ["webUrl"]);
+  const t = await trappa({ root: ferdig(), probe: verden().probe });
+  const rad = t.find((x) => x.id === "maskinklient").rader.find((r) => r.hva === "produksjon har samme adresse som sandkasse");
+  assert.equal(rad.status, "gul");
+  assert.match(rad.handling, /la neo\.byEnv\.produksjon\.url stå tom/);
 });

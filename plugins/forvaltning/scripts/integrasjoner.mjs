@@ -155,7 +155,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
 
     // Pluginen. En mappe i integrasjoner/ som ingen plugin kjenner, er kundens eget system: bare oppgavene følges.
     if (!spec) add(`Ingen plugin i ${MARKET} kjenner «${system}»: bare oppgavene hos kunden følges`, INFO);
-    else if (!plugins.includes(system)) add(`Pluginen ${system}`, MANGLER, `Legg "${system}@${MARKET}": true under enabledPlugins i .claude/settings.json, og start Claude Code på nytt`);
+    else if (!plugins.includes(system)) add(`Pluginen ${system}`, MANGLER, `claude plugin install ${system}@${MARKET} --scope project (installerer pluginen og slår den på i .claude/settings.json)`);
     else add(`Pluginen ${system}`, OK);
 
     // Ikke i bruk: oppsettet peker ikke hit, og kunderepoet sier det ikke. Da kreves ingenting.
@@ -211,7 +211,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
           else if (k.formal === "feilsoking") add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (bare til feilsøking med systemets eget svar; valgfri)`, INFO);
           else if (k.ikkeIBruk) add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (${type ? `hører til ${type}, som ikke er i bruk` : "utstederen er ikke i bruk"})`, INFO);
           else if (k.valgfri) add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (valgfri)`, INFO);
-          else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Personen legger den inn i en egen terminal, slik hvelvet.md sier (Når et system viser en hemmelighet)");
+          else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Personen limer den inn, slik hvelvet.md sier (Når et system viser en hemmelighet)");
         }
     }
 

@@ -38,7 +38,7 @@ test("config-fila: version 1 med sandkasse og produksjon under neo.byEnv, og ett
   writeFileSync(join(root, ".claude/neo.config.json"), JSON.stringify({ version: 1, neo: neoPart, solution: { off: ["navn-og-slug"] } }));
   writeFileSync(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { "neo-sandkasse": {} } }));
   const { data } = load(root);
-  assert.deepEqual(neo(data, root), { miljo: "sandkasse", mcpServer: "neo-sandkasse", url: "https://sandkasse.test", verktoy: "mcp__neo-sandkasse__<verktøy>", iRepoet: true });
+  assert.deepEqual(neo(data, root), { miljo: "sandkasse", mcpServer: "neo-sandkasse", url: "https://sandkasse.test", webUrl: null, verktoy: "mcp__neo-sandkasse__<verktøy>", iRepoet: true });
   assert.equal(neo(data, root, "produksjon").iRepoet, false);
   assert.throws(() => environment(data, "development"), /«development» er ikke et miljø i Neo. Miljøene: sandkasse, produksjon/);
   const manifest = { plugin: "monitoring", neo: true, verdier: [{ path: "window", fallback: "24h" }] };

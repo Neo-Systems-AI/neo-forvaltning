@@ -451,8 +451,14 @@ export function checkMalenJson(root) {
 }
 
 // Malen på main: VERSION og sjekken som er låst i .claude/method.json, og at VERSION er tagget (v<versjon>), så
-// /forvaltning:oppdater har en fast versjon å slå sammen fra. hent(fil) gir teksten, harTag(tag) om taggen finnes.
-export async function checkMalen(root, hent, harTag = async () => true) {
+// /forvaltning:oppdater har en fast versjon å slå sammen fra. hent(fil) gir teksten, harTag(tag) om taggen finnes i
+// malen, og harSjekkTag(tag) om taggen finnes her.
+//
+// Når en runde har både en ny sjekk og en ny mal, venter de på hverandre: malen låser sjekken fra taggen
+// sjekk-v<versjon>, som settes på merge-commiten her, og pluginen er laget for en mal som ikke er merget. Da går
+// pluginen først: så lenge sjekken malen.json viser til, ikke er tagget her, kan malen ikke låse den, og en mal som
+// ikke er merget, er et notat med rekkefølgen, ikke rødt. Når taggen finnes, er det rødt til malen er merget og tagget.
+export async function checkMalen(root, hent, harTag = async () => true, harSjekkTag = async () => true) {
   if (!existsSync(join(root, MALEN))) return [];
   const m = JSON.parse(readFileSync(join(root, MALEN), "utf8"));
   const mal = String(await hent("VERSION")).trim();
@@ -461,7 +467,11 @@ export async function checkMalen(root, hent, harTag = async () => true) {
   if (!XYZ.test(mal) || !las) return [{ check: "malen", file: MALEN, message: `Fant ikke versjonen (${mal}) eller sjekken som er låst i malen` }];
   if (!(await harTag(`v${mal}`))) f.push({ check: "malen", file: MALEN, message: `Malen er på ${mal} på main, men taggen v${mal} finnes ikke. Tag merge-commiten i malen: git tag -a v${mal} -m "neo-forvaltning-mal ${mal}" <commit> && git push origin v${mal}` });
   // Pluginen kan ikke merges før malen den er laget for, er merget og tagget: /forvaltning:oppdater slår sammen fra taggen.
-  if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) > 0 && !(await harTag(`v${m.mal}`))) f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal} på main, og taggen v${m.mal} finnes ikke. Merge malen ${m.mal} og tagg merge-commiten (v${m.mal}) før denne merges` });
+  if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) > 0 && !(await harTag(`v${m.mal}`))) {
+    const venterPaSjekken = XYZ.test(m.sjekk ?? "") && sammenlign(m.sjekk, las) > 0 && !(await harSjekkTag(`sjekk-v${m.sjekk}`));
+    if (venterPaSjekken) f.push({ level: "note", check: "malen", file: MALEN, message: `mal er ${m.mal} og sjekk er ${m.sjekk}, og malen på main er på ${mal} med sjekken ${las}. Malen ${m.mal} låser sjekken ${m.sjekk}, som først får taggen sin her. Rekkefølgen: merge denne, sett taggen sjekk-v${m.sjekk} på merge-commiten, merge malen ${m.mal}, og sett taggen v${m.mal} der` });
+    else f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal} på main, og taggen v${m.mal} finnes ikke. Merge malen ${m.mal} og tagg merge-commiten (v${m.mal}) før denne merges` });
+  }
   if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) < 0) f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal}. Sett mal til ${mal}, og bump forvaltning` });
   if (XYZ.test(m.sjekk ?? "") && sammenlign(m.sjekk, las) < 0) f.push({ check: "malen", file: MALEN, message: `sjekk er ${m.sjekk}, men malen låser ${las}. Sett sjekk til ${las}, og bump forvaltning` });
   return f;
@@ -589,12 +599,20 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     const ut = mal ? execFileSync("git", ["-C", mal, "tag", "-l", tag], { encoding: "utf8" }) : execFileSync("git", ["ls-remote", "--tags", MAL_GIT, `refs/tags/${tag}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
     return ut.trim().length > 0;
   };
-  const findings = run(root);
+  // Taggene for sjekken ligger i dette repoet. En klone uten taggene (CI) spør origin.
+  const harSjekkTag = async (tag) => {
+    if (execFileSync("git", ["-C", root, "tag", "-l", tag], { encoding: "utf8" }).trim()) return true;
+    return execFileSync("git", ["-C", root, "ls-remote", "--tags", "origin", `refs/tags/${tag}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }).trim().length > 0;
+  };
+  const alle = run(root);
   try {
-    findings.push(...(await checkMalen(root, hent, harTag)).map((x) => ({ level: "fail", ...x })));
+    alle.push(...(await checkMalen(root, hent, harTag, harSjekkTag)).map((x) => ({ level: "fail", ...x })));
   } catch (e) {
-    findings.push({ level: "fail", check: "malen", file: MALEN, message: `Fikk ikke lest malen: ${e.message}. Kjør med --mal <klone av malen>` });
+    alle.push({ level: "fail", check: "malen", file: MALEN, message: `Fikk ikke lest malen: ${e.message}. Kjør med --mal <klone av malen>` });
   }
+  // Et notat sier fra uten å stoppe: rekkefølgen for merge når sjekken og malen kommer i samme runde.
+  const findings = alle.filter((x) => x.level !== "note");
+  for (const x of alle.filter((x) => x.level === "note")) console.log(`ℹ ${x.file}: ${x.message}`);
   for (const x of findings) console.log(`✗ ${x.file}${x.line ? `:${x.line}` : ""}: ${x.message}`);
   if (args.includes("--annotate")) for (const x of findings) console.log(`::error file=${x.file}${x.line ? `,line=${x.line}` : ""},title=${x.check}::${esc(x.message)}`);
   if (args.includes("--summary")) {

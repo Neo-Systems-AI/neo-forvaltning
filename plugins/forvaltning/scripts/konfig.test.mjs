@@ -76,13 +76,13 @@ test("apply skriver i planens rekkefølge med hashene fra settet, og et sett med
   );
 });
 
-test("en plan som ikke er den godkjente, stopper før noe skrives", async () => {
+test("en plan som ikke er den committede, stopper før noe skrives", async () => {
   const dir = oppsett();
   const approved = summary((await planAll(fakeApi(changed), dir)).plans);
   const api = fakeApi((path) => ({ action: "update", changes: [{ path: "name", before: "a", after: "c" }], planHash: path }));
   const result = await applyApproved(api, dir, approved, quiet);
   assert.equal(result.ok, false);
-  assert.match(result.reason, /ikke den som ble godkjent/);
+  assert.match(result.reason, /ikke den som er committet/);
   assert.equal(api.calls.some(([p]) => p === "/api/config/apply"), false);
 });
 

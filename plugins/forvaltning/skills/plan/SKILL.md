@@ -1,11 +1,11 @@
 ---
 name: plan
-description: Viser hva oppsettet i repoet vil gjøre i Neo sin sandkasse, fil for fil, så kunden kan godkjenne endringen i en PR før den gjennomføres. Et skript sender filene til Neo med maskinklienten; Neo prøver alle filene samlet uten å lagre, så en fil kan peke på det en annen fil lager, og sier hva som er nytt, endret, uendret eller avvist. Bare lesing. Kjør på en branch med endringen, og legg planen i PR-en. Brukes også på én fil mens den skrives.
+description: Viser hva oppsettet i repoet vil gjøre i Neo sin sandkasse, fil for fil, så endringen kan leses i en PR før den gjennomføres, og godkjennes der når kunden har en godkjenner. Et skript sender filene til Neo med maskinklienten; Neo prøver alle filene samlet uten å lagre, så en fil kan peke på det en annen fil lager, og sier hva som er nytt, endret, uendret eller avvist. Bare lesing. Kjør på en branch med endringen, og legg planen i PR-en. Brukes også på én fil mens den skrives.
 ---
 
 # Planen
 
-Planen er det kunden godkjenner. Den skal kunne leses av den som eier prosessen, ikke bare av den som har gjort
+Planen er det endringen blir lest på, og det godkjenneren godkjenner når kunden har en. Den skal kunne leses av den som eier prosessen, ikke bare av den som har gjort
 endringen.
 
 Neo lager planen. Neo prøver skrivingen av alle filene i sandkassen, i rekkefølgen de skrives, i én transaksjon som
@@ -53,8 +53,8 @@ endringene, `unchanged`, eller `rejected` med grunnene. Rett fila til den ikke e
    gjøres i Neo utenfor filene, hører det til kravet som et steg (`blir: steg`).
 2. Skriv over planen, i klartekst og per sakstype: hva endres, hvorfor (lenke til kravet eller saken), og hva
    saksbehandlerne vil merke.
-3. Commit `plan-<miljø>.md` og `plan-<miljø>.json`, og legg planen i PR-beskrivelsen. Godkjenningen av PR-en er kundens
-   godkjenning av akkurat denne planen: gjennomføringen sjekker mot `plan-<miljø>.json`.
+3. Commit `plan-<miljø>.md` og `plan-<miljø>.json`, og legg planen i PR-beskrivelsen. Har kunden en godkjenner, er
+   godkjenningen av PR-en godkjenningen av akkurat denne planen. Gjennomføringen sjekker mot `plan-<miljø>.json`.
 
 ## Det planen sier
 

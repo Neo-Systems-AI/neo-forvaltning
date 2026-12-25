@@ -1,14 +1,14 @@
 # forvaltning
 
-Oppsettet i Neo som filer i et repo, endret med PR og godkjent av kunden. Brukes i et repo laget fra
+Oppsettet i Neo som filer i et repo, endret med PR, og godkjent av kunden når kunden har en godkjenner. Brukes i et repo laget fra
 [`neo-forvaltning-mal`](https://github.com/Neo-Systems-AI/neo-forvaltning-mal).
 
 | Skill | Hva | Endrer Neo |
 |---|---|---|
-| `forvaltning:start` | Den ene inngangen: fra null til et repo som virker, guidet. Fortsetter der personen slapp, med trappa som tilstand, intervjuer, forbereder menneskestegene, kobler til kildene, og ender med et snapshot forklart og veivalget | nei |
+| `forvaltning:start` | Den ene inngangen: fra null til et repo som virker, guidet. Fortsetter der personen slapp, med trappa som tilstand, intervjuer, forbereder menneskestegene, kobler til kildene, og ender med et snapshot forklart og veivalget. Det skillene har felles under oppsettet, står i [`docs/oppsettet.md`](./docs/oppsettet.md) | nei |
 | `forvaltning:snapshot` | Henter sandkassens oppsett som filer Neo skriver | nei |
 | `forvaltning:plan` | Neo prøver alle filene samlet i sandkassen uten å lagre, og sier hva hver vil gjøre, til PR-en | nei |
-| `forvaltning:gjennomfor` | Gjør en godkjent plan i sandkassen, fil for fil | ja, i sandkassen |
+| `forvaltning:gjennomfor` | Gjennomfører den committede planen i sandkassen, fil for fil | ja, i sandkassen |
 | `forvaltning:integrasjoner` | Integrasjonene satt opp trinn for trinn: hva sandkassen og systemene trenger, regnet ut av pekerne i `oppsett/`, tilgangen sjekket først, stegene i systemene gjort med brukerens innlogging eller API, menneskestegene forberedt, og hvert steg verifisert med beviset i `hos-kunden.md` | ja, integrasjonene i sandkassen, i Neo-UI |
 | `forvaltning:nokler` | Nøklene pluginene trenger i hvelvet, om de står der, og den ene kommandoen som legger dem inn | nei |
 | `forvaltning:env` | Trappa: trinnene fra verktøyene til systemene, grønt eller rødt med én neste handling, og hva hver plugin som er på, trenger i config-fila | nei |
@@ -26,8 +26,8 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 - `lib/neo-api.mjs` (fra `shared/`) henter token med maskinklienten og kaller Neo. Hemmeligheten er nøkkelen
   `neo--<miljø>-klient`, hentet fra hvelvet for kjøringen, eller fra variabelen når den er satt (i CI).
 - `skriv-eksport.mjs` legger eksporten ut som filer, fjerner det Neo ikke lenger har, og skriver `ikke-med.md`.
-- `planrapport.mjs` setter sammen planen av Neo sine svar, og sjekker før gjennomføringen at planen er den som ble
-  godkjent.
+- `planrapport.mjs` setter sammen planen av Neo sine svar, og sjekker før gjennomføringen at planen er den som er
+  committet.
 - `manifester.mjs` leser manifestene til pluginene (`neo-plugin.json`): der pluginen er installert, og i markedsplassen
   på maskinen for dem som ikke er det. De sier hvilke systemer og utstedere som finnes, typene de har, og klientene,
   verdiene og hemmelighetene per type. `forvaltning` kjenner bare begrepene, som står i
@@ -37,7 +37,7 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
   navnene i hvelvet og oppgavene i `integrasjoner/<system>/hos-kunden.md` med beviset. Bare lesing; trappa bruker den
   i trinn 7.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som
-  mangler (`fyll`) eller bytter én (`sett`). `fyll` og `sett` kjøres av et menneske.
+  mangler (`fyll`) eller bytter én (`sett`). Verdien limer et menneske inn.
 - `vakt.mjs` er en hook som stopper agenten fra å hente eller legge inn en verdi i hvelvet selv og fra å lese filer med
   hemmeligheter. Den er en dytt mot uhell, ikke en sperre.
 
@@ -53,7 +53,9 @@ Repoet og config-fila:
   (pluginene, malen eller sjekken), står gult i trinn 3, og viser til `/forvaltning:oppdater`.
 - `oppdater.mjs` holder repoet og pluginene oppdatert: installasjonen (`claude plugin list --json`) mot markedsplassen,
   og `verktoy.mal` i `kunde.yaml` mot den nyeste taggen `v<versjon>` i malen. En fil som står lik en versjon av malen,
-  byttes; en fil repoet har endret, slås sammen med `git merge-file`, med malen på repoets versjon som base. Bare
+  byttes; en fil repoet har endret, slås sammen med `git merge-file`, med malen på repoets versjon som base.
+  `.claude/neo.config.json` og `.claude/settings.json` slås sammen nøkkel for nøkkel, så kundens verdier står og det
+  nye fra malen kommer inn uten konflikt. Bare
   lesing uten `--skriv`; `--markorer` stopper på konfliktmarkører før commit.
 - `dytt.mjs` er en hook ved starten av økta. Den sier én linje når `verktoy.mal` eller den låste sjekken ikke er i takt
   med `malen.json`, versjonene av malen og sjekken pluginen er laget for. Uten nett, og den stopper ingenting.

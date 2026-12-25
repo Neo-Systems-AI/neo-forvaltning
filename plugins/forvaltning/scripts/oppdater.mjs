@@ -108,6 +108,80 @@ export function treveis(dere, base, malen, { fra = "base", til = "malen" } = {})
   }
 }
 
+// JSON-filene kunden fyller ut, slås sammen nøkkel for nøkkel, ikke linje for linje: kunden og malen endrer de samme
+// linjene i dem (adressene i config-fila, pluginene i innstillingene), og det ville gitt en konflikt hver gang.
+export const JSON_FILER = [".claude/neo.config.json", ".claude/settings.json"];
+
+const erKart = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const sammeJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Verdiene slått sammen: kundens verdier står, nye nøkler fra malen kommer inn, og en nøkkel malen har fjernet, står
+// når kunden har satt den. En verdi kunden ikke har rørt (lik basen), følger malen. En nøkkel kunden har tatt bort,
+// kommer ikke tilbake. Rekkefølgen er malens, med kundens egne nøkler der kunden har dem. Gir aldri en konflikt.
+export function jsonSammen(dere, base, malen) {
+  if (erKart(dere) && erKart(malen)) {
+    const b = erKart(base) ? base : {};
+    const ut = {};
+    for (const k of Object.keys(malen)) {
+      if (k in dere) ut[k] = jsonSammen(dere[k], b[k], malen[k]);
+      else if (!(k in b)) ut[k] = malen[k];
+    }
+    // Kundens egne nøkler står der kunden har dem: rett etter nøkkelen de fulgte.
+    const rekke = Object.keys(ut);
+    const kundens = Object.keys(dere);
+    kundens.forEach((k, i) => {
+      if (k in malen || (k in b && sammeJson(dere[k], b[k]))) return;
+      ut[k] = dere[k];
+      const for_ = kundens.slice(0, i).reverse().find((x) => rekke.includes(x));
+      rekke.splice(for_ === undefined ? 0 : rekke.indexOf(for_) + 1, 0, k);
+    });
+    return Object.fromEntries(rekke.map((k) => [k, ut[k]]));
+  }
+  if (Array.isArray(dere) && Array.isArray(malen) && [...dere, ...malen].every((x) => x === null || typeof x !== "object")) {
+    const b = Array.isArray(base) ? base : [];
+    const fjernet = b.filter((x) => !malen.includes(x));
+    return [...dere.filter((x) => !fjernet.includes(x)), ...malen.filter((x) => !b.includes(x) && !dere.includes(x))];
+  }
+  if (base !== undefined && sammeJson(dere, base)) return malen;
+  return dere;
+}
+
+// Teksten for en verdi, med to mellomrom i innrykk. Et kart står på én linje der malen eller kunden har det på én linje
+// (`"apiClient": { "clientId": "…" }`), så fila ser ut som før.
+const paEnLinje = (v) => (erKart(v) ? (Object.keys(v).length ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${paEnLinje(x)}`).join(", ")} }` : "{}") : Array.isArray(v) ? `[${v.map(paEnLinje).join(", ")}]` : JSON.stringify(v));
+function enLinjeStier(verdi, tekst, sti = "", ut = new Set()) {
+  if (!erKart(verdi)) return ut;
+  if (sti && Object.keys(verdi).length && tekst.includes(paEnLinje(verdi))) ut.add(sti);
+  for (const [k, v] of Object.entries(verdi)) enLinjeStier(v, tekst, `${sti}/${k}`, ut);
+  return ut;
+}
+function jsonTekst(v, stier, sti = "", inn = "") {
+  if (Array.isArray(v)) return paEnLinje(v);
+  if (!erKart(v)) return JSON.stringify(v);
+  if (!Object.keys(v).length) return "{}";
+  if (stier.has(sti) && paEnLinje(v).length <= 110) return paEnLinje(v);
+  const neste = `${inn}  `;
+  return `{\n${Object.entries(v).map(([k, x]) => `${neste}${JSON.stringify(k)}: ${jsonTekst(x, stier, `${sti}/${k}`, neste)}`).join(",\n")}\n${inn}}`;
+}
+
+// En JSON-fil slått sammen. Kan en av tekstene ikke leses som JSON, gir den null, og fila slås sammen linje for linje.
+export function jsonTreveis(dere, base, malen) {
+  let d, b, m;
+  try {
+    d = JSON.parse(dere.toString("utf8"));
+    m = JSON.parse(malen.toString("utf8"));
+    b = base ? JSON.parse(base.toString("utf8")) : undefined;
+  } catch {
+    return null;
+  }
+  if (!erKart(d) || !erKart(m)) return null;
+  const stier = new Set([...enLinjeStier(m, malen.toString("utf8")), ...enLinjeStier(d, dere.toString("utf8"))]);
+  const sammen = jsonSammen(d, b, m);
+  // Endrer sammenslåingen ingenting, står kundens fil som den er, også formateringen.
+  if (sammeJson(sammen, d)) return { tekst: Buffer.from(dere), konflikter: 0 };
+  return { tekst: Buffer.from(`${jsonTekst(sammen, stier)}\n`), konflikter: 0 };
+}
+
 // Hva som skjer med hver fil, fra versjonen fila står på i repoet til malen nå. Hver fil holdes mot alle taggene opp
 // til `til`: står den helt lik en av dem, er den nyeste av dem versjonen fila er på, og den byttes. Er den endret i
 // repoet, er basen malen på `fra` (verktoy.mal, eller den nærmeste taggen under), og den slås sammen.
@@ -115,6 +189,7 @@ export function treveis(dere, base, malen, { fra = "base", til = "malen" } = {})
 //   ny            ny i malen, og repoet har den ikke
 //   flyttet       malen har flyttet fila; repoets fil slås sammen mot den nye stien, og den gamle tas bort
 //   slås sammen   repoet har endret fila, og endringene i malen går inn uten konflikt
+//                 (config-fila og innstillingene nøkkel for nøkkel, se jsonSammen)
 //   konflikt      repoet og malen har endret det samme; personen avgjør
 //   binær         en binærfil repoet har endret; skrives ikke, personen avgjør
 //   fjernes       fjernet i malen, og repoet har den slik en versjon av malen hadde den
@@ -197,7 +272,7 @@ export function planMal({ root, malDir, fra, til, versjoner = tagger(malDir) }) 
       endringer.push({ fil, versjon: fra, handling: "byttes", tekst: malen });
       continue;
     }
-    const m = treveis(d, base, malen, { fra, til });
+    const m = (JSON_FILER.includes(fil) ? jsonTreveis(d, base, malen) : null) ?? treveis(d, base, malen, { fra, til });
     if (m.binar) endringer.push({ fil, versjon: null, handling: "binær" });
     else if (!lik(m.tekst, dere)) endringer.push({ fil, versjon: null, handling: m.konflikter ? "konflikt" : "slås sammen", konflikter: m.konflikter, tekst: m.tekst });
   }
@@ -358,7 +433,7 @@ export function render(r) {
   const out = ["# Pluginene", ""];
   for (const x of r.plugins.rader) out.push(`${x.status === "ok" ? "✅" : "❌"} ${x.id} ${x.versjon} (${x.scope})${x.status === "bak" ? `, markedsplassen har ${x.nyeste}` : ""}`);
   for (const f of r.plugins.funn) out.push(`${f.type === "ikke-installert" || f.type === "ulike" ? "⚠️" : "❌"} ${f.tekst}`);
-  if (r.plugins.kommandoer.length) out.push("", "Kommandoene, etter ditt ja (start Claude Code på nytt etterpå):", "", "```bash", ...r.plugins.kommandoer, "```");
+  if (r.plugins.kommandoer.length) out.push("", "Kommandoene, etter ditt ja:", "", "```bash", ...r.plugins.kommandoer, "```");
   else out.push("", "Pluginene er oppdatert.");
   out.push("", "# Malen", "");
   const m = r.mal;
@@ -398,7 +473,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     if (args.includes("--json")) console.log(JSON.stringify(r, (k, v) => (k === "tekst" ? undefined : v), 2));
     else console.log(render(r));
     if (args.includes("--skriv")) {
-      if (r.plugins.kommandoer.length) throw new Error("Pluginene er bak. Oppdater pluginene og start Claude Code på nytt først, så malen tas inn med den nyeste pluginen");
+      if (r.plugins.kommandoer.length) throw new Error("Pluginene er bak. Oppdater pluginene først, og kjør så oppdater.mjs fra den nye installasjonen (installPath i claude plugin list --json), så malen tas inn med den nyeste pluginen");
       if (r.mal.feil) process.exit(1);
       const apne = skriv(root, r.mal);
       console.log(`\nSkrevet i ${root}.${apne.length ? ` Personen avgjør: ${apne.map((e) => e.fil).join(", ")}.` : ""}`);

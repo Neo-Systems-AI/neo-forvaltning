@@ -1,7 +1,7 @@
 // Kall mot Neo sitt API fra et skript, med en maskinklient (OAuth `client_credentials`). For det som skal gå likt hver
 // gang og ikke gjennom modellen: snapshot, plan og gjennomføring av oppsettet, og uttrekkene gjennomgangen leser.
 //
-// Maskinklienten opprettes av org-admin i Neo (API-klienter → Ny API-klient, slaget «maskin») i miljøet skriptene skal
+// Maskinklienten opprettes av org-admin i Neo (API-klienter, typen «System») i miljøet skriptene skal
 // kalle, i praksis sandkassen. Den handler som en tjenestekonto med scopene admin ga den, og revisjonen i Neo viser
 // API-klienten. Plan og apply av oppsettet virker bare i en sandkasse, så en klient i sandkassen kan aldri skrive i
 // produksjonen.

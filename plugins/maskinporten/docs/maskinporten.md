@@ -95,7 +95,7 @@ Med en egen nøkkel på klienten kan agenten spørre Maskinporten og systemene s
 `/fiks:api`, `/krr:api`) når noe stopper mellom Neo og systemet. Nøkkelen er kundens, og kan tas av klienten når kunden
 vil. Den trengs ikke for oppsettet: tilgangen før noe bygges sjekkes med «Hent status» i Neo.
 
-- **Hvem:** personen lager nøkkelparet og legger den private nøkkelen i hvelvet, i en egen terminal. Agenten legger
+- **Hvem:** personen lager nøkkelparet og legger den private nøkkelen i hvelvet, slik et menneskesteg gis («Løkka» i README-en til `solution`). Agenten legger
   den offentlige nøkkelen på klienten i Samarbeidsportalen.
 - **Kommandoene** personen kjører, i en mappe fra `mktemp -d`, aldri i repoet, med navnet på klienten fylt ut:
 
