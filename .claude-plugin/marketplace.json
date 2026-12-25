@@ -34,7 +34,7 @@
     {
       "name": "maskinporten",
       "source": "./plugins/maskinporten",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "category": "system"
     },
     {
