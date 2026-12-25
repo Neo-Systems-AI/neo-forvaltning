@@ -27,7 +27,7 @@ Sjekkes før en app bygges eller flyttes, med svaret fra Altinn og Maskinporten 
 
 | Tilgangen | Sjekken | Mangler den |
 |---|---|---|
-| Kunden er tjenesteeier | Organisasjonen finnes i Altinn Studio: `https://altinn.studio/repos/api/v1/orgs/<org>` svarer 200 | [Bli tjenesteeier](#bli-tjenesteeier-i-altinn) |
+| Kunden er tjenesteeier | Agenten åpner `https://altinn.studio/repos/<org>` med innloggingen i personaen, og ser organisasjonen | [Bli tjenesteeier](#bli-tjenesteeier-i-altinn) |
 | Altinn-klienten får tjenesteeier-scopene | `/maskinporten:api token altinn` innvilger scopene under. `invalid_scope` betyr at tilgangen ikke er gitt | [Legg scopene på](#legg-scopene-på-altinn-klienten), eller be Digdir om tilgangen |
 | Det appen henter fra registrene (for eksempel Folkeregisteret i forhåndsutfyllingen) | Agenten åpner innstillingen i Altinn Studio med innloggingen i personaen, og ser at tilgangen er gitt organisasjonen, ikke bare listet. «Tilgang mangler» betyr at den ikke er gitt | Be eieren av registeret om tilgangen før appen bygges med den |
 
@@ -41,7 +41,7 @@ tjenesteeier i Altinn». Dette har egen behandlingstid hos Digdir. Start med en 
 - **Hvem:** et menneske hos kunden, overfor Digdir.
 - **Leser tilbake:** akronymet til organisasjonen til `altinn.org`.
 - **Ferdig når** kunden har en organisasjon i Altinn Studio.
-- **Verifiseres:** `https://altinn.studio/repos/api/v1/orgs/<org>` svarer med organisasjonen (`api`).
+- **Verifiseres:** agenten åpner `https://altinn.studio/repos/<org>` og ser organisasjonen (`ui`).
 
 ### Legg scopene på Altinn-klienten
 
@@ -85,7 +85,7 @@ En app får ny ID i kundens organisasjon. Det som peker på den i Neo, må pekes
 - **Hvem:** agenten med «Lag kopi» i Altinn Studio, med innloggingen til et medlem av kundens organisasjon.
 - **Leser tilbake:** appene til `altinn.apps`, som `<org>/<app>`.
 - **Ferdig når** hver app ligger i kundens organisasjon.
-- **Verifiseres:** `https://altinn.studio/repos/api/v1/orgs/<org>/repos` lister appene (`api`).
+- **Verifiseres:** agenten åpner `https://altinn.studio/repos/<org>` og ser hver app i lista (`ui`).
 
 ### Gi organisasjonen tilgang til innsendingene
 
