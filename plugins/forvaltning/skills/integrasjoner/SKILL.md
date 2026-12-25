@@ -1,6 +1,6 @@
 ---
 name: integrasjoner
-description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - Maskinporten, Altinn, KS Fiks, KRR, Documaster, Entra og de andre systemene. Regner ut hva sandkassen trenger fra pekerne i oppsett/, sjekker tilgangen før noe bygges, gjør stegene i systemene selv (i nettleseren med brukerens innlogging, eller med API), gir menneskestegene ferdig forberedt, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når trappa sier at et system mangler noe, når en løsning skal bruke et nytt system, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
+description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene (Altinn, KS Fiks, KRR, Documaster, eSignering, Microsoft 365) og utstederne av klientene integrasjonene logger inn med (Maskinporten, kundens Entra ID). Regner ut hva sandkassen trenger fra pekerne i oppsett/, sjekker tilgangen før noe bygges, gjør stegene i systemene selv (i nettleseren med brukerens innlogging, eller med API), gir menneskestegene ferdig forberedt, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når trappa sier at et system mangler noe, når en løsning skal bruke et nytt system, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
 ---
 
 # Integrasjonene
@@ -9,21 +9,41 @@ Målet er at hver integrasjon virker i sandkassen, og at hvert steg på veien er
 og hvordan et menneskesteg gis, står ett sted: README-en til pluginen `solution`, under «Løkka». Hvordan en hemmelighet
 håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet».
 
+## Begrepene
+
+- **Systemet** er den eksterne parten: KS Fiks, Altinn, Documaster, Microsoft 365.
+- **Integrasjonen** er Neos kobling til et system, med typen Neo har (`KS_FIKS`, `SVARINN`). Et system kan ha flere
+  typer, og ved siden av integrasjonene postbokser, innlogging og provisjonering.
+- **Klienten** er identiteten integrasjonen logger inn med. Den har en utsteder. Noen integrasjoner har ingen klient:
+  de logger inn med et sertifikat eller et passord direkte.
+- **Utstederen** er den som utsteder klienten: Maskinporten, kundens Entra ID, eller systemets egen pålogging.
+
+Klienten lages før integrasjonen, fordi integrasjonen trenger den. Hvilke typer et system har, hvilke utstedere en
+klient kan ha, og scopene, verdiene og hemmelighetene, står i manifestet til pluginen for systemet (`neo-plugin.json`).
+Kan klienten ha flere utstedere, sier kunderepoet hvilken, i config-fila.
+
 ## Tilstanden
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/integrasjoner.mjs"
 ```
 
-Skriptet leser repoet og sandkassen og skriver ut, per system, hva som mangler og neste steg. Bare lesing. Les det
-først, hver gang, og etter hvert steg. Maskinporten står først, fordi Altinn, KS Fiks og KRR henter tokenet sitt
-derfra. Uten maskinklient ennå: `--uten-neo`.
+Skriptet leser repoet, manifestene og sandkassen og skriver ut, per system og per utsteder, hva som mangler og neste
+steg. Bare lesing. Les det først, hver gang, og etter hvert steg. Utstederne står først. Uten maskinklient ennå:
+`--uten-neo`.
 
-- ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet systemet trenger, mangler til den står i hvelvet.
+- ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet en integrasjon kunden bruker, trenger, mangler
+  til den står i hvelvet. Det gjelder også pluginen for et system oppsettet peker på, når den ikke er på, og
+  utstederen av en klient, når kunderepoet ikke har sagt hvilken.
 - ⚠️ ferdig uten bevis: steget er satt ferdig, men ikke verifisert. Det er neste steg, før noe nytt.
 - ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
-- ℹ️ til informasjon: en nøkkel som bare er til feilsøking (`formal: feilsoking` i nøkkelfila), og som ikke står i
-  hvelvet. Den mangler ikke.
+- ℹ️ til informasjon: en hemmelighet som bare er til feilsøking (`formal: feilsoking` i manifestet), eller som hører
+  til en type kunden ikke bruker, og som ikke står i hvelvet. Den mangler ikke.
+- ⚠️ en type ingen plugin kjenner, i en peker eller i sandkassen: pluginene på maskinen er eldre enn Neo. Oppdater
+  dem; kjenner ingen plugin typen etter det, har den ingen oppskrift ennå, og det sies til forvalteren.
+
+En type regnes som i bruk når en peker i `oppsett/` viser til den, når sandkassen har en integrasjon av typen, når en
+av verdiene til typen er satt i config-fila, eller når systemet bare har den ene typen.
 
 ## Det Neo skal ha
 
@@ -33,21 +53,22 @@ Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, står tre s
   (`ref:integration:<type>/<navn>` og `ref:mailbox:<leverandør>/<adresse>`). Skriptet holder dem mot det sandkassen
   har (`GET /api/config/environment`). Navnet i Neo må være nøyaktig det pekeren sier. Integrasjonene er per miljø
   med vilje: produksjonen får sine egne, og promoteringen i Neo viser dem som mangler.
-- **Verdiene som ikke er hemmelige** (klient-ID, scopes, integrasjons-ID, rollen, miljøet) står i systemets del av
-  `.claude/neo.config.json`, med stiene pluginen for systemet beskriver.
+- **Verdiene som ikke er hemmelige** (klient-ID, scopes, integrasjons-ID, rollen, miljøet) står i systemets og
+  utstederens del av `.claude/neo.config.json`, med stiene manifestene beskriver.
 - **Hemmelighetene** står bare i hvelvet, med de faste navnene.
 
 Strømmene skriver Neo ikke som fil ennå. Til da er en strøm et steg i Neo-UI, på kravet den hører til.
 
-## Stegene, system for system
+## Stegene, utstederen først, så systemet
 
-Oppskriften for hvert system står i `docs/<system>.md` i pluginen til systemet. Stien gir
-`claude plugin list --json` (`installPath`). For hvert steg sier oppskriften hvem som gjør det, siden i test og
+Oppskriften for hvert system og hver utsteder står i `docs/` i pluginen, og skriptet sier hvilken fil og overskrift
+som gjelder typene kunden bruker. Stien til pluginen gir `claude plugin list --json` (`installPath`). For hvert steg sier oppskriften hvem som gjør det, siden i test og
 produksjon, hva som fylles ut og fra hvilken sti, hva som leses tilbake og til hvilken sti, «Ferdig når», og hvordan
 det verifiseres.
 
 1. **Skriv stegene inn i `integrasjoner/<system>/hos-kunden.md`** første gang, fra oppskriften, med tilgangen først og
-   `etter` for rekkefølgen, også på tvers av systemene (`maskinporten/klient`). `hvem` er rollen hos kunden;
+   `etter` for rekkefølgen, også fra systemet til utstederen (`maskinporten/klient`). En utsteder har sin egen mappe,
+   med navnet på pluginen. `hvem` er rollen hos kunden;
    `gjor: agent` eller `gjor: menneske` sier hvem som gjør steget. Lista kunden jobber fra (`sjekk.mjs hos-kunden`),
    viser bare menneskestegene. Formen står i `integrasjoner/README.md`. Det kunden ikke trenger, tas ikke med, og
    grunnen står i teksten.
@@ -75,8 +96,8 @@ steget, og agenten tar ingen skjermbilder og leser ikke siden før personen sier
 Integrasjonene, klientregistreringene og strømmene i Neo godtar bare brukerens innlogging, ikke maskinklienten.
 Agenten gjør dem i Neo-UI i sandkassen:
 
-1. Registrer hver Maskinporten-klient så snart den finnes, og trykk «Hent status». Det er sjekken av tilgangen.
-2. Lag integrasjonen med typen og navnet pekeren har, og fyll inn verdiene fra config-fila. Feltet for en hemmelighet
+1. Registrer hver klient fra Maskinporten så snart den finnes, og trykk «Hent status». Det er sjekken av tilgangen.
+2. Lag integrasjonen med typen og navnet pekeren har, velg klienten, og fyll inn verdiene fra config-fila. Feltet for en hemmelighet
    fyller personen, se [Hemmelighetene](#hemmelighetene). Trykk «Verifiser», og les svaret.
 3. Er svaret rødt, sammenlign med det systemet selv sier (`/<system>:api`). Svarer systemet riktig, er feilen i Neo:
    før den som et funn til forvalteren, og la steget stå med beviset fra systemet.
@@ -110,6 +131,7 @@ bevis:
 ## Regler
 
 - **Tilgangen først.** Ingen klient, integrasjon eller app bygges før systemet har vist at tilgangen finnes.
+- **Klienten før integrasjonen.** Stegene hos utstederen tas før stegene hos systemet som bruker klienten.
 - **Ingen steg uten verifisering,** slik «Løkka» i `solution` sier. Ferdig uten bevis er gult og neste steg.
 - **Verdiene leses fra systemet selv,** aldri fra et notat eller en tidligere økt.
 - **Ingen hemmelighet i en fil eller i samtalen,** og ingen på skjermen mens agenten ser. Se

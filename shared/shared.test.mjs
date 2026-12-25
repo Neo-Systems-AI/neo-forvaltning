@@ -41,11 +41,15 @@ test("config-fila: version 1 med sandkasse og produksjon under neo.byEnv, og ett
   assert.deepEqual(neo(data, root), { miljo: "sandkasse", mcpServer: "neo-sandkasse", url: "https://sandkasse.test", verktoy: "mcp__neo-sandkasse__<verktøy>", iRepoet: true });
   assert.equal(neo(data, root, "produksjon").iRepoet, false);
   assert.throws(() => environment(data, "development"), /«development» er ikke et miljø i Neo. Miljøene: sandkasse, produksjon/);
-  const keys = { plugin: "monitoring", neo: true, keys: [{ path: "window", fallback: "24h" }] };
-  assert.deepEqual(resolve(data, "window", { keys }), { path: "monitoring.window", value: "24h", source: "plugin-standard" });
-  assert.deepEqual(resolve(data, "mcpServer", { keys, env: "produksjon" }), { path: "neo.byEnv.produksjon.mcpServer", value: "neo-produksjon", source: "config" });
-  assert.deepEqual(resolve(data, "off", { keys: { plugin: "solution", keys: [{ path: "off", fallback: [] }] } }).value, ["navn-og-slug"]);
-  assert.throws(() => resolve(data, "borte", { keys }), /Ukjent nøkkel borte/);
+  const manifest = { plugin: "monitoring", neo: true, verdier: [{ path: "window", fallback: "24h" }] };
+  assert.deepEqual(resolve(data, "window", { manifest }), { path: "monitoring.window", value: "24h", source: "plugin-standard" });
+  assert.deepEqual(resolve(data, "mcpServer", { manifest, env: "produksjon" }), { path: "neo.byEnv.produksjon.mcpServer", value: "neo-produksjon", source: "config" });
+  assert.deepEqual(resolve(data, "off", { manifest: { plugin: "solution", verdier: [{ path: "off", fallback: [] }] } }).value, ["navn-og-slug"]);
+  assert.throws(() => resolve(data, "borte", { manifest }), /Ukjent verdi borte/);
+  // En verdi som står på en integrasjon eller på klienten dens, slås opp under pluginens navn, som de andre.
+  const fiks = { plugin: "fiks", system: "KS Fiks", integrasjoner: [{ type: "KS_FIKS", klient: { utstedere: ["maskinporten"], scopes: ["ks:fiks"], verdier: [{ path: "klient", klient: true }] }, verdier: [{ path: "integrasjon" }] }] };
+  assert.equal(resolve({ ...data, fiks: { klient: "fiks", integrasjon: "abc" } }, "klient", { manifest: fiks }).value, "fiks");
+  assert.equal(resolve({ ...data, fiks: { klient: "fiks", integrasjon: "abc" } }, "integrasjon", { manifest: fiks }).path, "fiks.integrasjon");
 });
 
 test("skillene til forvaltning slår opp miljøet og mappene gjennom lib/neo-config.mjs, også gjennom en symlenke", () => {

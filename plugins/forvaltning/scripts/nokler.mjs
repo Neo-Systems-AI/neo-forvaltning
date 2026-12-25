@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Nøklene repoet trenger i hvelvet: hvilke pluginene som er på, sier de trenger (med de faste navnene), og om de står i
-// hvelvet. `fyll` legger inn det som mangler, én om gangen, uten å vise verdien; det er den ene kommandoen for å legge
+// Nøklene repoet trenger i hvelvet: hemmelighetene manifestene til pluginene som er på, sier de trenger (med de faste
+// navnene), og om de står i hvelvet. En hemmelighet på en integrasjon kunden ikke bruker, står som valgfri. `fyll` legger inn det som mangler, én om gangen, uten å vise verdien; det er den ene kommandoen for å legge
 // inn en nøkkel, også senere, når en plugin eller en klient kommer til.
 //
 //   node nokler.mjs [sjekk]       hva som trengs, og om det står i hvelvet (bare navn). Exit 0 alt, 1 noe mangler, 2 kunne ikke sjekke
@@ -16,6 +16,8 @@ import { fileURLToPath } from "node:url";
 import { load } from "./lib/neo-config.mjs";
 import { az, envName, hvelv, iHvelvet, names } from "./lib/nokler.mjs";
 import { enabled, needed } from "./check-setup.mjs";
+import { oppsettDir, refsIn } from "./integrasjoner.mjs";
+import { manifestene } from "./manifester.mjs";
 
 export class Usage extends Error {}
 
@@ -74,7 +76,8 @@ export async function main(argv, { log = console.log } = {}) {
   const [command = "sjekk", arg] = argv;
   if (!["sjekk", "fyll", "sett"].includes(command)) throw new Usage("Bruk: node nokler.mjs [sjekk] | fyll | sett <navn>");
   const { root, data } = load();
-  const list = needed(data, enabled(root));
+  const manifester = manifestene();
+  const list = needed(data, enabled(root), manifester, { refs: refsIn(root, oppsettDir(data), manifester) });
   if ((command === "fyll" || command === "sett") && !process.stdin.isTTY) throw new Usage(`${command} kjøres av et menneske i en terminal, med sin egen innlogging i az. Agenten kjører bare sjekk.`);
   if (command === "sett") {
     const n = list.find((x) => x.navn === arg);

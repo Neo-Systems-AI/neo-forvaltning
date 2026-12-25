@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { enabled, host, render, report, rows, trappa } from "./check-setup.mjs";
 
+// Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
+process.env.NEO_FORVALTNING_MANIFESTER = new URL("../..", import.meta.url).pathname;
+
 const repo = (files) => {
   const root = mkdtempSync(join(tmpdir(), "oppsett-"));
   for (const [p, t] of Object.entries(files)) {
@@ -31,7 +34,9 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
   assert.deepEqual(bad("krr"), []);
   assert.deepEqual(rows(data, "maskinporten").filter((x) => x.nokkel).map((x) => [x.nokkel, x.required, x.formal]), [["maskinporten--krr-nokkel", false, "feilsoking"], ["maskinporten--fiks-nokkel", false, "feilsoking"]], "feilsøkingsnøkkelen per klient er valgfri");
   assert.deepEqual(bad("krr", { ...data, krr: { miljo: "test", klient: "borte" } }), ["maskinporten.klienter.borte"]);
-  assert.deepEqual(bad("documaster"), ["documaster.apiUrl", "documaster.tokenUrl", "documaster.clientId", "documaster.scope"]);
+  assert.deepEqual(bad("documaster"), ["documaster.apiUrl", "documaster.utsteder", "documaster.tokenUrl", "documaster.clientId", "documaster.scope"], "Documaster har én type, så den er i bruk når pluginen er på");
+  assert.deepEqual(bad("fiks", { ...data, fiks: { miljo: "test" } }), [], "KS Fiks har flere typer: det som står på en type, er ikke påkrevd før kunden bruker den");
+  assert.deepEqual(bad("fiks", { ...data, fiks: { miljo: "test", integrasjon: "i" } }), ["fiks.klient"], "en verdi på KS_FIKS er satt, så klienten til typen er påkrevd");
   assert.deepEqual(bad("documaster", { ...data, hvelv: undefined }).at(-1), "nøkkel documaster--client-secret", "uten hvelv kan nøkkelen ikke finnes");
   assert.deepEqual(bad("altinn", { ...data, hvelv: undefined }), [], "en valgfri nøkkel kan mangle");
   assert.deepEqual(bad("finnes-ikke"), ["finnes-ikke"]);
@@ -164,17 +169,17 @@ test("trinn 4 krever bare nøkkelen til maskinklienten; systemenes nøkler står
   const t = await trappa({ root, probe: verden().probe });
   const by = Object.fromEntries(t.map((x) => [x.id, x]));
   assert.equal(by.maskinklient.status, "ok", "documaster--client-secret mangler, men det er trinn 7 sitt");
-  const doc = by.systemer.rader.find((r) => r.hva === "documaster");
+  const doc = by.systemer.rader.find((r) => r.hva === "Documaster (documaster)");
   assert.equal(doc.status, "rod");
   // Alt annet er på plass, men uten token kan sandkassen ikke leses: gult, og trinn 4 rettes først.
   const klar = ferdig({
     ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "documaster@neo-forvaltning": true } },
-    ".claude/neo.config.json": { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test", apiClient: { clientId: "k" } } } }, documaster: { apiUrl: "https://a.test", tokenUrl: "https://t.test", clientId: "c", scope: "s" } },
+    ".claude/neo.config.json": { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test", apiClient: { clientId: "k" } } } }, documaster: { apiUrl: "https://a.test", utsteder: "documaster", tokenUrl: "https://t.test", clientId: "c", scope: "s" } },
     "oppsett/workflows/a.yaml": "steps:\n  - integration: \"ref:integration:DOCUMASTER/Arkiv\"\n",
     "integrasjoner/documaster/hos-kunden.md": "## tilgang Tilgangen\n\n```yaml\nstatus: ferdig\nhvem: IT\ngjor: menneske\nbevis: { dato: 2027-01-02, hvordan: api, hva: token }\n```\n",
   });
   const uten = await trappa({ root: klar, probe: verden({ token: false, nokler: ["neo--sandkasse-klient", "documaster--client-secret"] }).probe });
-  const rad = Object.fromEntries(uten.map((x) => [x.id, x])).systemer.rader.find((r) => r.hva === "documaster");
+  const rad = Object.fromEntries(uten.map((x) => [x.id, x])).systemer.rader.find((r) => r.hva === "Documaster (documaster)");
   assert.deepEqual([rad.status, rad.handling], ["gul", "Rett trinn 4 først"]);
 });
 
@@ -189,11 +194,20 @@ test("MCP-koblingen trengs bare for monitoring og data; systemene har én rad hv
   assert.match(by.mcp.neste, /neo\.byEnv\.sandkasse\.mcpServer/);
   assert.ok(by.mcp.rader.some((r) => r.hva === "Innloggingen med /mcp" && r.status === "start"));
   assert.deepEqual(by.systemer.rader.filter((r) => r.status === "rod").map((r) => [r.hva, r.verdi]), [
-    ["maskinporten", "Pluginen maskinporten"],
-    ["fiks", "Pluginen fiks"],
-    ["krr", "integrasjoner/krr/hos-kunden.md"],
+    ["Maskinporten (maskinporten)", "Pluginen maskinporten"],
+    ["KS Fiks (fiks)", "Pluginen fiks"],
+    ["Kontakt- og reservasjonsregisteret (krr)", "integrasjoner/krr/hos-kunden.md"],
   ]);
   assert.match(by.systemer.neste, /^\/forvaltning:integrasjoner: Legg "maskinporten@neo-forvaltning": true/);
+});
+
+test("trinn 7: en type i sandkassen som ingen plugin kjenner, er en gul rad med /forvaltning:oppdater", async () => {
+  const environment = async () => ({ integrations: [{ appName: "PUBLIC_360", name: "Arkiv", ref: "ref:integration:PUBLIC_360/Arkiv" }], mailboxes: [] });
+  const t = await trappa({ root: ferdig(), probe: { ...verden().probe, environment } });
+  const sys = t.find((x) => x.id === "systemer");
+  assert.equal(sys.status, "ok", "gult stopper ikke trappa");
+  assert.deepEqual(sys.rader.map((r) => [r.hva, r.status, r.verdi, r.handling]), [["PUBLIC_360 (integrasjoner)", "gul", "i sandkassen", "/forvaltning:oppdater"]]);
+  assert.match(render(t), /⚠️ PUBLIC_360 \(integrasjoner\) \(i sandkassen\) → \/forvaltning:oppdater/);
 });
 
 test("verten origin ligger på, fra https og ssh", () => {

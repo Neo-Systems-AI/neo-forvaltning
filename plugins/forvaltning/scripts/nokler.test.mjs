@@ -5,6 +5,9 @@ import { status, write } from "./nokler.mjs";
 import { needed, rows } from "./check-setup.mjs";
 import { decide } from "./vakt.mjs";
 
+// Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
+process.env.NEO_FORVALTNING_MANIFESTER = new URL("../..", import.meta.url).pathname;
+
 const data = {
   version: 1,
   hvelv: "kv-kunde",
@@ -13,15 +16,17 @@ const data = {
   fiks: { miljo: "test", klient: "fiks" },
 };
 
-test("nøklene som trengs, følger av pluginene som er på og klientene, med de faste navnene, hver én gang", () => {
+test("nøklene som trengs, følger av pluginene som er på, integrasjonene kunden bruker, og klientene, med de faste navnene, hver én gang", () => {
+  // KS_FIKS er i bruk (fiks.klient er satt), så passordet til integrasjonen trengs. SVARINN er ikke i bruk, så passordet
+  // til mottakersystemet er valgfritt til kunden tar typen i bruk.
   assert.deepEqual(needed(data, ["forvaltning", "solution", "fiks", "maskinporten"]).map((n) => [n.navn, !!n.valgfri, !!n.fil]), [
     ["neo--sandkasse-klient", false, false],
-    ["fiks--integrasjon-passord", true, false],
+    ["fiks--integrasjon-passord", false, false],
     ["fiks--svarinn-passord", true, false],
     ["maskinporten--fiks-nokkel", true, true],
     ["maskinporten--krr-nokkel", true, true],
   ]);
-  assert.deepEqual(needed(data, ["maskinporten"]).map((n) => n.formal), ["feilsoking", "feilsoking"], "Maskinporten-nøkkelen er bare til feilsøking, og det står i nøkkelfila");
+  assert.deepEqual(needed(data, ["maskinporten"]).map((n) => n.formal), ["feilsoking", "feilsoking"], "Maskinporten-nøkkelen er bare til feilsøking, og det står i manifestet");
   assert.deepEqual(needed(data, ["monitoring", "data"]), [], "pluginene som går gjennom MCP, trenger ingen");
   const uten = rows({ ...data, hvelv: undefined }, "documaster").find((r) => r.nokkel === "documaster--client-secret");
   assert.deepEqual([uten.ok, uten.source], [false, "usatt"], "uten hvelv kan nøkkelen ikke finnes");

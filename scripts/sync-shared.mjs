@@ -5,8 +5,8 @@
 // importerer fra `shared/`. `shared/` er kilden; kjør denne etter en endring der, og `check` stopper en kopi som har
 // glidd, og en kopi ingen importerer.
 //
-// Nøkkelfilene til alle pluginene samles også i `plugins/forvaltning/scripts/nokler.json`, så sjekken av oppsettet vet
-// hva hver plugin trenger uten å lete etter dem der Claude Code har installert dem.
+// Manifestene til alle pluginene (`neo-plugin.json`) samles også i `plugins/forvaltning/scripts/manifester.json`.
+// `forvaltning` leser manifestene der markedsplassen ligger på maskinen, og bruker denne kopien når den ikke finnes der.
 //
 //   node scripts/sync-shared.mjs [--root <dir>]
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -60,21 +60,21 @@ export function plan(root) {
     for (const f of existsSync(lib) ? readdirSync(lib) : []) if (!want.includes(f)) out.push({ plugin: p, mod: f, dst: join(lib, f), unused: true });
   }
   if (plugins.includes("forvaltning")) {
-    const dst = join(root, "plugins/forvaltning/scripts/nokler.json");
+    const dst = join(root, "plugins/forvaltning/scripts/manifester.json");
     const text = keysText(root, plugins);
-    out.push({ plugin: "forvaltning", mod: "nokler.json", dst, text, same: existsSync(dst) && readFileSync(dst, "utf8") === text });
+    out.push({ plugin: "forvaltning", mod: "manifester.json", dst, text, same: existsSync(dst) && readFileSync(dst, "utf8") === text });
   }
   return out;
 }
 
-// Nøkkelfilene til alle pluginene, i én fil: { <plugin>: { keys, nokler } }.
+// Manifestene til alle pluginene, i én fil: { <plugin>: manifestet }.
 export function keysText(root, plugins) {
   const all = {};
   for (const p of [...plugins].sort()) {
-    const f = join(root, "plugins", p, "neo-config.keys.json");
+    const f = join(root, "plugins", p, "neo-plugin.json");
     if (!existsSync(f)) continue;
-    const { plugin, ...rest } = JSON.parse(readFileSync(f, "utf8"));
-    all[plugin] = rest;
+    const m = JSON.parse(readFileSync(f, "utf8"));
+    all[m.plugin] = m;
   }
   return `${JSON.stringify(all, null, 2)}\n`;
 }

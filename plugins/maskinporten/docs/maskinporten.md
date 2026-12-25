@@ -1,11 +1,13 @@
 # Maskinporten
 
-Maskinporten gir Neo tilgang til de offentlige API-ene på vegne av kunden. Hver integrasjon har sin egen klient hos
-kunden, i test og i produksjon:
+Maskinporten er en utsteder: den utsteder klientene Neo logger inn med mot de offentlige API-ene, på vegne av kunden.
+Hver integrasjon som har Maskinporten som utsteder, har sin egen klient hos kunden, i test og i produksjon:
 
-- én for [Altinn](../../altinn/docs/altinn.md);
+- én for [Altinn](../../altinn/docs/altinn.md) som tjenesteeier;
 - én for [KS Fiks](../../fiks/docs/fiks.md);
 - én for [Kontakt- og reservasjonsregisteret](../../krr/docs/krr.md).
+
+Klienten lages før integrasjonen, fordi integrasjonen trenger den.
 
 Da får hver klient bare de scopene integrasjonen trenger, og et scope som mangler, stopper ikke de andre
 integrasjonene.
@@ -15,7 +17,8 @@ klienten er valgfri og kundens egen, ved siden av nøkkelen Neo lager. Ingen Mas
 forvalteren. Kunden eier klientene.
 
 Klient-ID-en og scopene står i `maskinporten.klienter` i `.claude/neo.config.json`, med et navn per klient (`altinn`,
-`fiks`, `krr`). Pluginene for Altinn, KS Fiks og KRR viser til klienten med navnet. Tilgangen sjekkes med «Hent status»
+`fiks`, `krr`). Systemet viser til klienten med navnet (`<system>.klient`), og scopene klienten skal ha, står i
+oppskriften for systemet. Tilgangen sjekkes med «Hent status»
 på klientregistreringen i Neo, som agenten lager så snart klienten finnes.
 
 ## Hvem gjør hva

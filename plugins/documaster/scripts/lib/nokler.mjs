@@ -1,6 +1,6 @@
 // Nøklene til kallene mot Neo og systemene. De ligger bare i hvelvet, med faste navn i formen `<system>--<navn>`, som i
 // methods og labben. Repoet sier bare hvilket hvelv (`hvelv` i `.claude/neo.config.json`); pluginen sier hvilke nøkler
-// den trenger (`nokler` i nøkkelfila). Ingen referanse står noe sted, og ingen kopi lagres lokalt.
+// den trenger (`hemmeligheter` i manifestet, `neo-plugin.json`). Ingen referanse står noe sted, og ingen kopi lagres lokalt.
 //
 // Et hvelv kan deles av flere repoer, som forvalterens hvelv for testorganisasjonene. Da sier repoet et prefiks
 // (`nokkelPrefiks`), og nøkkelen står i hvelvet som `<prefiks>--<navn>`: `demo--neo--sandkasse-klient`. Navnet

@@ -1,0 +1,77 @@
+{
+  "plugin": "fiks",
+  "system": "KS Fiks",
+  "verdier": [
+    {
+      "path": "miljo",
+      "required": true,
+      "doc": "Miljøet i KS Fiks: test eller produksjon"
+    }
+  ],
+  "integrasjoner": [
+    {
+      "type": "KS_FIKS",
+      "klient": {
+        "utstedere": [
+          "maskinporten"
+        ],
+        "scopes": [
+          "ks:fiks"
+        ],
+        "verdier": [
+          {
+            "path": "klient",
+            "required": true,
+            "klient": true,
+            "doc": "Maskinporten-klienten med ks:fiks (et navn under maskinporten.klienter). Organisasjonen må være integrasjonens autoriserte organisasjon"
+          }
+        ]
+      },
+      "verdier": [
+        {
+          "path": "integrasjon",
+          "doc": "Id-en til integrasjonen i Fiks forvaltning (headeren IntegrasjonId), for SvarUt og Folkeregisteret"
+        },
+        {
+          "path": "svarutKonto",
+          "doc": "Id-en til SvarUt-kontoen (avsenderkontoen). Trengs bare for svarut status"
+        },
+        {
+          "path": "folkeregisterRolle",
+          "doc": "Rollen i Fiks register som gir hjemmel og bestemmer hvilke opplysninger oppslaget får"
+        }
+      ],
+      "hemmeligheter": [
+        {
+          "navn": "fiks--integrasjon-passord",
+          "doc": "Integrasjonens servicepassord (headeren IntegrasjonPassord), fra Fiks forvaltning, for SvarUt og Folkeregisteret"
+        }
+      ],
+      "oppskrift": "docs/fiks.md#svarut-og-fiks-folkeregister"
+    },
+    {
+      "type": "SVARINN",
+      "klient": null,
+      "verdier": [
+        {
+          "path": "svarinnMottakersystem",
+          "doc": "Id-en til SvarInn-mottakersystemet (brukernavnet i Basic auth)"
+        }
+      ],
+      "hemmeligheter": [
+        {
+          "navn": "fiks--svarinn-passord",
+          "doc": "Service-passordet til SvarInn-mottakersystemet, fra Fiks forvaltning"
+        }
+      ],
+      "oppskrift": "docs/fiks.md#svarinn"
+    }
+  ],
+  "postbokser": [
+    {
+      "type": "SVARINN",
+      "integrasjon": "SVARINN",
+      "oppskrift": "docs/fiks.md#svarinn"
+    }
+  ]
+}

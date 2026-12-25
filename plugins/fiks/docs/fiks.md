@@ -6,8 +6,12 @@ Neo bruker tre av KS sine fellestjenester:
 - **SvarInn** til å motta forsendelser.
 - **Fiks folkeregister** til oppslag i Folkeregisteret.
 
-SvarUt og Fiks folkeregister bruker kundens KS Fiks-klient i [Maskinporten](../../maskinporten/docs/maskinporten.md). SvarInn bruker et eget
-mottakersystem med service-passord og sertifikat.
+KS Fiks er ett system med to typer integrasjon i Neo:
+
+| Typen i Neo | Tjenestene | Klienten |
+|---|---|---|
+| `KS_FIKS` | SvarUt og Fiks folkeregister | Kundens KS Fiks-klient, med [Maskinporten](../../maskinporten/docs/maskinporten.md) som utsteder og scopet `ks:fiks` |
+| `SVARINN` | SvarInn | Ingen klient: et eget mottakersystem med service-passord og sertifikat |
 
 Avtalene med KS og Skatteetaten har egen behandlingstid. Start dem med en gang.
 
@@ -36,7 +40,10 @@ Sjekkes før integrasjonen lages, med svaret fra Fiks og Maskinporten selv.
 Hvilke deler løsningene trenger (for eksempel `familierelasjon`), står i datakartet og kravene. En rolle som er for
 smal, gir svar uten feil, bare uten opplysningene.
 
-## Oppgavene
+## SvarUt og Fiks folkeregister
+
+Stegene for integrasjonen av typen `KS_FIKS`. Klienten lages først, slik
+[Maskinporten](../../maskinporten/docs/maskinporten.md#oppgavene) sier.
 
 ### Signer avtalen med KS Digital
 
@@ -125,6 +132,10 @@ Hvilket API som delegeres, med eller uten hjemmel, avklares med KS først.
 - **Verifiseres:** agenten leser delegeringen til KS i tilgangsstyringen (`ui`), og oppslaget i Folkeregisteret svarer
   (`api`).
 
+## SvarInn
+
+Steget for integrasjonen av typen `SVARINN`. Innboksen for forsendelsene lager Neo sammen med integrasjonen.
+
 ### Bestill mottakersystemet for SvarInn
 
 1. Bestill et mottakersystem for SvarInn hos KS.
@@ -171,7 +182,7 @@ Uten disse stegene sender SvarUt til Altinn i stedet for til innbyggerens digita
 | Passordet til integrasjonen | `fiks--integrasjon-passord` i hvelvet | Ja |
 | Service-passordet til mottakersystemet | `fiks--svarinn-passord` i hvelvet | Ja |
 
-Klient-ID-en til KS Fiks-klienten står i `maskinporten.klienter.fiks`, se
+Klient-ID-en til KS Fiks-klienten står hos utstederen, i `maskinporten.klienter.fiks`, se
 [Maskinporten](../../maskinporten/docs/maskinporten.md#verdiene). Sertifikatet for SvarInn er offentlig; den private
 nøkkelen blir i Neo og står ikke i hvelvet.
 
@@ -180,9 +191,9 @@ nøkkelen blir i Neo og står ikke i hvelvet.
 Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonene godtar ikke maskinklienten.
 
 1. Registrerer KS Fiks-klienten i Neo, se [Maskinporten](../../maskinporten/docs/maskinporten.md#i-neo).
-2. Lager integrasjonen for KS Fiks med typen og navnet pekeren i `oppsett/` har, med integrasjons-ID-en, kontoen og
-   rollen fra config-fila. Feltet for passordet fyller personen, da passordet lages i Fiks forvaltning.
-3. Lager integrasjonen for SvarInn med ID-en til mottakersystemet. Neo lager sertifikatet; agenten laster det opp i Fiks
+2. Lager integrasjonen av typen `KS_FIKS` med navnet pekeren i `oppsett/` har, med klienten, integrasjons-ID-en, kontoen
+   og rollen fra config-fila. Feltet for passordet fyller personen, da passordet lages i Fiks forvaltning.
+3. Lager integrasjonen av typen `SVARINN` med ID-en til mottakersystemet. Neo lager sertifikatet; agenten laster det opp i Fiks
    forvaltning. Feltet for passordet fyller personen, da passordet lages.
 4. Trykker «Verifiser» på hver integrasjon, og fører svaret som bevis.
 

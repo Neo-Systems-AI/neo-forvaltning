@@ -4,6 +4,10 @@ E-post til en felles postboks, som postmottak@, kommer inn i innboksen i Neo. Ne
 felles postboks har ingen innlogging, så Neo leser den med en egen app. Tilgangen til appen avgrenses i Exchange til
 nettopp de felles postboksene.
 
+I Neo er det to objekter: integrasjonen for Microsoft 365 (typen `MICROSOFT`), og hver felles postboks, koblet til
+gjennom integrasjonen. Klienten til integrasjonen er appen i kundens Entra ID, som er utstederen; det som er likt for
+hver klient der, står i [App-registrering i Entra ID](app-registrering.md).
+
 ## Det kunden trenger
 
 - **Exchange Online i tenanten.** En tenant med bare Entra ID kan verken lage postboksen eller gi rollene.

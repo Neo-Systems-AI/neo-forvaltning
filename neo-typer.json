@@ -1,0 +1,36 @@
+{
+  "om": "Typene Neo har, kopiert fra Neo. scripts/check.mjs holder manifestene (plugins/<plugin>/neo-plugin.json) mot lista: hver type har en plugin, står som bevisst udekket med en grunn, eller er ikke en kobling til et system.",
+  "kilde": "packages/db/prisma/schema.prisma i Neo: enumene AppName, EmailProvider og SsoProviderKind. Provisjoneringen har ingen enum: Neo har én protokoll, SCIM 2.0.",
+  "lest": "2026-12-25",
+  "oppdateres": "Når Neo får en ny type: legg den inn her, under slaget, i samme rekkefølge som enumen. scripts/check.mjs er rød til typen har en plugin eller står under udekket. Se «Et nytt system, en ny utsteder, en ny type» i README.md.",
+  "slag": {
+    "integrasjoner": {
+      "neo": "AppName",
+      "typer": ["SALESFORCE", "DOCUMASTER", "PUBLIC_360", "MICROSOFT", "GOOGLE", "ALTINN", "ALTINN_APPS", "KS_FIKS", "KRR", "SVARINN", "ESIGNERING"],
+      "udekket": {
+        "SALESFORCE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+        "PUBLIC_360": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+        "GOOGLE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den."
+      }
+    },
+    "postbokser": {
+      "neo": "EmailProvider",
+      "typer": ["MICROSOFT", "GOOGLE", "ALTINN", "MANUAL", "SVARINN", "FLOW"],
+      "udekket": {
+        "GOOGLE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den."
+      },
+      "utenSystem": {
+        "MANUAL": "Henvendelser lagt inn for hånd i Neo. Ingen kobling til et system.",
+        "FLOW": "Henvendelser en flyt har opprettet. Ingen kobling til et system."
+      }
+    },
+    "innlogging": {
+      "neo": "SsoProviderKind",
+      "typer": ["ENTRA_ID"]
+    },
+    "provisjonering": {
+      "neo": "SCIM 2.0, uten enum",
+      "typer": ["SCIM"]
+    }
+  }
+}

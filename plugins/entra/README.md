@@ -12,8 +12,14 @@ bærer en hemmelighet eller kan stenge noen ute, over MCP, når Neo er koblet ti
 
 De to er uavhengige: en organisasjon kan ha den ene uten den andre, og de bruker hver sin app i Entra.
 
-Oppskriftene for kunden står i [`docs/entra.md`](./docs/entra.md) (innlogging og brukere) og
-[`docs/exchange.md`](./docs/exchange.md) (felles postbokser): hva kunden gjør, og når det er ferdig. Skillene har
+Mot Neo er pluginen to ting, og manifestet (`neo-plugin.json`) sier begge: systemet Microsoft 365, med integrasjonen
+`MICROSOFT`, postboksene, innloggingen (`ENTRA_ID`) og provisjoneringen (SCIM); og utstederen Entra ID, for klienten
+til en integrasjon som logger inn gjennom kundens tenant.
+
+Oppskriftene for kunden står i [`docs/entra.md`](./docs/entra.md) (innlogging og brukere),
+[`docs/exchange.md`](./docs/exchange.md) (felles postbokser) og
+[`docs/app-registrering.md`](./docs/app-registrering.md) (en klient for en integrasjon): hva kunden gjør, og når det
+er ferdig. Skillene har
 rekkefølgen, hvem som gjør hva, kontrollen og feilene, og viser til skriptet for kommandoene. Ingenting står to steder.
 
 ## Config

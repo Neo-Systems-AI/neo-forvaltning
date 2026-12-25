@@ -1,6 +1,6 @@
 {
   "plugin": "enhetsregisteret",
-  "keys": [
+  "verdier": [
     {
       "path": "miljo",
       "doc": "produksjon eller test. Uten den må --miljo sies"

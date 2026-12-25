@@ -1,0 +1,17 @@
+{
+  "plugin": "esignering",
+  "system": "eSignering",
+  "integrasjoner": [
+    {
+      "type": "ESIGNERING",
+      "klient": null,
+      "verdier": [
+        {
+          "path": "miljo",
+          "doc": "Miljøet hos Posten signering: test eller produksjon"
+        }
+      ],
+      "oppskrift": "docs/esignering.md#oppgavene"
+    }
+  ]
+}

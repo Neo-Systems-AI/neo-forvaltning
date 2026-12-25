@@ -29,7 +29,7 @@ gang, og gå til det første røde trinnet. Det som er grønt, gjøres ikke på 
 | 4 | Maskinklienten og nøklene | Hvelvet, sandkassen, maskinklienten, `az` i tenanten til hvelvet, en nøkkel i hvelvet, eller Neo avviser klienten |
 | 5 | MCP-koblingen | En MCP-server mangler i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
-| 7 | Systemene | Et system integrasjonene trenger, mangler noe: pluginen, oppgavene hos kunden eller beviset, en verdi i config-fila, en nøkkel i hvelvet, eller integrasjonen i sandkassen |
+| 7 | Systemene og utstederne | Et system integrasjonene kobles til, eller en utsteder av klientene deres, mangler noe: pluginen, oppgavene hos kunden eller beviset, utstederen av en klient, en verdi i config-fila, en nøkkel i hvelvet, eller integrasjonen i sandkassen |
 
 Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 
@@ -189,10 +189,10 @@ som bevis, med opphav.
   stegene for å koble til, ferdig forberedt, og prøv et lese-kall etterpå.
 - **Om en kilde leses løpende eller tas inn som et øyeblikksbilde,** avgjøres når den registreres.
 
-### 7. Systemene
+### 7. Systemene og utstederne
 
-Trappa har én rad per system integrasjonene trenger, med neste steg. Hvilke systemer det er, regnes ut av pekerne i
-`oppsett/`, mappene i `integrasjoner/` og pluginene som er på. Oppsettet gjøres med `/forvaltning:integrasjoner`:
+Trappa har én rad per system integrasjonene kobles til, og per utsteder av klientene deres, med neste steg. Hvilke det
+er, regnes ut av pekerne i `oppsett/`, mappene i `integrasjoner/`, pluginene som er på, og manifestene deres. Oppsettet gjøres med `/forvaltning:integrasjoner`:
 tilgangen sjekkes først, agenten gjør stegene i systemene selv, menneskestegene gis ferdig forberedt, og hvert steg
 verifiseres før det neste. Den kan kjøres igjen, og fortsetter der den stoppet.
 

@@ -1,0 +1,57 @@
+{
+  "plugin": "documaster",
+  "system": "Documaster",
+  "utsteder": {
+    "navn": "Documasters egen pålogging",
+    "oppskrift": "docs/documaster.md#klienten-hos-documaster"
+  },
+  "integrasjoner": [
+    {
+      "type": "DOCUMASTER",
+      "klient": {
+        "utstedere": [
+          "entra",
+          "documaster"
+        ],
+        "scopes": [],
+        "verdier": [
+          {
+            "path": "utsteder",
+            "required": true,
+            "utsteder": true,
+            "doc": "Utstederen av klienten: entra når klienten er en app-registrering i kundens Entra ID, documaster når Documaster har laget den"
+          },
+          {
+            "path": "tokenUrl",
+            "required": true,
+            "doc": "Token-adressen hos utstederen: Entra ID (https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token), eller Documasters egen pålogging"
+          },
+          {
+            "path": "clientId",
+            "required": true,
+            "doc": "Klient-ID-en: registrert i Entra ID, eller gitt av Documaster"
+          },
+          {
+            "path": "scope",
+            "required": true,
+            "doc": "Scopet i token-kallet: api://<app-id>/.default mot Entra ID, openid mot Documasters egen pålogging"
+          }
+        ],
+        "hemmeligheter": [
+          {
+            "navn": "documaster--client-secret",
+            "doc": "Hemmeligheten til klienten, fra utstederen"
+          }
+        ]
+      },
+      "verdier": [
+        {
+          "path": "apiUrl",
+          "required": true,
+          "doc": "Adressen til API-et på instansen, for eksempel https://<instans>:8083. Ikke nettsiden på /v2/, som svarer 200 med HTML på alle stier"
+        }
+      ],
+      "oppskrift": "docs/documaster.md#oppgavene"
+    }
+  ]
+}

@@ -12,13 +12,13 @@
 //     }
 //   }
 //
-// Hva hver plugin leser, står i `neo-config.keys.json` ved siden av manifestet: `neo: true` når den snakker med Neo,
-// og nøklene relativt til pluginens del (`window` er `monitoring.window`), med en standard (`fallback`) der pluginen
-// har en.
+// Hva hver plugin leser, står i manifestet dens mot Neo, `neo-plugin.json` i plugin-mappa: `neo: true` når den snakker
+// med Neo, og verdiene relativt til pluginens del (`window` er `monitoring.window`), med en standard (`fallback`) der
+// pluginen har en. Verdiene står der de hører hjemme: på pluginen, på utstederen, på integrasjonen eller på klienten.
 //
 //   node neo-config.mjs                          Neo per miljø: MCP-serveren, adressen og om serveren står i .mcp.json
 //   node neo-config.mjs --miljo [<miljø>]        MCP-serveren og adressen for miljøet (standard: neo.defaultEnv), som JSON
-//   node neo-config.mjs --get <nøkkel> [--miljo <miljø>]   verdien, eller pluginens standard når den ikke er satt
+//   node neo-config.mjs --get <verdi> [--miljo <miljø>]    verdien, eller pluginens standard når den ikke er satt
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -112,19 +112,44 @@ export function neo(data, root, wanted) {
   return { miljo, mcpServer, url, verktoy: mcpServer ? `mcp__${mcpServer}__<verktøy>` : null, iRepoet };
 }
 
-// Nøkkelfila til pluginen som kjører: ../../neo-config.keys.json fra scripts/lib/.
-export function pluginKeys(file = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "neo-config.keys.json")) {
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { keys: [] };
+// Slagene av objekter i Neo et system kan ha: integrasjoner, postbokser, innlogging og provisjonering.
+export const SLAG = ["integrasjoner", "postbokser", "innlogging", "provisjonering"];
+
+// Oppføringene i et manifest, hver med slaget: { slag, type, klient, verdier, hemmeligheter, oppskrift }.
+export const oppforinger = (manifest) => SLAG.flatMap((slag) => (manifest?.[slag] ?? []).map((o) => ({ slag, ...o })));
+
+// Verdiene og hemmelighetene i et manifest, samlet fra alle nivåene, hver med hvor den står: `del` er «plugin»,
+// «utsteder» eller «<slag>:<type>» (også for det som står på klienten til oppføringen).
+export function flat(manifest) {
+  const verdier = [];
+  const hemmeligheter = [];
+  const ta = (x, del) => {
+    for (const v of x?.verdier ?? []) verdier.push({ ...v, del });
+    for (const h of x?.hemmeligheter ?? []) hemmeligheter.push({ ...h, del });
+  };
+  ta(manifest, "plugin");
+  ta(manifest?.utsteder, "utsteder");
+  for (const o of oppforinger(manifest)) {
+    ta(o, `${o.slag}:${o.type}`);
+    ta(o.klient, `${o.slag}:${o.type}`);
+  }
+  return { verdier, hemmeligheter };
 }
 
-// Verdien og hvor den kom fra: «config», «plugin-standard» eller «usatt». En nøkkel i den felles delen slås opp som
-// den står (mcpServer og url for miljøet); en nøkkel i pluginen slås opp under pluginens navn.
-export function resolve(data, path, { keys = pluginKeys(), env } = {}) {
+// Manifestet til pluginen som kjører: ../../neo-plugin.json fra scripts/lib/.
+export function pluginManifest(file = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "neo-plugin.json")) {
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { verdier: [] };
+}
+
+// Verdien og hvor den kom fra: «config», «plugin-standard» eller «usatt». En verdi i den felles delen slås opp som
+// den står (mcpServer og url for miljøet); en verdi i pluginen slås opp under pluginens navn.
+export function resolve(data, path, { manifest = pluginManifest(), env } = {}) {
+  const egne = flat(manifest).verdier;
   const shared = SHARED.find((k) => k.path === path);
-  const own = keys?.keys?.find((k) => k.path === path);
+  const own = egne.find((k) => k.path === path);
   const key = shared ?? own;
-  if (!key) throw new Error(`Ukjent nøkkel ${path}. Nøklene: ${[...SHARED, ...(keys?.keys ?? [])].map((k) => k.path).join(", ")}`);
-  const full = shared ? (key.perEnv ? `neo.byEnv.${environment(data, env)}.${path}` : path) : `${keys.plugin}.${path}`;
+  if (!key) throw new Error(`Ukjent verdi ${path}. Verdiene: ${[...SHARED, ...egne].map((k) => k.path).join(", ")}`);
+  const full = shared ? (key.perEnv ? `neo.byEnv.${environment(data, env)}.${path}` : path) : `${manifest.plugin}.${path}`;
   const value = get(data, full);
   if (!blank(value)) return { path: full, value, source: "config" };
   if (key.fallback !== undefined) return { path: full, value: key.fallback, source: "plugin-standard" };
@@ -139,7 +164,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     const { root, data } = load();
     if (args.includes("--get")) {
       const key = arg("--get");
-      if (!key) throw new Error("Bruk: neo-config.mjs --get <nøkkel> [--miljo <miljø>]");
+      if (!key) throw new Error("Bruk: neo-config.mjs --get <verdi> [--miljo <miljø>]");
       const r = resolve(data, key, { env: arg("--miljo") });
       if (r.source === "usatt") throw new Error(`${r.path} er ikke satt i ${CONFIG}, og pluginen har ingen standard`);
       console.log(typeof r.value === "string" ? r.value : JSON.stringify(r.value));

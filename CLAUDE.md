@@ -20,6 +20,10 @@ committes, kan leses av alle.
 - **Ett bibliotek:** det skriptene deler (config-fila, hemmelighetene, fødselsnummer og mod 11, argumentene, kallene,
   Maskinporten), står i `shared/`, og kopieres inn i pluginene med `node scripts/sync-shared.mjs` etter importene.
   Ingen kopier av samme logikk i pluginene.
+- **Modellen er Neos:** system, integrasjon, klient og utsteder. Hver plugin sier i manifestet (`neo-plugin.json`) hva
+  den er mot Neo; `forvaltning` kjenner bare begrepene, og leser manifestene. Ingen liste over systemer, typer eller
+  utstedere i koden. Typene Neo har, står i `neo-typer.json`. Hva som lages for et nytt system, en ny utsteder eller en
+  ny type, står i README-en, under «Et nytt system, en ny utsteder, en ny type».
 - **Dokumentasjonen står i pluginen som bruker den** (`plugins/<plugin>/docs/`). `docs/` i roten er bare inngangen med
   lenker. Stegene står ett sted: oppskriften er det kunden leser, skillen har rekkefølgen, kontrollen og feilene, og
   kommandoene som er like hver gang, står i et skript.
