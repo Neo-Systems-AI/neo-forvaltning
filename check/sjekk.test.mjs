@@ -40,6 +40,9 @@ test("kunde.yaml: typen, kunden, godkjenneren, forvalteren og versjonene, og rep
   ]);
   assert.deepEqual(msgs(check(root), "repo"), ["repo.yaml: Fila heter kunde.yaml, med type (kunde eller standard). Gi den nytt navn til kunde.yaml, og legg til type"]);
   rmSync(root, { recursive: true });
+  const tom = repo({ ...GOOD(), "kunde.yaml": KUNDE().replace("godkjenner: { navn: G, github: g }", 'godkjenner: { navn: "", github: "" }') });
+  assert.deepEqual(msgs(check(tom), "kunde"), [], "en tom godkjenner er et gyldig valg, og gir ingen rad");
+  rmSync(tom, { recursive: true });
 });
 
 test("strukturen: konfigen i oppsett/ i roten, mappene har navn, ikke tall, og det som ikke har en form, finnes ikke", () => {

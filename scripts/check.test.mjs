@@ -265,3 +265,25 @@ test("malen.json er ikke eldre enn malen på main, og sjekken finnes i check/", 
   assert.deepEqual((await checkMalen(root, mal("0.10.0", "4.4.1"), async (t) => t !== "v0.10.1")).map((x) => x.message), ["mal er 0.10.1, men malen er på 0.10.0 på main, og taggen v0.10.1 finnes ikke. Merge malen 0.10.1 og tagg merge-commiten (v0.10.1) før denne merges"]);
   assert.match((await checkMalen(root, mal("0.10.0", "4.4.1"), async (t) => t !== "v0.10.0"))[0].message, /taggen v0\.10\.0 finnes ikke/);
 });
+
+test("en ny sjekk og en ny mal i samme runde: pluginen går først, og det er rødt igjen når sjekken er tagget", async () => {
+  const root = repo();
+  mkdirSync(join(root, "plugins/forvaltning"), { recursive: true });
+  writeFileSync(join(root, "plugins/forvaltning/malen.json"), JSON.stringify({ mal: "0.12.0", sjekk: "4.7.0" }));
+  const mal = (version, sjekk) => async (fil) => (fil === "VERSION" ? `${version}\n` : `{ "check": "…/sjekk-v${sjekk}/…" }`);
+  const uten = (...tagger) => async (t) => !tagger.includes(t);
+  // 1. Før merge her: malen på main er den gamle, og verken v0.12.0 eller sjekk-v4.7.0 finnes. Et notat, ikke rødt.
+  const for1 = await checkMalen(root, mal("0.11.1", "4.6.0"), uten("v0.12.0"), uten("sjekk-v4.7.0"));
+  assert.deepEqual(for1.map((x) => x.level), ["note"]);
+  assert.match(for1[0].message, /Rekkefølgen: merge denne, sett taggen sjekk-v4\.7\.0 på merge-commiten, merge malen 0\.12\.0, og sett taggen v0\.12\.0 der/);
+  // 2. Merget og tagget her, malen ikke merget: rødt til malen er merget og tagget.
+  const for2 = await checkMalen(root, mal("0.11.1", "4.6.0"), uten("v0.12.0"), uten());
+  assert.deepEqual(for2.map((x) => [x.level, x.message.slice(0, 60)]), [[undefined, "mal er 0.12.0, men malen er på 0.11.1 på main, og taggen v0."]]);
+  // 3. Malen merget, ikke tagget: rødt.
+  assert.match((await checkMalen(root, mal("0.12.0", "4.7.0"), uten("v0.12.0"), uten()))[0].message, /taggen v0\.12\.0 finnes ikke/);
+  // 4. Malen tagget: grønt.
+  assert.deepEqual(await checkMalen(root, mal("0.12.0", "4.7.0"), uten(), uten()), []);
+  // Bare malen er ny (sjekken er den malen alt låser): pluginen venter på malen, som før.
+  writeFileSync(join(root, "plugins/forvaltning/malen.json"), JSON.stringify({ mal: "0.12.0", sjekk: "4.6.0" }));
+  assert.deepEqual((await checkMalen(root, mal("0.11.1", "4.6.0"), uten("v0.12.0"), uten("sjekk-v4.6.0"))).map((x) => x.level), [undefined]);
+});

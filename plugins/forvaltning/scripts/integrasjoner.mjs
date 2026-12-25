@@ -211,7 +211,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
           else if (k.formal === "feilsoking") add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (bare til feilsøking med systemets eget svar; valgfri)`, INFO);
           else if (k.ikkeIBruk) add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (${type ? `hører til ${type}, som ikke er i bruk` : "utstederen er ikke i bruk"})`, INFO);
           else if (k.valgfri) add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (valgfri)`, INFO);
-          else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Personen legger den inn i en egen terminal, slik hvelvet.md sier (Når et system viser en hemmelighet)");
+          else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Personen limer den inn, slik hvelvet.md sier (Når et system viser en hemmelighet)");
         }
     }
 

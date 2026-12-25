@@ -60,7 +60,8 @@ også når den står på en eldre versjon enn `verktoy.mal`. Er den endret i rep
 | Står lik en versjon av malen | byttes med malens |
 | Ny i malen | kommer med |
 | Flyttet i malen | slås sammen mot den nye stien, og den gamle tas bort |
-| Endret i repoet (`kunde.yaml`, `.claude/neo.config.json`, `.claude/settings.json`, `felles/kilder/kilder.md` og andre) | slås sammen; en konflikt står med markører |
+| Endret i repoet (`kunde.yaml`, `felles/kilder/kilder.md` og andre) | slås sammen; en konflikt står med markører |
+| `.claude/neo.config.json` og `.claude/settings.json`, endret i repoet | slås sammen nøkkel for nøkkel: repoets verdier står, nye nøkler fra malen kommer inn, og det gir ingen konflikt |
 | En binærfil endret i repoet | skrives ikke; personen avgjør |
 | Fjernet i malen, og står lik en versjon av malen | fjernes |
 | Fjernet i malen, men endret i repoet, eller endret i malen, men fjernet i repoet | står; personen avgjør |

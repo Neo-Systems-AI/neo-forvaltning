@@ -6,11 +6,11 @@ description: Gir en testet løsning til kunden - hva løsningen gjør og for hve
 # Overleveringen
 
 Kunden eier løsningen etter overleveringen: prosesseieren skal forstå hva den gjør, saksbehandlerne skal kunne bruke
-den, og den som godkjenner endringer, skal vite hva de godkjenner. Overleveringen er én PR i kunderepoet, skrevet for
+den, og den som godkjenner endringer, når kunden har en, skal vite hva hen godkjenner. Overleveringen er én PR i kunderepoet, skrevet for
 prosesseieren, ikke for den som bygget.
 
 **Inn:** løsningen (formålet i `losning.yaml`, kravene, spesifikasjonen, konfigen), resultatene, funnlista og
-opptakene fra endringens mappe, og integrasjonene. **Ut:** en PR med overleveringen, godkjent etter kundens rutiner (godkjenneren står i `kunde.yaml`).
+opptakene fra endringens mappe, og integrasjonene. **Ut:** en PR med overleveringen. Har kunden en godkjenner (`godkjenner` i `kunde.yaml`), eller krever GitHub en godkjenning, er den godkjent før merge; ellers merges den når sjekken er grønn.
 
 ## Det som skal med
 
@@ -25,7 +25,8 @@ opptakene fra endringens mappe, og integrasjonene. **Ut:** en PR med overleverin
 5. **Det kunden selv må gjøre:** oppgavene i kundens egne systemer, fra `integrasjoner/<system>/hos-kunden.md`. Lista
    lages av sjekken av repoet (`sjekk.mjs hos-kunden`), den skrives ikke for hånd; ta den med i PR-en, og si hvilke
    oppgaver som stopper bruken.
-6. **Endringer etterpå:** hvordan en endring foreslås, hvem som godkjenner, og at testene kjøres igjen.
+6. **Endringer etterpå:** hvordan en endring foreslås, hvem som godkjenner når kunden har en godkjenner, og at testene
+   kjøres igjen.
 
 ## Slik gjør du det
 
@@ -36,7 +37,8 @@ opptakene fra endringens mappe, og integrasjonene. **Ut:** en PR med overleverin
    løsning går ikke fra `utkast` rett til `i-bruk`.
 3. Skriv PR-beskrivelsen etter punktene over, kort og uten interne ord. Spør personen om hva kunden allerede vet, så
    overleveringen ikke gjentar det.
-4. Be godkjenneren i `kunde.yaml` om review.
+4. Har kunden en godkjenner i `kunde.yaml`, be hen om review. Ellers merges PR-en når sjekken er grønn og personen
+   har sagt at overleveringen er klar.
 
 ## Personen avgjør
 
@@ -44,4 +46,4 @@ Hva som overleveres og når: om de åpne funnene stopper overleveringen, og hva 
 
 ## Ferdig når
 
-PR-en har alt over, sjekken er grønn, og godkjenneren hos kunden har godkjent den.
+PR-en har alt over, sjekken er grønn, og PR-en er merget: godkjent først når kunden har en godkjenner.

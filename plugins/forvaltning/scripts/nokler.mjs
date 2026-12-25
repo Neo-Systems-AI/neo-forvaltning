@@ -22,8 +22,8 @@ import { manifestene } from "./manifester.mjs";
 
 export class Usage extends Error {}
 
-// Kommandoen et menneske legger nøklene inn med, med den absolutte stien til dette skriptet, klar til å limes inn i en
-// egen terminal.
+// Kommandoen et menneske legger nøklene inn med, med den absolutte stien til dette skriptet, klar til å startes i en
+// terminal personen ser.
 export const FYLL = `node "${fileURLToPath(import.meta.url)}" fyll`;
 
 // Hva som trengs, og om det står i hvelvet. `navnene` er settet fra hvelvet.
@@ -102,7 +102,7 @@ export async function main(argv, { log = console.log } = {}) {
   log(`Hvelvet: ${data.hvelv}${data.nokkelPrefiks ? `, delt: repoets nøkler står med prefikset ${data.nokkelPrefiks}--` : ""}\n\n| Nøkkel | Plugin | I hvelvet | I CI som |\n|---|---|---|---|`);
   for (const r of rows) log(`| \`${r.navn}\` | ${r.plugin} | ${r.finnes ? `ja (\`${iHvelvet(data, r.navn)}\`)` : r.formal === "feilsoking" ? "nei (valgfri, bare til feilsøking)" : r.valgfri ? "nei (valgfri)" : "❌ nei"} | \`${envName(r.navn)}\` |`);
   const mangler = rows.filter((r) => !r.finnes && !r.valgfri);
-  if (mangler.length) log(`\n${mangler.length} mangler. Et menneske legger dem inn i en egen terminal med:\n  ${FYLL}`);
+  if (mangler.length) log(`\n${mangler.length} mangler. Et menneske limer inn verdiene, med:\n  ${FYLL}`);
   return mangler.length ? 1 : 0;
 }
 

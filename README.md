@@ -143,6 +143,14 @@ Hooken ved starten av økta og trappa holder et kunderepo mot dem. `scripts/chec
 malen har på `main`, og når versjonen på `main` ikke er tagget. Rekkefølgen er derfor: merge malen, tag den, og merge
 så PR-en her med `malen.json` og `forvaltning` bumpet.
 
+**Når runden også har en ny sjekk,** låser malen en sjekk som først får taggen sin her, så malen kan ikke gå først. Da
+er rekkefølgen: merge PR-en her (med `check/`, `malen.json` og `forvaltning` bumpet), sett taggen
+`sjekk-v<versjon>` på merge-commiten, merge malen, og sett taggen `v<versjon>` der. `scripts/check.mjs` tåler det i
+PR-en: så lenge sjekken `malen.json` viser til, ikke er tagget, er en mal som ikke er merget, et notat med
+rekkefølgen. Når taggen er satt, er `main` her rød til malen er merget og tagget. Låsen i malens PR skrives med
+sha256 for den bygde fila i PR-en her, og `node scripts/las-malen.mjs <malen> sjekk-v<versjon>` viser at den stemmer
+når taggen finnes.
+
 ## Et nytt system, en ny utsteder, en ny type
 
 Dette følger med når Neo får en ny integrasjon, på linje med release notes og integrasjonsdokumentasjonen. `forvaltning`

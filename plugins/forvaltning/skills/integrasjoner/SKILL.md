@@ -8,8 +8,8 @@ description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn m
 Målet er at hver integrasjon virker i sandkassen, og at hvert steg på veien er verifisert. Hvordan et steg verifiseres,
 og hvordan et menneskesteg gis, står ett sted: README-en til pluginen `solution`, under «Løkka». Hvordan en hemmelighet
 håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Hvordan
-agenten snakker med personen, hvordan en plugin som mangler, installeres uten omstart, og hvordan endringene samles i
-én PR, står i `/forvaltning:start`, under «Slik snakker du med personen», «Pluginene» og «Endringene under oppsettet».
+agenten snakker med personen, hvordan en plugin som mangler, installeres uten omstart, og hvordan verdiene og bevisene
+kommer inn på `main`, står i `${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md`.
 
 ## Begrepene
 
@@ -103,8 +103,8 @@ det verifiseres.
 
 Når et system viser en hemmelighet (et passord i Fiks forvaltning, en client secret i Entra, SCIM-tokenet i Neo),
 følg regelen i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Agenten
-forbereder steget, personen gjør det, og agenten tar ingen skjermbilder og leser ikke siden før personen sier at
-hemmeligheten er lagret.
+forbereder steget, personen gjør det, og agenten tar ingen skjermbilder og leser verken siden eller terminalen, slik
+regelen sier.
 
 ## Til slutt i Neo
 

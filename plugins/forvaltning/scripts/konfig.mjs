@@ -8,12 +8,12 @@
 //   node konfig.mjs export                snapshot: oppsettet som filer i <snapshotDir>/<miljø>
 //   node konfig.mjs plan                  planen for alle filene i <oppsettDir>, samlet: <reportsDir>/plan-<miljø>.md og .json
 //   node konfig.mjs plan --fil <sti>      planen for én fil (stien under <oppsettDir>), med de andre filene, som JSON
-//   node konfig.mjs apply                 gjennomfører den godkjente planen (<reportsDir>/plan-<miljø>.json), fil for fil,
+//   node konfig.mjs apply                 gjennomfører den committede planen (<reportsDir>/plan-<miljø>.json), fil for fil,
 //                                         og sier hvilken konfigversjon (commit og gren) sandkassen nå har
 //
 //   --miljo <miljø>   et miljø i neo.environments (standard: neo.defaultEnv). Plan og apply virker bare i en sandkasse.
 //
-// Exit: 0 ok · 1 Neo avviste noe, eller planen er ikke den som ble godkjent · 2 feil bruk eller config.
+// Exit: 0 ok · 1 Neo avviste noe, eller planen er ikke den som er committet · 2 feil bruk eller config.
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, realpathSync } from "node:fs";
@@ -56,7 +56,7 @@ export async function planAll(api, oppsettDir) {
 }
 
 /**
- * Gjennomføringen: planen på nytt, sjekket mot den godkjente, så apply per fil i planens rekkefølge, med hashen fra
+ * Gjennomføringen: planen på nytt, sjekket mot den committede, så apply per fil i planens rekkefølge, med hashen fra
  * planen. Den er hashen apply av fila gir når filene før den er skrevet. Stopper ved første avvisning; det som alt er
  * skrevet, står (hver fil er sin egen transaksjon). Et oppgavemal-sett med steg som venter på en sakstype, skrives én
  * gang til etter resten, med en ny plan for den fila.
@@ -64,7 +64,7 @@ export async function planAll(api, oppsettDir) {
 export async function applyApproved(api, oppsettDir, approved, { log = console.log } = {}) {
   const { plans, files } = await planAll(api, oppsettDir);
   const diffs = differences(approved, plans);
-  if (diffs.length) return { ok: false, applied: [], reason: `Planen er ikke den som ble godkjent:\n${diffs.map((d) => `- ${d}`).join("\n")}` };
+  if (diffs.length) return { ok: false, applied: [], reason: `Planen er ikke den som er committet:\n${diffs.map((d) => `- ${d}`).join("\n")}` };
   const rejected = plans.filter((p) => p.action === "rejected");
   if (rejected.length) return { ok: false, applied: [], reason: `Avvist i planen:\n${rejected.map((p) => `- ${p.path}: ${p.reasons.join("; ")}`).join("\n")}` };
 
@@ -174,9 +174,9 @@ export async function main(argv, { log = console.log, err = console.error } = {}
     return count("rejected") ? 1 : 0;
   }
   // apply
-  if (!existsSync(planJson)) throw new Usage(`Fant ikke den godkjente planen (${planJson}). Lag den med «node konfig.mjs plan» og få PR-en godkjent først.`);
+  if (!existsSync(planJson)) throw new Usage(`Fant ikke den committede planen (${planJson}). Lag den med «node konfig.mjs plan», og commit den først.`);
   const v = configVersion([oppsettDir, reports]);
-  log(`Konfigversjonen: ${v.sha} på ${v.branch}${v.branch === "main" ? "" : " (en gren: sandkassen er testriggen, main er det som er godkjent)"}`);
+  log(`Konfigversjonen: ${v.sha} på ${v.branch}${v.branch === "main" ? "" : " (en gren: sandkassen er testriggen, main er det som gjelder)"}`);
   const result = await applyApproved(api, oppsettDir, JSON.parse(readFileSync(planJson, "utf8")), { log });
   log(`Skrevet: ${result.applied.length} fil(er), fra ${v.sha.slice(0, 7)} på ${v.branch}.`);
   if (!result.ok) {

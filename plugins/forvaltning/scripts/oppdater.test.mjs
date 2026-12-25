@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { dytt } from "./dytt.mjs";
-import { bak, loggPlugin, markorer, planMal, render, skriv, treveis, undersok } from "./oppdater.mjs";
+import { bak, jsonSammen, jsonTreveis, loggPlugin, markorer, planMal, render, skriv, treveis, undersok } from "./oppdater.mjs";
 import { avvik, linje, nyeste, pluginFunn, rotene, sammenlign, settVerktoy, verktoy } from "./versjoner.mjs";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "oppdater-test-"));
@@ -374,4 +374,132 @@ test("dytten er stille i malen selv", () => {
   g(root, "init", "-q", "-b", "main");
   g(root, "remote", "add", "origin", "https://github.com/Neo-Systems-AI/neo-forvaltning-mal.git");
   assert.equal(dytt(root, { mal: "9.9.9", sjekk: "9.9.9" }), null);
+});
+
+// Config-fila slik malen hadde den, slik malen har den nå (adressen i nettleseren er ny, og produksjonen står tom),
+// og slik en kunde har fylt den ut.
+const CONFIG_FOR = `{
+  "version": 1,
+  "hvelv": "<hvelv>",
+  "neo": {
+    "environments": ["sandkasse", "produksjon"],
+    "defaultEnv": "sandkasse",
+    "byEnv": {
+      "sandkasse": {
+        "mcpServer": "neo-sandkasse",
+        "url": "https://<neo-adresse>",
+        "apiClient": { "clientId": "<klient-id for maskinklienten i sandkassen>" }
+      },
+      "produksjon": { "mcpServer": "neo-produksjon", "url": "https://<neo-adresse>" }
+    }
+  }
+}
+`;
+const CONFIG_NAA = `{
+  "version": 1,
+  "hvelv": "<hvelv>",
+  "neo": {
+    "environments": ["sandkasse", "produksjon"],
+    "defaultEnv": "sandkasse",
+    "byEnv": {
+      "sandkasse": {
+        "mcpServer": "neo-sandkasse",
+        "url": "https://<adressen til API-et i Neo>",
+        "webUrl": "https://<adressen til Neo i nettleseren>",
+        "apiClient": { "clientId": "<klient-id for maskinklienten i sandkassen>" }
+      },
+      "produksjon": { "mcpServer": "neo-produksjon", "url": "", "webUrl": "" }
+    }
+  }
+}
+`;
+const CONFIG_KUNDE = `{
+  "version": 1,
+  "hvelv": "kv-kunde",
+  "nokkelPrefiks": "oppdiktet",
+  "neo": {
+    "environments": ["sandkasse", "produksjon"],
+    "defaultEnv": "sandkasse",
+    "byEnv": {
+      "sandkasse": {
+        "mcpServer": "neo-sandkasse",
+        "url": "https://api.neo.test",
+        "apiClient": { "clientId": "abc123" }
+      },
+      "produksjon": { "mcpServer": "neo-produksjon", "url": "https://api.neo.test" }
+    },
+    "iBruk": { "innlogging": ["ENTRA_ID"] }
+  },
+  "fiks": {
+    "miljo": "test",
+    "integrasjonId": "00000000-0000-0000-0000-000000000000"
+  }
+}
+`;
+
+test("config-fila slås sammen nøkkel for nøkkel: kundens verdier står, det nye fra malen kommer inn, og ingen konflikt", () => {
+  const m = jsonTreveis(Buffer.from(CONFIG_KUNDE), Buffer.from(CONFIG_FOR), Buffer.from(CONFIG_NAA));
+  assert.equal(m.konflikter, 0);
+  assert.equal(m.tekst.toString("utf8"), `{
+  "version": 1,
+  "hvelv": "kv-kunde",
+  "nokkelPrefiks": "oppdiktet",
+  "neo": {
+    "environments": ["sandkasse", "produksjon"],
+    "defaultEnv": "sandkasse",
+    "byEnv": {
+      "sandkasse": {
+        "mcpServer": "neo-sandkasse",
+        "url": "https://api.neo.test",
+        "webUrl": "https://<adressen til Neo i nettleseren>",
+        "apiClient": { "clientId": "abc123" }
+      },
+      "produksjon": { "mcpServer": "neo-produksjon", "url": "https://api.neo.test", "webUrl": "" }
+    },
+    "iBruk": { "innlogging": ["ENTRA_ID"] }
+  },
+  "fiks": {
+    "miljo": "test",
+    "integrasjonId": "00000000-0000-0000-0000-000000000000"
+  }
+}
+`, "kundens adresse for produksjonen står, også når den er lik sandkassens: trappa sier fra om det, ikke oppdater");
+  // En kunde som ikke har rørt produksjonen, får malens tomme adresse.
+  const urort = JSON.parse(jsonTreveis(Buffer.from(CONFIG_KUNDE.replace('"produksjon": { "mcpServer": "neo-produksjon", "url": "https://api.neo.test" }', '"produksjon": { "mcpServer": "neo-produksjon", "url": "https://<neo-adresse>" }')), Buffer.from(CONFIG_FOR), Buffer.from(CONFIG_NAA)).tekst);
+  assert.deepEqual(urort.neo.byEnv.produksjon, { mcpServer: "neo-produksjon", url: "", webUrl: "" });
+  const egen = '{"version":1,\n "egen": true}\n';
+  assert.equal(jsonTreveis(Buffer.from(egen), Buffer.from('{ "version": 1 }'), Buffer.from('{\n  "version": 1\n}\n')).tekst.toString("utf8"), egen, "endrer malen ingenting, står kundens fil som den er");
+  assert.equal(jsonTreveis(Buffer.from("{ ikke json"), Buffer.from(CONFIG_FOR), Buffer.from(CONFIG_NAA)), null, "en fil som ikke er JSON, slås sammen linje for linje");
+});
+
+test("nøklene i en JSON-fil: fjernet i malen står når kunden har satt den, og en nøkkel kunden har tatt bort, kommer ikke tilbake", () => {
+  assert.deepEqual(jsonSammen({ a: 1, gammel: "satt", urort: "x" }, { a: 1, gammel: "før", urort: "x", tattBort: true }, { a: 2, ny: 3, tattBort: true }), { a: 2, gammel: "satt", ny: 3 });
+  assert.deepEqual(jsonSammen({ a: "kundens" }, undefined, { a: "malens", b: 1 }), { a: "kundens", b: 1 }, "uten en base står alt kunden har");
+  assert.deepEqual(jsonSammen(["a", "kundens"], ["a", "ut"], ["a", "ny"]), ["a", "kundens", "ny"]);
+  assert.deepEqual(jsonSammen(["a", "ut"], ["a", "ut"], ["a"]), ["a"]);
+  // Innstillingene: kundens plugins står, og en plugin malen legger til, kommer inn.
+  const inn = (plugins) => ({ enabledPlugins: Object.fromEntries(plugins.map((x) => [`${x}@neo-forvaltning`, true])) });
+  assert.deepEqual(Object.keys(jsonSammen(inn(["forvaltning", "solution", "fiks"]), inn(["forvaltning", "solution"]), inn(["forvaltning", "solution", "monitoring"])).enabledPlugins), ["forvaltning@neo-forvaltning", "solution@neo-forvaltning", "fiks@neo-forvaltning", "monitoring@neo-forvaltning"]);
+});
+
+test("planen for malen: config-fila kunden har fylt ut, slås sammen uten konflikt", () => {
+  const mal = tmp();
+  g(mal, "init", "-q", "-b", "main");
+  skrivFiler(mal, { ...V1, ".claude/neo.config.json": CONFIG_FOR });
+  g(mal, "add", "-A");
+  g(mal, "commit", "-qm", "v1");
+  g(mal, "tag", "v1.0.0");
+  skrivFiler(mal, { VERSION: "1.1.0\n", "kunde.yaml": KUNDE("1.1.0", "0.2.0"), ".claude/neo.config.json": CONFIG_NAA });
+  g(mal, "add", "-A");
+  g(mal, "commit", "-qm", "v2");
+  g(mal, "tag", "v1.1.0");
+  const root = tmp();
+  skrivFiler(root, { ...V1, "kunde.yaml": KUNDE("1.0.0", "0.1.0", "Oppdiktet kommune"), ".claude/neo.config.json": CONFIG_KUNDE });
+  const plan = planMal({ root, malDir: join(mal, ".git"), fra: "1.0.0", til: "1.1.0" });
+  const e = plan.endringer.find((x) => x.fil === ".claude/neo.config.json");
+  assert.equal(e.handling, "slås sammen");
+  assert.ok(!plan.endringer.some((x) => x.konflikter), "ingen konflikter");
+  assert.equal(JSON.parse(e.tekst).neo.byEnv.sandkasse.apiClient.clientId, "abc123");
+  rmSync(mal, { recursive: true });
+  rmSync(root, { recursive: true });
 });

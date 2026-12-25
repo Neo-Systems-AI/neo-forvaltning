@@ -1,6 +1,6 @@
 ---
 name: gjennomfor
-description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskinklienten, og sier hvilken konfigversjon (commit og gren) sandkassen fikk. Skriptet lager planen på nytt, stopper om den ikke er den som ble godkjent, og skriver fil for fil; Neo skriver hver fil i én transaksjon og nekter om sandkassen er endret siden planen. Sandkassen er kundens testrigg: under test- og fiksløkka gjennomføres en konfigversjon fra greina, og main er det som er godkjent. Promoteringen til produksjon gjøres av kundens org-admin i Neo. Bruk når en konfigversjon skal prøves i sandkassen, og når PR-en med planen er godkjent.
+description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskinklienten, og sier hvilken konfigversjon (commit og gren) sandkassen fikk. Skriptet lager planen på nytt, stopper om den ikke er den som er committet, og skriver fil for fil; Neo skriver hver fil i én transaksjon og nekter om sandkassen er endret siden planen. Sandkassen er kundens testrigg: under test- og fiksløkka gjennomføres en konfigversjon fra greina, og main er det som gjelder. Promoteringen til produksjon gjøres av kundens org-admin i Neo. Bruk når en konfigversjon skal prøves i sandkassen, og når PR-en med planen er merget.
 ---
 
 # Gjennomføringen
@@ -19,8 +19,8 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
   gjennomført i sandkassen, så en plan som lages på nytt etter en runde, viser det som er endret siden forrige
   gjennomføring, ikke alt som er endret mot det sandkassen hadde før løkka. Hele endringen er diffen i `oppsett/`.
 - **Åpne ikke flyten i editoren i Neo mellom planen og gjennomføringen.** Editoren lagrer flyten når et steg eller en
-  nedtrekksliste åpnes (plasseringen, hva som er valgt), og gjennomføringen stopper da på «Planen er ikke den som ble
-  godkjent». Les kjøringer og flyter i historikken eller med maskinklienten, eller lag planen på nytt etterpå.
+  nedtrekksliste åpnes (plasseringen, hva som er valgt), og gjennomføringen stopper da på «Planen er ikke den som er
+  committet». Les kjøringer og flyter i historikken eller med maskinklienten, eller lag planen på nytt etterpå.
 - **En aktiv flyt som skriver i saker,** avvises i planen for et token med `CASE_ACCESS_REQUIRED`. Maskinklienten har
   ikke tilgang til å endre saker, så den kan ikke skrive en slik flyt mens den er aktiv. Da slår agenten flyten av i
   sandkassen, lager planen på nytt, gjennomfører, og slår flyten på igjen. Det gjøres med maskinklienten
@@ -39,15 +39,16 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
    ```
 
    Skriptet gjør dette, og stopper ved første avvik:
-   - lager planen på nytt og sjekker den mot `<reportsDir>/plan-<miljø>.json`, den godkjente. Er den ikke den samme,
-     er sandkassen eller filene endret siden godkjenningen, og ingenting skrives;
-   - godtar en fil som var ny eller endret i den godkjente planen og nå er uendret: den er alt skrevet (greina under
+   - lager planen på nytt og sjekker den mot `<reportsDir>/plan-<miljø>.json`, den committede. Er den ikke den samme,
+     er sandkassen eller filene endret siden planen ble laget, og ingenting skrives;
+   - godtar en fil som var ny eller endret i den committede planen og nå er uendret: den er alt skrevet (greina under
      løkka), og hoppes over. Slik går gjennomføringen fra `main` etter merge;
    - skriver hver fil som er ny eller endret, i rekkefølgen planen har, med hashen planen ga fila. Hashen gjelder
      sandkassen slik den er når filene før er skrevet, så en fil som peker på et objekt en annen fil lager, går;
    - skriver et oppgavemal-sett med steg som venter på en sakstype, én gang til når sakstypene er skrevet.
 2. Exit 1: si hva som er skrevet (skriptet lister det) og hvorfor det stoppet:
-   - **Planen er ikke den som ble godkjent:** lag planen på nytt (`/forvaltning:plan`) og få den godkjent.
+   - **Planen er ikke den som er committet:** lag planen på nytt (`/forvaltning:plan`) og commit den. Har kunden en
+     godkjenner, godkjennes den nye planen.
    - **409:** noe er endret i sandkassen mellom planen og skrivingen. Lag planen på nytt.
    - **422:** Neo avviste fila. Grunnene står i svaret.
    - **Avvist med `CASE_ACCESS_REQUIRED`:** flyten er aktiv og skriver i saker (se «Før du starter»).

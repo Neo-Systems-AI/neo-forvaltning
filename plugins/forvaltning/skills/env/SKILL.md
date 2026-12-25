@@ -37,8 +37,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 
 Exit 0 når alt er grønt, 1 når et trinn eller en rad er rød. `--json` gir det samme som JSON. Rett det første røde
 trinnet, og kjør på nytt til den gir exit 0. Om nøklene står i hvelvet, og hvordan de legges inn, viser
-`/forvaltning:nokler`. Hvor mye av trappa som vises til personen, står i `/forvaltning:start`, under «Slik snakker du
-med personen».
+`/forvaltning:nokler`. Hvor mye av trappa som vises til personen, står i `${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md`,
+under «Slik snakker du med personen».
 
 ## Regler
 

@@ -31,6 +31,10 @@ gang, og gå til det første røde trinnet. Det som er grønt, gjøres ikke på 
 | 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
 | 7 | Systemene og utstederne | Et system integrasjonene kobles til, eller en utsteder av klientene deres, mangler noe: pluginen, oppgavene hos kunden eller beviset, utstederen av en klient, en verdi i config-fila, en nøkkel i hvelvet, eller integrasjonen i sandkassen |
 
+Gult stopper ikke et trinn, men rettes når agenten er i trinnet. I trinn 4 er det adressen til Neo i nettleseren
+(agenten spør én gang og skriver den) og to miljøer med samme adresse (agenten viser raden til personen, og tømmer
+adressen til produksjonen når kunden ikke har miljøet ennå).
+
 Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 
 - **Innloggingen i Neo i nettleseren:** åpne sandkassen i nettleseren, på adressen i `neo.byEnv.sandkasse.webUrl`, og se
@@ -41,8 +45,8 @@ Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 Er trappa grønn, går start videre til intervjuet som mangler, så første seier og veivalget.
 
 **Finnes repoet fra før,** og trinn 3 har noe gult: en plugin som er på, men ikke står i installasjonslista,
-installerer agenten selv, slik [Pluginene](#pluginene) sier. Er pluginene, malen eller sjekken bak, vis det, og foreslå
-`/forvaltning:oppdater` før arbeidet fortsetter.
+installerer agenten selv, slik «Pluginene» i `oppsettet.md` sier. Er pluginene, malen eller sjekken bak, vis det, og
+foreslå `/forvaltning:oppdater` før arbeidet fortsetter.
 
 ## Personen
 
@@ -58,14 +62,14 @@ Svaret styrer hvor mye som forklares. Den som ikke kan noe, får hvert steg fork
 gangen; den som kan, får kommandoene. Forklar et nytt begrep første gang det brukes, med ett avsnitt: repoet, PR-en,
 sandkassen, maskinklienten, hvelvet.
 
-## Slik snakker du med personen
+## Det skillene har felles
 
-- **Det ene neste steget først.** Si hva neste steg er, og gjør det du kan av det før du skriver.
-- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis (under).
-- **Ett spørsmål om gangen:** det som stopper neste steg. Resten tas når det trengs.
-- **Resten bare når personen spør:** det som er grønt, de åpne spørsmålene, det du gjorde underveis, og veiene du ikke
-  valgte.
-- **Trappa vises i sin helhet første gang i økta.** Etterpå vises bare det som er endret.
+`${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md` har tre ting som gjelder hele oppsettet. Les det før første steg:
+
+- **«Slik snakker du med personen»:** det ene neste steget først, og ett spørsmål om gangen.
+- **«Pluginene»:** en plugin installeres og tas i bruk i den samme økta, uten omstart.
+- **«Etableringen»:** det oppsettet skriver, går på én grein med én PR, som agenten merger selv når den gir fra seg
+  til personen. Se etter en åpen etablering før første steg.
 
 ## Menneskestegene
 
@@ -73,32 +77,6 @@ Agenten gjør alt den har en kanal til: kommandoene, filene, nettleseren med per
 menneske gjør, og hvordan et menneskesteg gis, står i README-en til `solution`, under «Løkka»: agenten forbereder alt
 først, og ber så om bare det personen må gjøre. Hvordan en hemmelighet håndteres, står i
 `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet».
-
-## Pluginene
-
-En plugin oppsettet trenger, installerer og slår agenten på selv, i den samme endringen som det som trenger den:
-
-```bash
-claude plugin install <plugin>@neo-forvaltning --scope project
-```
-
-Kommandoen installerer pluginen og skriver den under `enabledPlugins` i `.claude/settings.json`. Ingen omstart trengs
-for å gå videre: trappa og skriptene leser den nye pluginen med en gang. Skillen og oppskriften leser agenten som
-filer fra installasjonen, og skriptene kjører den derfra. Stien er `installPath` i `claude plugin list --json`:
-`<installPath>/skills/<skill>/SKILL.md`, `<installPath>/docs/` og `<installPath>/scripts/`.
-
-Skråstrek-kommandoene og hookene til en ny plugin lastes først med `/reload-plugins`, eller neste gang Claude Code
-startes. Si det på én linje når oppsettet er ferdig, ikke som et steg på veien.
-
-## Endringene under oppsettet
-
-Det oppsettet skriver i repoet, samles i én PR, etablerings-PR-en: `kunde.yaml`, config-fila, pluginene som slås på,
-klient-ID-ene og verdiene som leses tilbake fra systemene, kildene fra intervjuet, og bevisene i `hos-kunden.md`. Ikke
-én PR per verdi. Agenten pusher underveis, og merger PR-en selv når sjekken er grønn.
-
-Kunden avgjør om det skal være strengere, og start spør ikke om det. Hvem som godkjenner hva når kunden har valgt det,
-står i README-en til `solution`, under «Løkka». Etablerings-PR-en har ingen endringer i løsningene, så bare en
-godkjenning GitHub krever, stopper den: da ber agenten om godkjenningen, og merger når den er gitt.
 
 ## Trinnene
 
@@ -154,7 +132,7 @@ org-en (`gh api orgs/<org> --hostname <verten>` sier det, eller et forsøk):
   som PR. Sjekken er at `origin` svarer: `git ls-remote origin`.
 
 **Agenten fortsetter i den samme økta,** med repoet som arbeidsmappe for kommandoene (`cd <repo> && …`), og leser
-`CLAUDE.md` i repoet selv. Pluginene repoet trenger, installerer den slik [Pluginene](#pluginene) sier. Innstillingene
+`CLAUDE.md` i repoet selv. Pluginene repoet trenger, installerer den slik «Pluginene» i `oppsettet.md` sier. Innstillingene
 i repoet (`CLAUDE.md`, `.mcp.json` og pluginene) lastes av seg selv først når Claude Code startes i repoet: si på én
 linje, når oppsettet er ferdig, at neste økt startes med `claude` i `<repo>`.
 
@@ -163,14 +141,14 @@ Så intervjuet (under), og det som skrives fra det:
 - **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `godkjenner`, `forvalter`, og versjonene under
   `verktoy` (malen fra `VERSION`, og `forvaltning`).
 - **Godkjenningen** er kundens: om noen godkjenner før merge, hvem, og hvordan (regler for `main`, CODEOWNERS eller
-  annet), følger kundens rutiner, se [Endringene under oppsettet](#endringene-under-oppsettet). `godkjenner` i
+  annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `godkjenner` i
   `kunde.yaml` fylles ut når kunden har sagt hvem det er, og står ellers tom.
-- **Pluginene som skal på,** installert slik [Pluginene](#pluginene) sier. `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med personens egen
+- **Pluginene som skal på,** installert slik «Pluginene» i `oppsettet.md` sier. `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med personens egen
   innlogging: bare når kunden vil det, og `data` leser personopplysninger. Pluginen for et system (`altinn`, `entra`,
   `documaster` …) når løsningene bruker systemet.
 
-Commit på en gren og åpne etablerings-PR-en. Den er også den første PR-en personen ser: forklar hva den er, med ett
-avsnitt.
+Commit på greina `etablering`, og åpne PR-en slik «Etableringen» i `oppsettet.md` sier. Den er også den første PR-en
+personen ser: forklar hva den er, med ett avsnitt.
 
 ### 4. Maskinklienten og nøklene
 
@@ -197,11 +175,12 @@ hemmeligheten slik `hvelvet.md` sier:
    «Type» er «System» (det andre valget er «App»), «Navn» er `forvaltning-<repo>`, og under «Scopes» krysses
    handlingene av, rad for rad, slik tabellen under sier. Agenten trykker ikke «Opprett klient».
 2. **Agenten starter kommandoen** som legger hemmeligheten i hvelvet (`neo--sandkasse-klient`), så den står og venter.
-3. **Personen får tre handlinger:** trykk «Opprett klient», lim hemmeligheten inn i terminalen (Neo viser den under
-   «Kopier hemmeligheten nå»), og last siden inn på nytt. Hemmeligheten står på siden til den lastes inn på nytt. Det
-   personen trykker, er ja-et; forklar med én setning hva klienten er, i den samme meldingen.
-4. **Agenten leser klient-ID-en** av lista under «Klienter» når personen har sagt fra, og skriver den i config-fila.
-   Klient-ID-en er ikke en hemmelighet.
+3. **Personen får to handlinger:** trykk «Opprett klient», og lim hemmeligheten inn i terminalen (Neo viser den under
+   «Kopier hemmeligheten nå»). Det personen trykker, er ja-et; forklar med én setning hva klienten er, i den samme
+   meldingen.
+4. **Agenten går til siden på nytt** når personen har sagt fra, før den leser noe: Neo viser hemmeligheten til siden
+   lastes inn på nytt. Så leser den klient-ID-en av lista under «Klienter», og skriver den i config-fila. Klient-ID-en
+   er ikke en hemmelighet. At hemmeligheten står i hvelvet, viser trappa.
 
 Skjemaet viser scopene med norske navn: én rad per ressurs, med en avkrysning per handling. Det tekniske navnet er
 `<ressurs>:<handling>`, og står i id-en til avkrysningen (`machine-client-scope-workflow:read`).
@@ -262,7 +241,7 @@ er, regnes ut av det som er i bruk (pekerne i `oppsett/`, og `neo.iBruk` i confi
 mappene i `integrasjoner/`, pluginene som er på, og manifestene deres. Oppsettet gjøres med `/forvaltning:integrasjoner`:
 tilgangen sjekkes først, agenten gjør stegene i systemene selv, menneskestegene gis ferdig forberedt, og hvert steg
 verifiseres før det neste. Den kan kjøres igjen, og fortsetter der den stoppet. Mangler pluginen for et system,
-installerer agenten den slik [Pluginene](#pluginene) sier, og fortsetter i den samme økta.
+installerer agenten den slik «Pluginene» i `oppsettet.md` sier, og fortsetter i den samme økta.
 
 ## Intervjuet
 
@@ -295,8 +274,8 @@ Når trappa er grønn:
 2. **Forklar det på vanlig norsk:** det kommunen har i Neo i dag. Sakstypene og hva de er til, flytene og hva som
    starter dem, veiviserne og malene, og det som mangler eller står tomt. Bruk kommunens egne ord fra intervjuet, og
    knytt det til målet personen ga.
-3. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn, og merg etablerings-PR-en slik
-   [Endringene under oppsettet](#endringene-under-oppsettet) sier.
+3. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Når PR-en med etableringen merges,
+   står i `oppsettet.md`.
 
 ## Veivalget
 
@@ -317,6 +296,6 @@ eller en løsning fra før, er veien valgt; vis den, og spør om personen vil fo
 - **Ingen hemmeligheter i noen fil eller i samtalen.** Nøklene ligger bare i hvelvet, med faste navn, og et menneske
   legger dem inn.
 - **Endre bare det som mangler.** Finnes en verdi, spør før den byttes.
-- **Én ting om gangen,** slik [Slik snakker du med personen](#slik-snakker-du-med-personen) sier.
+- **Én ting om gangen,** slik «Slik snakker du med personen» i `oppsettet.md` sier.
 - **Ingen omstart for å gå videre med oppsettet.** Bare MCP-koblingen trenger den.
 - **Ingen research før veivalget.**

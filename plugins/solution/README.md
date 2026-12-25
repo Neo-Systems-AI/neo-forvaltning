@@ -29,7 +29,7 @@ og rettingene, og en ny runde, til en runde er ren.
 | 04 | `solution:04-write-specification` | Hva møter saksbehandleren, steg for steg, og hvilke valg former resten? | Kravene, forståelsen og datakartet → spesifikasjonen i `design/`, med veiviseren først, og det felles i `felles/` | Det bare kunden kan avgjøre |
 | 05 | `solution:05-write-tests` | Hvordan prøver vi det? | → testcasene, testplanen og personaene, før konfigen | — |
 | 06 | `solution:06-build-config` | Hvordan ser konfigen ut? | Spesifikasjonen, testplanen og mønstrene → `oppsett/` i roten, i rekkefølgen Neo gir, og `blir` på kravene | — |
-| 07 | `forvaltning:plan`, så `forvaltning:gjennomfor` | Er konfigversjonen i sandkassen? | `oppsett/` → planen fra Neo → fil for fil i sandkassen, og snapshotet etterpå (`forvaltning:snapshot`) | Godkjenningen når endringen merges |
+| 07 | `forvaltning:plan`, så `forvaltning:gjennomfor` | Er konfigversjonen i sandkassen? | `oppsett/` → planen fra Neo → fil for fil i sandkassen, og snapshotet etterpå (`forvaltning:snapshot`) | Godkjenningen når endringen merges, når kunden har en godkjenner |
 | 08 | `solution:08-prepare-test-run` | Er runden klar? | Konfigversjonen og testplanen → nullpunktet i endringens resultater | Menneskestegene |
 | 09 | `solution:09-run-ui-test` | Holder det i UI? | → en seksjon i resultatene, funnene i funnlista, og opptakene når runden er ren | Observasjonene |
 | 10 | `solution:10-triage-findings` | Hva retter vi, og hvor? | Funnene → rettet i konfigen (tilbake til 06), et valg for kunden, eller et ønske til Neo | Valgene, og om akseptkriteriet holder |
@@ -68,10 +68,13 @@ kunden tar dem i bruk fra katalogen.
 - **Det som testes, er en konfigversjon:** commiten som er gjennomført i sandkassen. Sandkassen er kundens testrigg; det
   finnes ingen annen. Under løkka gjennomfører agenten fra endringens gren, og merger når en runde er ren. `main` er det
   som gjelder.
-- **Kunden avgjør styringen.** Agenten merger selv når sjekken er grønn. Har kunden valgt en godkjenner (`godkjenner`
-  i `kunde.yaml`), godkjenner hen endringene i løsningene, altså `oppsett/` med planen, før merge. Krever GitHub en
-  godkjenning (`gh pr view <nr> --json reviewDecision` gir `REVIEW_REQUIRED`), ber agenten om den. Agenten legger ikke
-  på mer styring enn kunden har valgt, og spør ikke om det. Hvordan kunden skrur til, står i README-en i kunderepoet,
+- **Kunden avgjør styringen.** Agenten merger selv når sjekken er grønn. Har kunden en godkjenner (`godkjenner` i
+  `kunde.yaml` er fylt ut), godkjenner hen endringene i `oppsett/`, med planen, før merge: agenten ber om det, og
+  godkjenningen er gitt når PR-en har en godkjennende review fra `godkjenner.github`
+  (`gh pr view <nr> --json reviews`). Krever GitHub en godkjenning (`gh pr view <nr> --json reviewDecision` gir
+  `REVIEW_REQUIRED`), ber agenten om den. En tom `godkjenner` er et gyldig valg: agenten legger ikke på mer styring enn
+  kunden har valgt, spør ikke om det, og ber aldri en kunde uten godkjenner om å skaffe en. Der en tekst sier
+  «godkjenningen», gjelder den når kunden har en godkjenner. Hvordan kunden skrur til, står i README-en i kunderepoet,
   under «Godkjenningen».
 - **Signalene er like mye verdt:** det personen sier og gjør, ført ordrett; det skjermen viser; og det Neo gjør i
   bakgrunnen. Agenten har sin egen menneskelinse, og personen ser opptakene når det passer.

@@ -27,9 +27,8 @@ navnet den har i CI. Bare navn. Exit 1 når en påkrevd nøkkel mangler, 2 når 
 ## Legg inn det som mangler
 
 **Personen limer inn verdiene, med sin egen innlogging i `az`.** Steget gis slik et menneskesteg gis (README-en til
-`solution`, under «Løkka»): agenten starter kommandoen i en terminal personen ser, så den står og venter på verdien,
-og ber personen lime inn. Har agenten ingen slik terminal, gir den kommandoen, klar til å limes inn i en egen
-terminal. Kommandoen har den absolutte stien til skriptet, slik sjekken over og trappa skriver den ut:
+`solution`, under «Løkka»): agenten starter kommandoen så den står og venter på verdien, og ber personen lime inn.
+Kommandoen har den absolutte stien til skriptet, slik sjekken over og trappa skriver den ut:
 
 ```bash
 node "/<stien til pluginen>/scripts/nokler.mjs" fyll
@@ -41,7 +40,8 @@ byttes. Når en plugin kommer til senere, kjøres `fyll` igjen.
 
 Når et system viser hemmeligheten i et skjermbilde (Fiks, Entra ID, SCIM-tokenet i Neo), gjelder regelen i
 `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet»: agenten forbereder steget,
-personen gjør det, og agenten ser verken på skjermen eller i terminalen før personen sier at den er lagret.
+personen gjør det, og agenten ser ikke på skjermen før personen sier at den er lagret, og aldri i terminalen. At
+verdien står i hvelvet, viser sjekken over.
 
 ## Regler
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.6.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.7.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7656,7 +7656,7 @@ function readKunde(root) {
   if (!TYPER.includes(y.type)) f.push({ check: "kunde", file, message: `type m\xE5 v\xE6re ${TYPER.join(" eller ")}. Sett type: kunde for \xE9n kommune eller virksomhet, type: standard for standardl\xF8sninger` });
   for (const k of ["kunde", "godkjenner", "forvalter"]) {
     if (!isMap(y[k])) f.push({ check: "kunde", file, message: `${k} mangler. Legg det inn i kunde.yaml, slik malen viser` });
-    else if (!text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
+    else if (k !== "godkjenner" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
   return { type: TYPER.includes(y.type) ? y.type : void 0, data: y, findings: f };
@@ -8317,7 +8317,7 @@ function render(root) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.6.0";
+  if (true) return "4.7.0";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;
