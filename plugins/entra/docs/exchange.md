@@ -20,6 +20,9 @@ Lag en app i Entra ID, kun for egen organisasjon (single tenant).
 
 Ferdig når appen finnes, og kunden har klient-ID-en og objekt-ID-en til tjenesteprinsipalen. Exchange trenger begge.
 
+- **Leser tilbake:** klient-ID-en til `entra.exchange.clientId`.
+- **Verifiseres:** agenten åpner appen i Entra og leser klient-ID-en og objekt-ID-en (`ui`).
+
 ### Gi appen tillatelsene
 
 Gi appen de delegerte e-posttillatelsene forvalteren oppgir, og gi administratorsamtykke.
@@ -33,9 +36,12 @@ Ferdig når samtykket er gitt, og appen ikke har noen e-posttillatelse som appli
 ### Lag client secret
 
 Lag én client secret på appen. Legg den i hvelvet som `exchange--client-secret`, og sett utløpsdatoen på hemmeligheten
-i hvelvet.
+i hvelvet. Agenten fører personen til knappen og stopper før verdien vises; personen legger den rett i hvelvet med
+`nokler.mjs sett exchange--client-secret`.
 
-Ferdig når hemmeligheten og utløpsdatoen står i hvelvet, sammen med `exchange--client-id`.
+Ferdig når hemmeligheten og utløpsdatoen står i hvelvet, og klient-ID-en står i config-fila.
+
+- **Verifiseres:** `nokler.mjs` viser navnet i hvelvet (`api`). At den virker, viser integrasjonen i Neo.
 
 ### Lag de felles postboksene
 
@@ -65,14 +71,14 @@ Når forvalteren har koblet postboksene til i Neo:
 
 Ferdig når bare den første kommer inn i innboksen i Neo, med avsender, emne, tekst og vedlegg.
 
-## Det som legges i hvelvet
+## Verdiene
 
-| Navn | Verdien |
-|---|---|
-| `exchange--client-id` | Application (client) ID til appen |
-| `exchange--client-secret` | Client secret, med utløpsdato |
+| Verdien | Hvor | Hemmelig |
+|---|---|---|
+| Application (client) ID til appen | `entra.exchange.clientId` | Nei |
+| Client secret, med utløpsdato | `exchange--client-secret` i hvelvet | Ja |
 
-Tenant-ID-en er `entra--tenant-id`, se [Entra ID](entra.md#det-som-legges-i-hvelvet).
+Tenant-ID-en står i `entra.tenantId`, se [Entra ID](entra.md#verdiene).
 
 ## Det forvalteren gjør i Neo
 

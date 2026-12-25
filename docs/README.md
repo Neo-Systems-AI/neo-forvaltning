@@ -10,13 +10,16 @@ beslutningstabellene. Det som kan sjekkes maskinelt, sjekker `scripts/rules.mjs`
 
 ## Integrasjonene
 
-Slik settes hvert system opp for Neo. Oppskriften er lik for alle kunder. Hver av dem sier hva kunden gjør i sitt eget
-system og i hvilken rekkefølge, når det er ferdig, hva som legges i hvelvet, hva forvalteren gjør i Neo, og hvordan
-det prøves. Hvor langt én kunde er kommet, står i kundens eget repo (`integrasjoner/<system>/`), ikke her.
+Slik settes hvert system opp for Neo. Oppskriften er lik for alle kunder. Hver av dem sier hvordan tilgangen sjekkes før
+noe bygges, og per steg hvem som gjør det (agenten i nettleseren med brukerens innlogging, agenten med API, eller et
+menneske og hvorfor), siden i test og produksjon, hva som fylles ut og leses tilbake, når det er ferdig, og hvordan det
+verifiseres. Så verdiene (de som ikke er hemmelige, i config-fila, og hemmelighetene i hvelvet), det som gjøres i Neo,
+og hvordan det prøves. Skillen `forvaltning:integrasjoner` går gjennom stegene. Hvor langt én kunde er kommet, står i
+kundens eget repo (`integrasjoner/<system>/hos-kunden.md`, med beviset per steg), ikke her.
 
 | System | Hva det er | Hva Neo bruker det til | Må kunden gjøre noe? |
 |---|---|---|---|
-| [Hvelvet](../plugins/forvaltning/docs/hvelvet.md) | Azure Key Vault | Kanalen for hemmeligheter og ID-er mellom kunden og forvalteren | Ja, først av alt |
+| [Hvelvet](../plugins/forvaltning/docs/hvelvet.md) | Azure Key Vault | Kanalen for hemmelighetene mellom kunden og forvalteren | Ja, først av alt |
 | [Entra ID](../plugins/entra/docs/entra.md) | Microsofts katalog for brukere og grupper | Innlogging (SSO) og brukerne, rollene og tilgangsgruppene (SCIM) | Ja |
 | [Exchange Online](../plugins/entra/docs/exchange.md) | Microsofts e-post | Felles postbokser inn i innboksen, og sending fra dem | Ja, når Neo skal lese e-post |
 | [Documaster](../plugins/documaster/docs/documaster.md) | Arkivsystem (Noark 5) | Arkivering i bakgrunnen og søk, visning og arkivering for saksbehandlerne | Ja, når kunden arkiverer i Documaster |
@@ -34,13 +37,17 @@ det prøves. Hvor langt én kunde er kommet, står i kundens eget repo (`integra
   regnes fra signeringen.
 - **Maskinporten før Altinn, KS Fiks og Kontakt- og reservasjonsregisteret.** De tre bruker hver sin
   Maskinporten-klient.
-- **Prøv ett ledd før det neste slås på,** for eksempel innloggingen før brukerprovisjoneringen.
+- **Tilgangen før bygget.** Hver oppskrift sier hvordan tilgangen sjekkes med systemets eget svar. Et scope som står i
+  en liste, er ikke gitt.
+- **Prøv ett ledd før det neste slås på,** for eksempel innloggingen før brukerprovisjoneringen. Hvert steg
+  verifiseres før det neste.
 
 ### Hvem gjør hva
 
-Kunden eier sin egen systemadministrasjon. Oppskriftene sier hva kunden gjør, hvor og i hvilken rekkefølge, og når det
-er ferdig. Kunden velger selv verktøyet. Forvalteren setter opp Neo, henter verdiene fra hvelvet og prøver
-tilkoblingene.
+Kunden eier sin egen systemadministrasjon, og alt lages i kundens navn. Agenten gjør stegene i kundens systemer i
+nettleseren med brukerens egen innlogging, eller med API der det finnes. Et menneske gjør det som krever en ekte
+identitet, en hemmelighet eller et ja, ferdig forberedt. Integrasjonene i Neo lager agenten i Neo-UI med brukerens
+innlogging, og prøver dem med «Verifiser».
 
 Oppskriftene spør ikke om det Neo henter selv, eller om valg som legges inn i Neo, som appene i Altinn-organisasjonen,
 meldingstjenestene, forsendelsestypene, postboksene og standard avsender. De valgene tas i arbeidsmøtene.

@@ -8,6 +8,29 @@ tjenesteeier, gi Altinn-klienten scopene og ha appene i sin egen organisasjon.
 
 Altinn bruker kundens Altinn-klient i [Maskinporten](../../maskinporten/docs/maskinporten.md). Lag den først.
 
+## Hvem gjør hva
+
+Agenten gjør stegene i Altinn Studio og i tilgangsstyringen i nettleseren, med brukerens innlogging, og leser appene og
+klienten med `/altinn:api`. Et menneske logger inn, og gjør det som krever en ekte identitet. Identiteten for Altinn
+Studio og for Altinn eller Ansattporten, og organisasjonen den handler for, står i personaene i `test/personaer/`
+(`altinn-studio`, `altinn`, `ansattporten`).
+
+| Siden | Test (tt02) | Produksjon |
+|---|---|---|
+| Altinn Studio, organisasjonen og appene | <https://altinn.studio> | <https://altinn.studio> |
+| Tilgangsstyringen i Altinn | <https://tt02.altinn.no> | <https://www.altinn.no> |
+| Appen | `https://<org>.apps.tt02.altinn.no/<org>/<app>/` | `https://<org>.apps.altinn.no/<org>/<app>/` |
+
+## Tilgangen
+
+Sjekkes før en app bygges eller flyttes, med svaret fra Altinn og Maskinporten selv.
+
+| Tilgangen | Sjekken | Mangler den |
+|---|---|---|
+| Kunden er tjenesteeier | Organisasjonen finnes i Altinn Studio: `https://altinn.studio/repos/api/v1/orgs/<org>` svarer 200 | [Bli tjenesteeier](#bli-tjenesteeier-i-altinn) |
+| Altinn-klienten får tjenesteeier-scopene | `/maskinporten:api token altinn` innvilger scopene under. `invalid_scope` betyr at tilgangen ikke er gitt | [Legg scopene på](#legg-scopene-på-altinn-klienten), eller be Digdir om tilgangen |
+| Det appen henter fra registrene (for eksempel Folkeregisteret i forhåndsutfyllingen) | Agenten åpner innstillingen i Altinn Studio med innloggingen i personaen, og ser at tilgangen er gitt organisasjonen, ikke bare listet. «Tilgang mangler» betyr at den ikke er gitt | Be eieren av registeret om tilgangen før appen bygges med den |
+
 ## Oppgavene
 
 ### Bli tjenesteeier i Altinn
@@ -15,7 +38,10 @@ Altinn bruker kundens Altinn-klient i [Maskinporten](../../maskinporten/docs/mas
 Kunden er tjenesteeier, med en organisasjon i Altinn Studio. Er kunden ikke det, følg Digdirs veiledning «Bli
 tjenesteeier i Altinn». Dette har egen behandlingstid hos Digdir. Start med en gang.
 
-Ferdig når kunden har en organisasjon i Altinn Studio.
+- **Hvem:** et menneske hos kunden, overfor Digdir.
+- **Leser tilbake:** akronymet til organisasjonen til `altinn.org`.
+- **Ferdig når** kunden har en organisasjon i Altinn Studio.
+- **Verifiseres:** `https://altinn.studio/repos/api/v1/orgs/<org>` svarer med organisasjonen (`api`).
 
 ### Legg scopene på Altinn-klienten
 
@@ -26,7 +52,12 @@ Legg disse på Altinn-klienten i Maskinporten, i test og produksjon:
 - `altinn:serviceowner/events`
 - `altinn:events.subscribe`
 
-Ferdig når «Hent status» i Neo viser at scopene er på klienten.
+Slik gjøres det:
+
+- **Hvem:** agenten i Samarbeidsportalen, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#legg-scopene-på-klienten) sier.
+- **Fyller ut:** scopene fra `maskinporten.klienter.altinn.scopes`. Klienten Altinn bruker, står i `altinn.klient`.
+- **Ferdig når** «Hent status» i Neo viser at scopene er på klienten.
+- **Verifiseres:** `/altinn:api token` viser scopene i tokenet (`api`), og «Hent status» i Neo (`ui`).
 
 ### Gjør klar til å sende vedtak og meldinger
 
@@ -35,7 +66,10 @@ Bare når prosessene sender vedtak eller meldinger i Altinn:
 1. Legg også `altinn:serviceowner` og `altinn:correspondence.write` på Altinn-klienten.
 2. Lag en meldingstjeneste i Ressursregisteret, med kunden som kompetent myndighet.
 
-Ferdig når scopene er på klienten, og meldingstjenesten finnes i Ressursregisteret.
+- **Hvem:** agenten, i Samarbeidsportalen og under Ressurser i Altinn Studio, med brukerens innlogging.
+- **Ferdig når** scopene er på klienten, og meldingstjenesten finnes i Ressursregisteret.
+- **Verifiseres:** `/altinn:api token` viser de to scopene (`api`). Agenten åpner ressursen i Altinn Studio og leser at
+  den er publisert i miljøet, med kunden som kompetent myndighet (`ui`).
 
 ### Flytt appene inn i kundens organisasjon
 
@@ -46,32 +80,51 @@ Appene forvalteren har laget, må inn i kundens organisasjon i Altinn Studio. Ve
 - **Kunden kloner appen selv** fra forvalterens organisasjon. Appene i en offentlig organisasjon kan klones uten
   innlogging.
 
-En app får ny ID i kundens organisasjon. Det som peker på den i Neo, må pekes om.
+En app får ny ID i kundens organisasjon. Det som peker på den i Neo, må pekes om. Slik gjøres det:
 
-Ferdig når hver app ligger i kundens organisasjon.
+- **Hvem:** agenten med «Lag kopi» i Altinn Studio, med innloggingen til et medlem av kundens organisasjon.
+- **Leser tilbake:** appene til `altinn.apps`, som `<org>/<app>`.
+- **Ferdig når** hver app ligger i kundens organisasjon.
+- **Verifiseres:** `https://altinn.studio/repos/api/v1/orgs/<org>/repos` lister appene (`api`).
 
 ### Gi organisasjonen tilgang til innsendingene
 
 Hver app gir kundens organisasjon tilgang til innsendingene i tilgangspolicyen (`[ORG]`).
 
-Ferdig når tilgangspolicyen i hver app har regelen.
+- **Hvem:** agenten, i appens `policy.xml`.
+- **Ferdig når** tilgangspolicyen i hver app har regelen.
+- **Verifiseres:** `check-app.mjs <app-rot>` i pluginen er grønn (`api`).
 
 ### Publiser appene
 
 Publiser hver app i tt02, og i produksjon før produksjonsstart.
 
-Ferdig når hver app svarer i tt02, og i produksjon når den skal i drift.
+- **Hvem:** agenten, med «Publiser» i Altinn Studio og brukerens innlogging.
+- **Ferdig når** hver app svarer i tt02, og i produksjon når den skal i drift.
+- **Verifiseres:** `check-deployed.mjs` i pluginen viser at det som kjører, er klonen (`api`), og `/altinn:api appmeta
+  --app <org>/<app>` svarer (`api`).
 
-## Det som legges i hvelvet
+## Verdiene
 
-Klient-ID-ene til Altinn-klienten, se [Maskinporten](../../maskinporten/docs/maskinporten.md#det-som-legges-i-hvelvet):
-`maskinporten--altinn-test-client-id` og `maskinporten--altinn-prod-client-id`.
+| Verdien | Hvor | Hemmelig |
+|---|---|---|
+| Miljøet lese-kallene går mot (`tt02` eller `produksjon`) | `altinn.miljo` | Nei |
+| Klienten i Maskinporten | `altinn.klient` (et navn under `maskinporten.klienter`) | Nei |
+| Akronymet til tjenesteeieren | `altinn.org` | Nei |
+| Appene, som `<org>/<app>` | `altinn.apps` | Nei |
+| Klient-ID-en og scopene til Altinn-klienten | `maskinporten.klienter.altinn`, se [Maskinporten](../../maskinporten/docs/maskinporten.md#verdiene) | Nei |
+| Subscription-nøkkelen, når kunden har fått en fra Altinn | `altinn--subscription-key` i hvelvet | Ja |
 
-## Det forvalteren gjør i Neo
+## I Neo
 
-1. Registrerer Altinn-klienten i Neo, se [Maskinporten](../../maskinporten/docs/maskinporten.md#det-forvalteren-gjør-i-neo).
-2. Peker det som viste til appene i forvalterens organisasjon, om til appene i kundens organisasjon.
+Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonene godtar ikke maskinklienten.
+
+1. Registrerer Altinn-klienten i Neo, se [Maskinporten](../../maskinporten/docs/maskinporten.md#i-neo).
+2. Lager integrasjonen med typen og navnet pekeren i `oppsett/` har.
+3. Peker det som viste til appene i forvalterens organisasjon, om til appene i kundens organisasjon.
+4. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
 
 ## Slik prøves det
 
-Ferdig når Neo viser appene i kundens organisasjon, og hver app svarer.
+Ferdig når Neo viser appene i kundens organisasjon, «Verifiser» er grønn, og hver app svarer. Er «Verifiser» rød
+mens `/altinn:api token` og `appmeta` svarer, er feilen i Neo: før den som et funn til forvalteren.

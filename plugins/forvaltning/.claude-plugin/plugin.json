@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "forvaltning",
-  "version": "0.10.0",
-  "description": "Oppsettet i Neo som filer, og repoet det står i: starten fra null til et repo som virker, guidet, med trappa som tilstand (verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen, kildene og systemene), intervjuet som kilde og veivalget, config-fila for alle pluginene, snapshot, plan og gjennomføring i sandkassen med skript mot Neo sitt API, hemmelighetene fra kundens hvelv (bare navn, aldri verdier), sjekken av repoet som malens CI henter i en låst versjon, og oppdateringen av repoet og pluginene: en dytt ved starten av økta når repoet er bak, og endringene i malen tatt inn per fil i én PR.",
+  "version": "0.11.0",
+  "description": "Oppsettet i Neo som filer, og repoet det står i: starten fra null til et repo som virker, guidet, med trappa som tilstand (verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen, kildene og systemene), intervjuet som kilde og veivalget, config-fila for alle pluginene, snapshot, plan og gjennomføring i sandkassen med skript mot Neo sitt API, oppsettet av integrasjonene trinn for trinn med tilgangen sjekket først og hvert steg verifisert, hemmelighetene fra kundens hvelv (bare navn, aldri verdier), sjekken av repoet som malens CI henter i en låst versjon, og oppdateringen av repoet og pluginene: en dytt ved starten av økta når repoet er bak, og endringene i malen tatt inn per fil i én PR.",
   "author": {
     "name": "Neo Systems AS",
     "url": "https://github.com/Neo-Systems-AI"

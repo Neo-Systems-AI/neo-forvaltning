@@ -85,6 +85,12 @@ kunden tar dem i bruk fra katalogen.
   skal kjøres, lenken rett til siden, verdiene som skal inn, og hvordan det sjekkes at det er gjort. Har agenten tilgang
   til ressursen, lager den resten selv. Imens fortsetter den med det som ikke venter på steget, så brukeren aldri stopper
   løkka. Før et steg gis til brukeren, prøver agenten kanalene sine.
+- **Hvert steg verifiseres rett etter, ett om gangen.** Både agentens og menneskets steg har «Ferdig når», og en
+  verifisering før neste steg. Agenten verifiserer selv der den kan: med et API eller en kommando i pluginen for
+  systemet, eller ved å lese siden i nettleseren. Går ikke det, sier agenten nøyaktig hva brukeren skal se på, og hvor,
+  og fører svaret. Beviset (hva som ble sjekket, når og hvordan) står der statusen står, for eksempel i
+  `integrasjoner/<system>/hos-kunden.md`. Et steg står ikke som ferdig uten verifisering, og et steg som ikke kan
+  verifiseres, sier det.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 

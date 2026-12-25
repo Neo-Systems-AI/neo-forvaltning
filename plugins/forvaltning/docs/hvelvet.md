@@ -1,17 +1,20 @@
 # Hvelvet
 
-Azure Key Vault er kanalen for verdiene mellom kunden og forvalteren. Hemmeligheter og ID-er legges i hvelvet i det
-øyeblikket de lages. Ingen verdi går på e-post, i en chat eller i et dokument.
+Azure Key Vault er kanalen for hemmelighetene mellom kunden og forvalteren. En hemmelighet legges i hvelvet i det
+øyeblikket den lages, av mennesket som ser den. Ingen hemmelighet går på e-post, i en chat eller i et dokument.
+Verdiene som ikke er hemmelige (klient-ID-er, integrasjons-ID-er, scopes, roller, adresser), står i systemets del av
+`.claude/neo.config.json`, der oppskriften for systemet sier.
 
 Verdien ligger i hvelvet til den som eier den: kundens hvelv for kundens systemer, og forvalterens hvelv for
 testorganisasjonene og testidentitetene forvalteren bygger med.
 
 ## Slik virker det
 
-- **Kunden legger verdien i hvelvet** under navnet oppskriften oppgir, i formen `<system>--<navn>`, for eksempel
-  `entra--sso-client-secret`.
-- **Neo får verdien på én av to måter.** Kunden legger den inn selv under integrasjonene i Neo og tester tilkoblingen
-  der, eller forvalteren henter den fra hvelvet og gjør det.
+- **Mennesket legger hemmeligheten i hvelvet** under navnet oppskriften oppgir, i formen `<system>--<navn>`, for
+  eksempel `entra--sso-client-secret`. Agenten fører personen fram til der systemet viser verdien, og gir kommandoen
+  som legger den rett i hvelvet. Agenten ser aldri verdien.
+- **Neo får hemmeligheten** ved at personen limer den inn i feltet under integrasjonen i Neo. Agenten fyller ut resten
+  fra config-fila og trykker «Verifiser».
 - **Kopien i hvelvet** brukes når noe skal byttes, settes opp på nytt eller feilsøkes.
 - **Utløpsdatoen settes på hemmeligheten i hvelvet,** ikke i et dokument. Da ser begge parter når den må byttes.
 - **Repoet sier bare hvilket hvelv.** Verdien står aldri i en fil. Se [Nøklene i repoet](#nøklene-i-repoet).
@@ -63,10 +66,14 @@ Ferdig når forvalteren har lest og lagt inn en verdi i hvelvet.
 
 ## Navnene
 
+Bare hemmelighetene står i hvelvet. Hvor resten står i config-fila, sier tabellen «Verdiene» i hver oppskrift.
+
 | Navn | System |
 |---|---|
-| `entra--tenant-id`, `entra--sso-client-id`, `entra--sso-client-secret`, `entra--domene`, `entra--scim-token` | [Entra ID](../../entra/docs/entra.md#det-som-legges-i-hvelvet) |
-| `exchange--client-id`, `exchange--client-secret` | [Exchange Online](../../entra/docs/exchange.md#det-som-legges-i-hvelvet) |
-| `documaster--api-url`, `documaster--client-id`, `documaster--client-secret`, `documaster--scope` | [Documaster](../../documaster/docs/documaster.md#det-som-legges-i-hvelvet) |
-| `maskinporten--<integrasjon>-test-client-id`, `maskinporten--<integrasjon>-prod-client-id` | [Maskinporten](../../maskinporten/docs/maskinporten.md#det-som-legges-i-hvelvet) |
-| `fiks--integrasjon-id`, `fiks--integrasjon-passord`, `fiks--svarut-konto-ider`, `fiks--folkeregister-rolle-id`, `fiks--svarinn-mottakersystem-id`, `fiks--svarinn-passord`, `fiks--svarinn-sertifikat` | [KS Fiks](../../fiks/docs/fiks.md#det-som-legges-i-hvelvet) |
+| `neo--sandkasse-klient` | Maskinklienten i sandkassen |
+| `entra--sso-client-secret`, `entra--scim-token` | [Entra ID](../../entra/docs/entra.md#verdiene) |
+| `exchange--client-secret` | [Exchange Online](../../entra/docs/exchange.md#verdiene) |
+| `documaster--client-secret` | [Documaster](../../documaster/docs/documaster.md#verdiene) |
+| `maskinporten--<klient>-nokkel` | [Maskinporten](../../maskinporten/docs/maskinporten.md#verdiene) |
+| `fiks--integrasjon-passord`, `fiks--svarinn-passord` | [KS Fiks](../../fiks/docs/fiks.md#verdiene) |
+| `altinn--subscription-key` | [Altinn](../../altinn/docs/altinn.md#verdiene) |

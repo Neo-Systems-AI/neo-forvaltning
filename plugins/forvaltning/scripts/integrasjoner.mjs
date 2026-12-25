@@ -167,7 +167,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       else
         for (const k of nokler) {
           if (keyNames.has(k.nokkel)) add(`nøkkel ${iHvelvet(data, k.nokkel)}`, OK);
-          else if (k.valgfri) add(`nøkkel ${iHvelvet(data, k.nokkel)} (valgfri)`, OK);
+          else if (k.valgfri) add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (valgfri for pluginen; legg den inn når systemet lager den)`, OK);
           else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Et menneske legger den inn i en egen terminal med kommandoen fra /forvaltning:nokler, uten at verdien vises");
         }
     }

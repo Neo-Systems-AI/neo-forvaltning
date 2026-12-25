@@ -10,36 +10,74 @@ brukt på to måter:
 Neo støtter også to app-registreringer, og Documasters egen innlogging. Da lager Documaster klientene. Oppskriften
 under gjelder én registrering i kundens Entra ID.
 
+## Hvem gjør hva
+
+Agenten gjør app-registreringen i Entra i nettleseren, med innloggingen til en som kan lage apper der, og prøver arkivet
+med `/documaster:api`. Et menneske bestiller hos Documaster, logger inn, og legger hemmeligheten i hvelvet. Identiteten
+for Entra står i personaene i `test/personaer/` (`entra`).
+
+| Siden | Adressen |
+|---|---|
+| Entra, app-registreringene | <https://entra.microsoft.com> |
+| Documaster, testarkivet og arkivet i drift | Adressene kunden får fra Documaster |
+
+## Tilgangen
+
+Sjekkes før integrasjonen lages i Neo, med svaret fra Documaster selv.
+
+| Tilgangen | Sjekken | Mangler den |
+|---|---|---|
+| Et testarkiv finnes, og adressen er API-et | `/documaster:api arkivdeler` svarer med arkivdeler som JSON. Svarer adressen med HTML, er den nettsiden | [Bestill et testarkiv](#bestill-et-testarkiv) |
+| Documaster godtar klienten | `/documaster:api token` gir et token, og `arkivdeler` svarer uten 401 eller 403 | [Gi Documaster klient-ID-en](#gi-documaster-klient-id-en) |
+| Tjenestekontoen ser arkivdelene Neo skal bruke | `arkivdeler` lister dem | [Gi tjenestekontoen tilgang](#gi-tjenestekontoen-tilgang-i-documaster) |
+
 ## Oppgavene
 
 ### Bestill et testarkiv
 
 Bestill et eget testarkiv med egne arkivdeler hos Documaster. Testene skal ikke gå mot arkivet i drift.
 
-Ferdig når testarkivet finnes, og adressen til API-et står i hvelvet som `documaster--api-url`.
+- **Hvem:** et menneske hos kunden, overfor Documaster.
+- **Leser tilbake:** adressen til API-et til `documaster.apiUrl`, fra svaret fra Documaster.
+- **Ferdig når** testarkivet finnes, og adressen til API-et står i config-fila.
+- **Verifiseres:** `/documaster:api arkivdeler` svarer med JSON når klienten er på plass (`api`). Til da bekrefter
+  brukeren bestillingen (`bruker`).
 
 ### Finn app-ID-URI-en til Documaster
 
 Finn app-ID-URI-en til Documaster-appen i kundens Entra ID. Den gir scopet for tjenestekontoen: app-ID-URI-en
-etterfulgt av `/.default`. Legg scopet i hvelvet som `documaster--scope`.
+etterfulgt av `/.default`.
 
-Ferdig når `documaster--scope` står i hvelvet.
+- **Hvem:** agenten i Entra, med brukerens innlogging.
+- **Leser tilbake:** scopet til `documaster.scope`.
+- **Ferdig når** scopet står i config-fila.
+- **Verifiseres:** `/documaster:api token` viser scopet i tokenet (`api`).
 
 ### Lag app-registreringen
 
 1. Lag én app-registrering i Entra ID.
-2. Lag én client secret. Legg den i hvelvet som `documaster--client-secret`, og sett utløpsdatoen på hemmeligheten i
-   hvelvet.
+2. Lag én client secret, og sett utløpsdatoen på hemmeligheten i hvelvet.
 3. Legg på tillatelsene for innloggingen: `openid`, `profile`, `email` og `offline_access`.
-4. Legg redirect-adressen fra forvalteren inn under Web.
+4. Legg redirect-adressen fra Neo inn under Web.
 
-Ferdig når `documaster--client-id` og `documaster--client-secret` står i hvelvet, og redirect-adressen er lagt inn.
+- **Hvem:** agenten lager registreringen, tillatelsene og redirect-adressen, med innloggingen til en som kan lage apper.
+  Client secret lager personen: agenten fører personen til knappen og stopper før verdien vises. Personen legger den
+  rett i hvelvet med `nokler.mjs sett documaster--client-secret`.
+- **Leser tilbake:** klient-ID-en til `documaster.clientId`, og token-adressen
+  (`https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token`) til `documaster.tokenUrl`. Tenant-ID-en står i
+  `entra.tenantId`.
+- **Ferdig når** klient-ID-en og token-adressen står i config-fila, hemmeligheten står i hvelvet, og redirect-adressen er
+  lagt inn.
+- **Verifiseres:** `/documaster:api token` gir et token (`api`), og agenten leser redirect-adressen og tillatelsene på
+  appen (`ui`).
 
 ### Gi Documaster klient-ID-en
 
 Gi Documaster klient-ID-en til app-registreringen, så de godtar innloggingen fra den.
 
-Ferdig når Documaster har bekreftet at klienten er godtatt.
+- **Hvem:** et menneske hos kunden. Agenten skriver meldingen ferdig, med klient-ID-en.
+- **Ferdig når** Documaster har bekreftet at klienten er godtatt.
+- **Verifiseres:** `/documaster:api arkivdeler` svarer uten 401 eller 403 (`api`).
 
 ### Gi tjenestekontoen tilgang i Documaster
 
@@ -48,37 +86,47 @@ Gi tjenestekontoen tilgang i Documaster til å:
 - lese arkivstrukturen og kodelistene;
 - opprette og oppdatere saksmapper, journalposter og dokumenter i arkivdelene Neo skal bruke.
 
-Hvilke arkivdeler Neo skal bruke, avgjøres i arbeidsmøtene.
+Hvilke arkivdeler Neo skal bruke, avgjøres i arbeidsmøtene. Slik gjøres det:
 
-Ferdig når tilgangen er gitt i testarkivet, og i arkivet i drift før produksjonsstart.
+- **Hvem:** administratoren av arkivet hos kunden, eller Documaster.
+- **Ferdig når** tilgangen er gitt i testarkivet, og i arkivet i drift før produksjonsstart.
+- **Verifiseres:** `/documaster:api arkivdeler` lister arkivdelene (`api`). Skrivingen prøves i Neo med en arkivering i
+  sandkassen, og `/documaster:api registreringer --saksnummer <saksnummer>` viser journalposten (`api`).
 
 ### Kontroller arkivstrukturen
 
 Kontroller at arkivstrukturen Neo skal bruke, finnes: arkivdeler, klassifikasjon, administrative enheter,
 skjermingskoder og journalposttyper.
 
-Ferdig når kunden har bekreftet strukturen overfor forvalteren.
+- **Hvem:** agenten leser strukturen, og kunden bekrefter at den er den Neo skal bruke.
+- **Ferdig når** kunden har bekreftet strukturen overfor forvalteren.
+- **Verifiseres:** `/documaster:api sok` for hver type (`api`), og kunden bekrefter (`bruker`).
 
-## Det som legges i hvelvet
+## Verdiene
 
-| Navn | Verdien |
-|---|---|
-| `documaster--api-url` | Adressen til API-et, ikke nettsiden |
-| `documaster--client-id` | Application (client) ID til app-registreringen |
-| `documaster--client-secret` | Client secret, med utløpsdato |
-| `documaster--scope` | App-ID-URI-en til Documaster etterfulgt av `/.default` |
+| Verdien | Hvor | Hemmelig |
+|---|---|---|
+| Adressen til API-et, ikke nettsiden | `documaster.apiUrl` | Nei |
+| Token-adressen | `documaster.tokenUrl` | Nei |
+| Application (client) ID til app-registreringen | `documaster.clientId` | Nei |
+| App-ID-URI-en til Documaster etterfulgt av `/.default` | `documaster.scope` | Nei |
+| Client secret, med utløpsdato | `documaster--client-secret` i hvelvet | Ja |
 
-Tenant-ID-en er `entra--tenant-id`, se [Entra ID](../../entra/docs/entra.md#det-som-legges-i-hvelvet).
+Tenant-ID-en står i `entra.tenantId`, se [Entra ID](../../entra/docs/entra.md#verdiene).
 
-## Det forvalteren gjør i Neo
+## I Neo
 
-1. Legger inn integrasjonen med verdiene fra hvelvet.
-2. Velger «Bruk samme app-registrering» for innloggingen, og gir kunden redirect-adressen.
-3. Tester integrasjonen i Neo.
+Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonene godtar ikke maskinklienten.
+
+1. Lager integrasjonen med typen og navnet pekeren i `oppsett/` har, med verdiene fra config-fila. Client secret limer
+   personen inn i feltet.
+2. Velger «Bruk samme app-registrering» for innloggingen, og legger redirect-adressen inn på appen i Entra.
+3. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
 
 ## Slik prøves det
 
-Ferdig når testen i Neo henter token og leser arkivdelene, og en saksbehandler kan logge inn mot Documaster fra Neo.
+Ferdig når «Verifiser» i Neo henter token og leser arkivdelene, og en saksbehandler kan logge inn mot Documaster fra Neo.
+Svarer `/documaster:api arkivdeler` mens Neo er rød, er feilen i Neo: før den som et funn til forvalteren.
 
 ## Når arkivet er i drift
 

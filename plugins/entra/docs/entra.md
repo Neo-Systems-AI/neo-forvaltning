@@ -12,9 +12,30 @@ og gruppene i Entra gir jobbroller og tilgangsgrupper i Neo.
 - **DNS:** noen som kan legge inn en TXT-post på e-postdomenet.
 - **En administrator i Neo** som logger inn med Entra ID. Se [Slå på «Kun SSO»](#slå-på-kun-sso).
 
+## Hvem gjør hva
+
+Agenten gjør stegene i Entra i nettleseren, med innloggingen til en som har rettighetene over, og stegene i Neo med
+brukerens innlogging. Et menneske logger inn, legger hemmelighetene rett i hvelvet, legger TXT-posten i DNS når agenten
+ikke har tilgang dit, og slår på «Kun SSO». Identiteten for Entra står i personaene i `test/personaer/` (`entra`).
+
+| Siden | Adressen |
+|---|---|
+| Entra, Enterprise applications og app-registreringene | <https://entra.microsoft.com> |
+| Neo, organisasjonens administrasjon, fanen SSO | Sandkassen i Neo |
+
+## Tilgangen
+
+Sjekkes før appen lages, med svaret fra Entra selv.
+
+| Tilgangen | Sjekken | Mangler den |
+|---|---|---|
+| Rettighetene til å lage appen og gi samtykke | Agenten logger inn i Entra med identiteten i personaen, og ser rollen under «My roles» | En global administrator gir rollen Cloud Application Administrator |
+| Lisensen til å tildele grupper | Agenten ser Entra ID P1 eller P2 under lisensene i tenanten | Avklar lisensen med Microsoft før gruppene tas i bruk |
+| DNS for domenet | Brukeren sier hvem som kan legge inn TXT-posten (`bruker`) | Finn den som eier DNS før redirect-adressen og TXT-posten lages |
+
 ## Oppgavene
 
-Ta dem i denne rekkefølgen. Innloggingen prøves før provisjoneringen slås på.
+Ta dem i denne rekkefølgen. Innloggingen prøves før provisjoneringen slås på. Hvert steg verifiseres før det neste.
 
 ### Lag appen fra Microsofts mal
 
@@ -24,6 +45,9 @@ ikke.
 
 Ferdig når appen har fanen Provisioning.
 
+- **Leser tilbake:** Directory (tenant) ID til `entra.tenantId`, og Application (client) ID til `entra.sso.clientId`.
+- **Verifiseres:** agenten åpner appen på nytt og ser fanen Provisioning (`ui`).
+
 ### Gjør appen klar til innlogging
 
 1. Sett appen til kun egen organisasjon (single tenant).
@@ -31,6 +55,9 @@ Ferdig når appen har fanen Provisioning.
 3. Gi administratorsamtykke for `openid` og `profile`. Neo ber ikke om noe mer.
 
 Ferdig når appen er single tenant, ID-tokenet har `upn`, og samtykket gjelder alle brukerne.
+
+- **Verifiseres:** agenten leser «Supported account types», claimet under «Token configuration» og samtykket under
+  «API permissions» (`ui`).
 
 ### Lag gruppene og tildel dem til appen
 
@@ -42,13 +69,20 @@ Hvilke jobbroller og tilgangsgrupper hver gruppe skal gi, avgjøres i arbeidsmø
 
 Ferdig når gruppene står under Users and groups på appen, og kunden har gitt forvalteren Object ID-en til hver gruppe.
 
+- **Verifiseres:** agenten leser gruppene under Users and groups, og Object ID-en til hver (`ui`).
+
 ### Lag client secret
 
 Lag én client secret på appen. Legg den i hvelvet som `entra--sso-client-secret`, og sett utløpsdatoen på hemmeligheten
 i hvelvet.
 
-Ferdig når hemmeligheten og utløpsdatoen står i hvelvet, sammen med `entra--tenant-id`, `entra--sso-client-id` og
-`entra--domene`.
+- **Hvem:** personen. Agenten fører personen til knappen og stopper før verdien vises. Personen legger den rett i hvelvet
+  med `nokler.mjs sett entra--sso-client-secret`.
+- **Leser tilbake:** domenet de ansatte logger inn med, til `entra.domene`.
+
+Ferdig når hemmeligheten og utløpsdatoen står i hvelvet, og tenant-ID-en, klient-ID-en og domenet står i config-fila.
+
+- **Verifiseres:** `nokler.mjs` viser navnet i hvelvet (`api`). At hemmeligheten virker, viser SSO-registreringen i Neo.
 
 ### Legg inn redirect-adressen og TXT-posten
 
@@ -57,7 +91,9 @@ Forvalteren gir redirect-adressen og TXT-posten når SSO er registrert i Neo.
 1. Legg redirect-adressen inn på appen under Web, tegn for tegn.
 2. Legg TXT-posten inn i DNS for domenet. Verdien gjelder i 7 døgn.
 
-Ferdig når forvalteren har verifisert domenet i Neo.
+Ferdig når domenet er verifisert i Neo.
+
+- **Verifiseres:** agenten leser at domenet er verifisert på fanen SSO i Neo (`ui`).
 
 ### Prøv innloggingen
 
@@ -66,6 +102,9 @@ inn hos Microsoft.
 
 Ferdig når brukeren lander i Neo som medlem av organisasjonen. Uten SCIM blir en bruker i domenet medlem første gang
 hen logger inn.
+
+- **Verifiseres:** brukeren logger inn og sier hva hen ser (`bruker`), og agenten ser brukeren blant medlemmene i Neo
+  (`ui`).
 
 ### Slå på «Kun SSO»
 
@@ -82,6 +121,8 @@ Entra ID. Sjekklista på kortet viser hvilket krav som mangler.
 
 Ferdig når kortet viser at «Kun SSO» er på.
 
+- **Verifiseres:** agenten leser kortet i Neo (`ui`).
+
 ### Slå på provisjoneringen
 
 Forvalteren slår på SCIM i Neo, legger tokenet i hvelvet som `entra--scim-token` og gir Tenant URL.
@@ -94,6 +135,9 @@ Forvalteren slår på SCIM i Neo, legger tokenet i hvelvet som `entra--scim-toke
 
 Ferdig når testen av tilkoblingen går gjennom, og mappingene står som over.
 
+- **Hvem:** agenten i Entra. Tokenet limer personen inn fra hvelvet; agenten ser det ikke.
+- **Verifiseres:** agenten leser svaret på «Test Connection» og mappingene (`ui`).
+
 ### Prøv én bruker og start provisjoneringen
 
 1. Prøv én bruker med «Provision on demand». Stegene skal gå gjennom til eksporten.
@@ -101,6 +145,8 @@ Ferdig når testen av tilkoblingen går gjennom, og mappingene står som over.
    startet.
 
 Ferdig når den første syklusen har gått, og brukerne i de tildelte gruppene står i Neo med rollene gruppene gir.
+
+- **Verifiseres:** agenten leser provisjoneringsloggen i Entra og brukerne med rollene i Neo (`ui`).
 
 ### Kjør kontrollrunden
 
@@ -116,6 +162,8 @@ Gjør hver handling i Entra. Forvalteren kontrollerer resultatet i Neo etter nes
 
 Ferdig når alle fem gir det som står i tabellen.
 
+- **Verifiseres:** agenten leser resultatet av hver handling i Neo etter syklusen, og fører det som bevis (`ui`).
+
 ## Valgfritt: testbrukere
 
 Kunden kan prøve løpet på testbrukere i et testunderdomene før de ansatte. Et underdomene av et domene som alt er
@@ -125,19 +173,22 @@ Kunden kan også lage to medlemsbrukere i domenet for forvalteren. Gjestebrukere
 er i domenet. Med dem prøver forvalteren innloggingen og slår på «Kun SSO» selv. Kunden bestemmer MFA og
 tilgangsreglene for dem, og deaktiverer dem når prosjektet er ferdig.
 
-## Det som legges i hvelvet
+## Verdiene
 
-| Navn | Verdien | Hvem |
+| Verdien | Hvor | Hemmelig |
 |---|---|---|
-| `entra--tenant-id` | Directory (tenant) ID | Kunden |
-| `entra--sso-client-id` | Application (client) ID til appen | Kunden |
-| `entra--sso-client-secret` | Client secret, med utløpsdato | Kunden |
-| `entra--domene` | Domenet de ansatte logger inn med | Kunden |
-| `entra--scim-token` | Tokenet for provisjoneringen | Forvalteren |
+| Directory (tenant) ID | `entra.tenantId` | Nei |
+| Application (client) ID til appen | `entra.sso.clientId` | Nei |
+| Domenet de ansatte logger inn med | `entra.domene` | Nei |
+| Client secret, med utløpsdato | `entra--sso-client-secret` i hvelvet | Ja |
+| Tokenet for provisjoneringen | `entra--scim-token` i hvelvet | Ja |
 
-`entra--tenant-id` brukes også av [Exchange Online](exchange.md) og [Documaster](../../documaster/docs/documaster.md).
+`entra.tenantId` brukes også av [Exchange Online](exchange.md) og [Documaster](../../documaster/docs/documaster.md).
 
-## Det forvalteren gjør i Neo
+## I Neo
+
+Agenten gjør det i Neo-UI med brukerens innlogging, eller over MCP når Neo er koblet til. Hemmelighetene limer personen
+inn.
 
 1. Registrerer SSO under organisasjonens administrasjon, fanen SSO: tenant-ID, klient-ID, client secret og domenet.
    Underdomener av domenet er med.
