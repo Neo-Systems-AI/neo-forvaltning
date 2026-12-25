@@ -72,6 +72,7 @@ const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], or
         if (!token) throw new Error("Neo avslo tokenet");
         return { scope: "workflow:read" };
       },
+      environment: async () => ({ integrations: [], mailboxes: [] }),
       node: () => "22.1.0",
       plugins: () => ({ liste: installert ?? ["forvaltning", "solution"].map((p) => ({ id: `${p}@neo-forvaltning`, version: "1.0.0", scope: "user" })), marked: { forvaltning: "1.0.0", solution: "1.0.0" } }),
       malen: () => malen,
@@ -155,7 +156,7 @@ test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avs
   assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
 });
 
-test("MCP-koblingen trengs bare for monitoring og data; en integrasjon uten pluginen sin er rød", async () => {
+test("MCP-koblingen trengs bare for monitoring og data; systemene har én rad hver, med neste steg fra integrasjonene", async () => {
   const root = ferdig({
     ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "monitoring@neo-forvaltning": true, "krr@neo-forvaltning": true } },
     "integrasjoner/fiks/hos-kunden.md": "",
@@ -165,7 +166,12 @@ test("MCP-koblingen trengs bare for monitoring og data; en integrasjon uten plug
   assert.equal(by.mcp.status, "rod");
   assert.match(by.mcp.neste, /neo\.byEnv\.sandkasse\.mcpServer/);
   assert.ok(by.mcp.rader.some((r) => r.hva === "Innloggingen med /mcp" && r.status === "start"));
-  assert.deepEqual(by.systemer.rader.filter((r) => r.status === "rod").map((r) => r.hva), ["krr: krr.miljo", "krr: krr.klient", "Pluginen fiks"]);
+  assert.deepEqual(by.systemer.rader.filter((r) => r.status === "rod").map((r) => [r.hva, r.verdi]), [
+    ["maskinporten", "Pluginen maskinporten"],
+    ["fiks", "Pluginen fiks"],
+    ["krr", "integrasjoner/krr/hos-kunden.md"],
+  ]);
+  assert.match(by.systemer.neste, /^\/forvaltning:integrasjoner: Legg "maskinporten@neo-forvaltning": true/);
 });
 
 test("verten origin ligger på, fra https og ssh", () => {

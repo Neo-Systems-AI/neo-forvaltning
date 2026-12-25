@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.5.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.6.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7594,20 +7594,36 @@ init_define_REGEL_IDER();
 import { execFileSync } from "node:child_process";
 import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
 import { join as join2 } from "node:path";
+
+// ../shared/fnr.mjs
+init_define_REGEL_IDER();
+var control = (d, w) => {
+  const r = 11 - w.reduce((s, x, i) => s + x * d[i], 0) % 11;
+  return r === 11 ? 0 : r;
+};
+function gyldigOrgnr(orgnr) {
+  if (!/^\d{9}$/.test(String(orgnr))) return false;
+  const d = [...String(orgnr)].map(Number);
+  const k = control(d, [3, 2, 7, 6, 5, 4, 3, 2]);
+  return k !== 10 && k === d[8];
+}
+
+// struktur.mjs
 var CHECKS = [
   { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per milj\xF8, landskapet bare i felles/, og ingen oppsett/ i en l\xF8sning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver l\xF8sning har losning.yaml med form\xE5l, eier, status og integrasjonene, og hva den bygger p\xE5 n\xE5r den er ute av utkast" },
-  { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har status, hvem og det de venter p\xE5" },
-  { name: "persona", about: "Hver persona har navn og rolle, og ingen hemmeligheter: personen logger inn selv" },
+  { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har status, hvem, det de venter p\xE5, og beviset n\xE5r de er ferdige" },
+  { name: "persona", about: "Hver persona har navn og rolle, identitetene er testidentiteter eller personens egen innlogging, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den pr\xF8ver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger p\xE5, hver med rolle og f\xF8dselsnummer, og fakta fra en kilde har datoen de ble lest" }
 ];
 var TYPER = ["kunde", "standard"];
 var STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 var STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
+var BEVIS_HVORDAN = ["api", "ui", "bruker", "kan-ikke"];
 var PERSONAER = "test/personaer";
 var NOT_SECRET = /* @__PURE__ */ new Set(["nokkelPrefiks"]);
 var SECRET_KEY = /(passord|password|secret|hemmelig|token|apikey|api_key|privatekey|private_key|nokkel|nøkkel|^key$|keypem)/i;
@@ -7843,8 +7859,52 @@ function checkIntegrasjoner(root) {
     refs.add(t.ref);
     if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status m\xE5 v\xE6re ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gj\xF8r det` });
+    f.push(...checkBevis(t.fields.bevis, t.fields.status).map((message) => ({ ...at, ...message.warn ? { level: "warn" } : {}, message: `${t.id}: ${message.text}` })));
   }
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter p\xE5 ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
+  return f;
+}
+function checkBevis(bevis, status) {
+  const out = [];
+  if (bevis == null) {
+    if (status === "ferdig") out.push({ warn: true, text: "ferdig uten bevis. Verifiser steget slik oppskriften sier, og f\xF8r bevis: { dato, hvordan, hva }" });
+    return out;
+  }
+  if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: \xC5\xC5\xC5\xC5-MM-DD, hvordan, hva }" }];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, \xC5\xC5\xC5\xC5-MM-DD" });
+  if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan m\xE5 v\xE6re ${BEVIS_HVORDAN.join(", ")}` });
+  if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
+  return out;
+}
+var IDENTITETER = ["neo", "idporten", "altinn", "ansattporten", "samarbeidsportalen", "fiks-forvaltning", "altinn-studio", "entra", "documaster", "tenor"];
+var INNLOGGING = ["egen", "testid"];
+var syntetiskFnr = (fnr) => {
+  const s = String(fnr);
+  if (!/^\d{11}$/.test(s)) return false;
+  const m = Number(s.slice(2, 4));
+  return m >= 81 && m <= 92 || m >= 41 && m <= 52;
+};
+var plassholder = (v) => typeof v === "string" && /^<[^>]*>$/.test(v.trim());
+function checkIdentiteter(y, rel) {
+  const f = [];
+  const id = y.identiteter;
+  if (id == null) return f;
+  if (!isMap(id)) return [{ check: "persona", file: rel, message: "identiteter er et kart: ett system per n\xF8kkel, med identiteten der. Se test/personaer/README.md" }];
+  for (const [sys, v] of Object.entries(id)) {
+    const at = `identiteter.${sys}`;
+    if (!IDENTITETER.includes(sys)) f.push({ check: "persona", level: "warn", file: rel, message: `${at}: ${sys} er ikke et system personaene kjenner (${IDENTITETER.join(", ")}). Rett navnet, eller si fra til forvalteren` });
+    if (!isMap(v)) {
+      f.push({ check: "persona", file: rel, message: `${at} er et kart, for eksempel { miljo: test, innlogging: testid, fnr: "<syntetisk fra Tenor>" }` });
+      continue;
+    }
+    if (v.innlogging != null && !INNLOGGING.includes(v.innlogging)) f.push({ check: "persona", file: rel, message: `${at}.innlogging m\xE5 v\xE6re ${INNLOGGING.join(" eller ")}: egen er personens egen innlogging, testid er TestID som en syntetisk person` });
+    if (v.fnr != null && !plassholder(v.fnr)) {
+      if (v.innlogging === "egen") f.push({ check: "persona", file: rel, message: `${at}: en egen innlogging er en ekte identitet, og f\xF8dselsnummeret st\xE5r ikke i repoet. Ta bort fnr, og be eieren vurdere om fila m\xE5 ut av historikken` });
+      else if (!syntetiskFnr(v.fnr)) f.push({ check: "persona", file: rel, message: `${at}.fnr er ikke et syntetisk f\xF8dselsnummer (m\xE5neden + 80 fra Tenor, eller + 40). Et ekte f\xF8dselsnummer st\xE5r aldri i repoet: bruk en syntetisk person fra Tenor, eller innlogging: egen uten fnr` });
+    }
+    const org = v["handler-for"];
+    if (org != null && !plassholder(org) && !gyldigOrgnr(String(org).replace(/\s/g, ""))) f.push({ check: "persona", file: rel, message: `${at}.handler-for er organisasjonsnummeret identiteten handler for: 9 sifre med gyldig kontrollsiffer` });
+  }
   return f;
 }
 var personas = (root) => yamlFiles(root, PERSONAER).map((rel) => ({ rel, id: rel.split("/").pop().replace(/\.ya?ml$/, "") }));
@@ -7860,6 +7920,7 @@ function checkPersonaer(root) {
     for (const k of ["navn", "rolle"]) if (!text(y[k])) f.push({ check: "persona", file: rel, message: `${k} mangler. Legg det inn i personaen` });
     if (y.hemmeligheter != null) f.push({ check: "persona", file: rel, message: "hemmeligheter st\xE5r ikke i en persona: personen logger inn selv, og passordet ligger der testidentiteten forvaltes. Ta bort hemmeligheter, og be eieren bytte verdier som har st\xE5tt her" });
     else noSecrets(y, "persona", rel, f);
+    f.push(...checkIdentiteter(y, rel));
   }
   return f;
 }
@@ -8252,10 +8313,11 @@ function render(root) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.5.0";
+  if (true) return "4.6.0";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;
+var tasks2 = tasks;
 var CHECKS7 = [...CHECKS, ...CHECKS2, ...CHECKS6, ...CHECKS3, ...CHECKS4, ...CHECKS5];
 function run(root, { base = "origin/main" } = {}) {
   const f = [];
@@ -8373,8 +8435,10 @@ export {
   CHECKS7 as CHECKS,
   main,
   parseArgs,
+  parseYaml,
   readKunde2 as readKunde,
   run,
   summary,
+  tasks2 as tasks,
   version
 };

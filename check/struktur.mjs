@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dirs, entries, isMap, items, list, mdFiles, places, points, readYaml, text, yamlFiles } from "./les.mjs";
+import { gyldigOrgnr } from "../shared/fnr.mjs";
 
 export const CHECKS = [
   { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
@@ -12,8 +13,8 @@ export const CHECKS = [
   { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver løsning har losning.yaml med formål, eier, status og integrasjonene, og hva den bygger på når den er ute av utkast" },
-  { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem og det de venter på" },
-  { name: "persona", about: "Hver persona har navn og rolle, og ingen hemmeligheter: personen logger inn selv" },
+  { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem, det de venter på, og beviset når de er ferdige" },
+  { name: "persona", about: "Hver persona har navn og rolle, identitetene er testidentiteter eller personens egen innlogging, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den prøver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger på, hver med rolle og fødselsnummer, og fakta fra en kilde har datoen de ble lest" },
 ];
@@ -21,6 +22,9 @@ export const CHECKS = [
 export const TYPER = ["kunde", "standard"];
 export const STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 export const STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
+// Hvordan et steg er verifisert: agenten med et API-kall eller en plugin-kommando, agenten som leste siden i
+// nettleseren, brukeren som så det i UI og svarte, eller at det ikke kan verifiseres (og hvorfor står i hva).
+export const BEVIS_HVORDAN = ["api", "ui", "bruker", "kan-ikke"];
 export const PERSONAER = "test/personaer";
 
 // En nøkkel med et navn som dette er en hemmelighet. Den står aldri med verdi i en fil.
@@ -286,8 +290,63 @@ export function checkIntegrasjoner(root) {
     refs.add(t.ref);
     if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status må være ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gjør det` });
+    f.push(...checkBevis(t.fields.bevis, t.fields.status).map((message) => ({ ...at, ...(message.warn ? { level: "warn" } : {}), message: `${t.id}: ${message.text}` })));
   }
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter på ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
+  return f;
+}
+
+// Beviset på en oppgave hos kunden: når den ble verifisert, hvordan, og hva som ble sjekket. En oppgave står ikke som
+// ferdig uten det; et steg som ikke kan verifiseres, sier det med hvordan: kan-ikke.
+export function checkBevis(bevis, status) {
+  const out = [];
+  if (bevis == null) {
+    if (status === "ferdig") out.push({ warn: true, text: "ferdig uten bevis. Verifiser steget slik oppskriften sier, og før bevis: { dato, hvordan, hva }" });
+    return out;
+  }
+  if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: ÅÅÅÅ-MM-DD, hvordan, hva }" }];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, ÅÅÅÅ-MM-DD" });
+  if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan må være ${BEVIS_HVORDAN.join(", ")}` });
+  if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
+  return out;
+}
+
+// Systemene en persona kan ha en identitet i. En annen nøkkel er gul: kanskje en skrivefeil.
+export const IDENTITETER = ["neo", "idporten", "altinn", "ansattporten", "samarbeidsportalen", "fiks-forvaltning", "altinn-studio", "entra", "documaster", "tenor"];
+// Hvordan identiteten logger inn: personens egen innlogging (en ekte identitet: ingen fødselsnummer i fila), eller
+// TestID i ID-porten test som en syntetisk person.
+export const INNLOGGING = ["egen", "testid"];
+
+// Et syntetisk fødselsnummer: måneden er lagt til 80 (Tenor) eller 40 (syntetiske personer fra NAV og Dolly). Et ekte
+// fødselsnummer står aldri i repoet.
+export const syntetiskFnr = (fnr) => {
+  const s = String(fnr);
+  if (!/^\d{11}$/.test(s)) return false;
+  const m = Number(s.slice(2, 4));
+  return (m >= 81 && m <= 92) || (m >= 41 && m <= 52);
+};
+const plassholder = (v) => typeof v === "string" && /^<[^>]*>$/.test(v.trim());
+
+export function checkIdentiteter(y, rel) {
+  const f = [];
+  const id = y.identiteter;
+  if (id == null) return f;
+  if (!isMap(id)) return [{ check: "persona", file: rel, message: "identiteter er et kart: ett system per nøkkel, med identiteten der. Se test/personaer/README.md" }];
+  for (const [sys, v] of Object.entries(id)) {
+    const at = `identiteter.${sys}`;
+    if (!IDENTITETER.includes(sys)) f.push({ check: "persona", level: "warn", file: rel, message: `${at}: ${sys} er ikke et system personaene kjenner (${IDENTITETER.join(", ")}). Rett navnet, eller si fra til forvalteren` });
+    if (!isMap(v)) {
+      f.push({ check: "persona", file: rel, message: `${at} er et kart, for eksempel { miljo: test, innlogging: testid, fnr: "<syntetisk fra Tenor>" }` });
+      continue;
+    }
+    if (v.innlogging != null && !INNLOGGING.includes(v.innlogging)) f.push({ check: "persona", file: rel, message: `${at}.innlogging må være ${INNLOGGING.join(" eller ")}: egen er personens egen innlogging, testid er TestID som en syntetisk person` });
+    if (v.fnr != null && !plassholder(v.fnr)) {
+      if (v.innlogging === "egen") f.push({ check: "persona", file: rel, message: `${at}: en egen innlogging er en ekte identitet, og fødselsnummeret står ikke i repoet. Ta bort fnr, og be eieren vurdere om fila må ut av historikken` });
+      else if (!syntetiskFnr(v.fnr)) f.push({ check: "persona", file: rel, message: `${at}.fnr er ikke et syntetisk fødselsnummer (måneden + 80 fra Tenor, eller + 40). Et ekte fødselsnummer står aldri i repoet: bruk en syntetisk person fra Tenor, eller innlogging: egen uten fnr` });
+    }
+    const org = v["handler-for"];
+    if (org != null && !plassholder(org) && !gyldigOrgnr(String(org).replace(/\s/g, ""))) f.push({ check: "persona", file: rel, message: `${at}.handler-for er organisasjonsnummeret identiteten handler for: 9 sifre med gyldig kontrollsiffer` });
+  }
   return f;
 }
 
@@ -305,6 +364,7 @@ export function checkPersonaer(root) {
     for (const k of ["navn", "rolle"]) if (!text(y[k])) f.push({ check: "persona", file: rel, message: `${k} mangler. Legg det inn i personaen` });
     if (y.hemmeligheter != null) f.push({ check: "persona", file: rel, message: "hemmeligheter står ikke i en persona: personen logger inn selv, og passordet ligger der testidentiteten forvaltes. Ta bort hemmeligheter, og be eieren bytte verdier som har stått her" });
     else noSecrets(y, "persona", rel, f);
+    f.push(...checkIdentiteter(y, rel));
   }
   return f;
 }

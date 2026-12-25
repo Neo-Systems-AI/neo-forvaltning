@@ -442,3 +442,59 @@ test("landskapet: målene og områdene i felles/landskapet/, med kilde på hver 
   assert.deepEqual(msgs(f, "repo"), ["losninger/parkering/landskapet: Landskapet står bare i felles/landskapet/: det gjelder hele repoet, og en løsning bygger på vurderingen der. Flytt filene dit, og ta bort mappa"]);
   rmSync(bad, { recursive: true });
 });
+
+test("personaene: identitetene er testidentiteter eller personens egen innlogging", () => {
+  // 01818012345 har måneden + 80 (Tenor); 01017012345 ser ut som et ekte fødselsnummer. 310000000 er oppdiktet.
+  const root = repo({
+    ...GOOD(),
+    "test/personaer/oppsett.yaml": [
+      "navn: Den som setter opp",
+      "rolle: administrator",
+      "identiteter:",
+      "  neo: { epost: a@test.example }",
+      "  samarbeidsportalen: { miljo: test, innlogging: egen, handler-for: \"<organisasjonsnummeret>\", rettighet: Selvbetjening av klienter }",
+      "  fiks-forvaltning: { miljo: test, innlogging: testid, fnr: \"01818012345\", handler-for: \"310000000\" }",
+      "  ansattporten: { miljo: test, fnr: \"<syntetisk fra Tenor>\" }",
+      "",
+    ].join("\n"),
+    "test/personaer/feil.yaml": [
+      "navn: Feil",
+      "rolle: saksbehandler",
+      "identiteter:",
+      "  altinn: { innlogging: egen, fnr: \"01818012345\" }",
+      "  idporten: { innlogging: bankid, fnr: \"01017012345\" }",
+      "  fiks-forvaltning: { handler-for: \"123456789\" }",
+      "  samarbeidsportal: { miljo: test }",
+      "",
+    ].join("\n"),
+  });
+  const f = check(root).filter((x) => x.check === "persona");
+  assert.ok(!f.some((x) => x.file === "test/personaer/oppsett.yaml"), JSON.stringify(f));
+  assert.deepEqual(f.filter((x) => x.level === "fail").map((x) => x.message.split(":")[0]).sort(), [
+    "identiteter.altinn",
+    "identiteter.fiks-forvaltning.handler-for er organisasjonsnummeret identiteten handler for",
+    "identiteter.idporten.fnr er ikke et syntetisk fødselsnummer (måneden + 80 fra Tenor, eller + 40). Et ekte fødselsnummer står aldri i repoet",
+    "identiteter.idporten.innlogging må være egen eller testid",
+  ]);
+  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => x.message.split(":")[0]), ["identiteter.samarbeidsportal"]);
+  rmSync(root, { recursive: true });
+});
+
+test("oppgavene hos kunden: en ferdig oppgave har beviset", () => {
+  const root = repo({
+    ...GOOD(),
+    "integrasjoner/fiks/hos-kunden.md": [
+      "## tilgang Sjekk tilgangen\n\n```yaml\nstatus: ferdig\nhvem: Agenten\nbevis: { dato: 2027-01-12, hvordan: api, hva: \"token med ks:fiks\" }\n```\n",
+      "## konto Lag kontoen\n\n```yaml\nstatus: ferdig\nhvem: Administratoren i Fiks forvaltning\n```\n",
+      "## rolle Rollen\n\n```yaml\nstatus: i-gang\nhvem: Administratoren\nbevis: { dato: i dag, hvordan: sett, hva: \"\" }\n```\n",
+    ].join("\n"),
+  });
+  const f = check(root).filter((x) => x.check === "integrasjon");
+  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => x.message.split(".")[0]), ["konto: ferdig uten bevis"]);
+  assert.deepEqual(f.filter((x) => x.level === "fail").map((x) => x.message.split(",")[0].split(":").slice(0, 2).join(":")).sort(), [
+    "rolle: bevis.dato er datoen steget ble verifisert",
+    "rolle: bevis.hva mangler",
+    "rolle: bevis.hvordan må være api",
+  ]);
+  rmSync(root, { recursive: true });
+});

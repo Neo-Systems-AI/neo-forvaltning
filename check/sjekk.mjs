@@ -32,6 +32,10 @@ export function version() {
 // kunde.yaml, lest og sjekket med den samme leseren, til trappa i forvaltning (check-setup.mjs): den leser ingen YAML selv.
 export const readKunde = struktur.readKunde;
 
+// YAML-leseren og oppgavene hos kunden, til integrasjonene i forvaltning (integrasjoner.mjs): den leser ingen YAML selv.
+export { parseYaml } from "./yaml.mjs";
+export const tasks = struktur.tasks;
+
 export const CHECKS = [...struktur.CHECKS, ...kilder.CHECKS, ...landskapet.CHECKS, ...krav.CHECKS, ...oppsett.CHECKS, ...avvik.CHECKS];
 
 // Alt som sjekkes, med funnene. Sjekken kaller ingen tjeneste.
