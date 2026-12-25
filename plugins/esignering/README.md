@@ -9,8 +9,8 @@ Neo.
 | Oppsettet hos kunden, steg for steg | [`docs/esignering.md`](./docs/esignering.md) |
 | Typen i Neo, klienten, verdiene og hemmelighetene | [`neo-plugin.json`](./neo-plugin.json) |
 
-Integrasjonen har typen `ESIGNERING` i Neo, og ingen klient hos en utsteder: Neo logger inn hos Posten med kundens
-virksomhetssertifikat. Hvordan en flyt bruker integrasjonen, står i mønstrene i `solution`.
+Integrasjonen har typen `ESIGNERING` i Neo. Tjenesteklienten er kundens virksomhetssertifikat, som kunden har med seg
+fra en utsteder av virksomhetssertifikater. Hvordan en flyt bruker integrasjonen, står i mønstrene i `solution`.
 
 ## Config
 

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./argumenter.mjs";
-import { environment, load, miljo, neo, resolve } from "./neo-config.mjs";
+import { environment, flat, load, miljo, neo, resolve, scopene } from "./neo-config.mjs";
 import { gyldigFnr, gyldigOrgnr, maskFnr } from "./fnr.mjs";
 import { azEnv, envName, iHvelvet, nokkel, names, prefiks, secretValues } from "./nokler.mjs";
 import { basic, call, redact, report } from "./http.mjs";
@@ -46,10 +46,14 @@ test("config-fila: version 1 med sandkasse og produksjon under neo.byEnv, og ett
   assert.deepEqual(resolve(data, "mcpServer", { manifest, env: "produksjon" }), { path: "neo.byEnv.produksjon.mcpServer", value: "neo-produksjon", source: "config" });
   assert.deepEqual(resolve(data, "off", { manifest: { plugin: "solution", verdier: [{ path: "off", fallback: [] }] } }).value, ["navn-og-slug"]);
   assert.throws(() => resolve(data, "borte", { manifest }), /Ukjent verdi borte/);
-  // En verdi som står på en integrasjon eller på klienten dens, slås opp under pluginens navn, som de andre.
-  const fiks = { plugin: "fiks", system: "KS Fiks", integrasjoner: [{ type: "KS_FIKS", klient: { utstedere: ["maskinporten"], scopes: ["ks:fiks"], verdier: [{ path: "klient", klient: true }] }, verdier: [{ path: "integrasjon" }] }] };
+  // En verdi som står på en integrasjon eller på en av klientene dens, slås opp under pluginens navn, som de andre.
+  const fiks = { plugin: "fiks", system: "KS Fiks", integrasjoner: [{ type: "KS_FIKS", klienter: [{ rolle: "service", auth: "PRIVATE_KEY_JWT", utstedere: ["maskinporten"], scopes: ["ks:fiks"], verdier: [{ path: "klient", klient: true }] }, { rolle: "supplementary", auth: "CLIENT_SECRET", utstedere: ["fiks"], verdier: [{ path: "integrasjon" }] }], verdier: [{ path: "svarutKonto" }] }] };
   assert.equal(resolve({ ...data, fiks: { klient: "fiks", integrasjon: "abc" } }, "klient", { manifest: fiks }).value, "fiks");
   assert.equal(resolve({ ...data, fiks: { klient: "fiks", integrasjon: "abc" } }, "integrasjon", { manifest: fiks }).path, "fiks.integrasjon");
+  assert.deepEqual(flat(fiks).verdier.map((v) => [v.path, v.del, v.rolle]), [["svarutKonto", "integrasjoner:KS_FIKS", undefined], ["klient", "integrasjoner:KS_FIKS", "service"], ["integrasjon", "integrasjoner:KS_FIKS", "supplementary"]]);
+  // Scopene til en type leses av manifestet, ett sted: lese-skriptene ber om dem.
+  assert.deepEqual(scopene(fiks, "KS_FIKS"), ["ks:fiks"]);
+  assert.deepEqual(scopene(fiks, "SVARINN"), []);
 });
 
 test("skillene til forvaltning slår opp miljøet og mappene gjennom lib/neo-config.mjs, også gjennom en symlenke", () => {

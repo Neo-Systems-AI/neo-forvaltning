@@ -32,8 +32,8 @@ I `.claude/neo.config.json` i kundens repo, for instansen repoet arbeider mot:
 
 - **`apiUrl` er API-et, ikke nettsiden.** API-et svarer på port 8083; nettsiden på `/v2/` svarer 200 med HTML på alle
   stier, så en feil adresse ser ut som et vellykket kall. Skriptet stopper på et HTML-svar.
-- **`utsteder` er utstederen av klienten:** `entra` når klienten er en app-registrering i kundens Entra ID,
-  `documaster` når Documaster har laget den. Skriptet leser bare token-adressen, klient-ID-en og scopet.
+- **`utsteder` er utstederen av klientene:** `entra` når de er app-registreringer i kundens Entra ID, `documaster` når
+  Documaster har laget dem. Med `entra` trengs ikke `tokenUrl`: token-adressen følger av `entra.tenantId`.
 - **Hemmeligheten** er nøkkelen `documaster--client-secret`, hentet fra hvelvet for kjøringen med personens egen
   innlogging. Den lagres aldri lokalt.
 

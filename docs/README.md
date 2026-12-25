@@ -11,7 +11,8 @@ beslutningstabellene. Det som kan sjekkes maskinelt, sjekker `scripts/rules.mjs`
 ## Integrasjonene
 
 Slik settes hvert system opp for Neo, og hver utsteder av klientene integrasjonene logger inn med. Begrepene (system,
-integrasjon, klient, utsteder) står i [README-en i roten](../README.md), under «Modellen». Oppskriften er lik for alle kunder. Hver av dem sier hvordan tilgangen sjekkes før
+integrasjon, klient, utsteder) står i [modellen](../plugins/forvaltning/docs/modellen.md). Oppskriften er lik for alle
+kunder. Hver av dem sier hvordan tilgangen sjekkes før
 noe bygges, og per steg hvem som gjør det (agenten i nettleseren med brukerens innlogging, agenten med API, eller et
 menneske og hvorfor), siden i test og produksjon, hva som fylles ut og leses tilbake, når det er ferdig, og hvordan det
 verifiseres. Så verdiene (de som ikke er hemmelige, i config-fila, og hemmelighetene i hvelvet), det som gjøres i Neo,
@@ -23,13 +24,13 @@ kunden og forvalteren.
 
 Systemene:
 
-| System | Hva det er | Hva Neo bruker det til | Klienten |
+| System | Hva det er | Hva Neo bruker det til | Klientene er utstedt av |
 |---|---|---|---|
-| [KS Fiks](../plugins/fiks/docs/fiks.md) | KS sine fellestjenester: SvarUt, SvarInn og Fiks folkeregister | Sende og motta brev, digital post til innbyggere, og oppslag i Folkeregisteret | Maskinporten for SvarUt og Folkeregisteret. Ingen for SvarInn |
-| [Altinn](../plugins/altinn/docs/altinn.md) | Digdirs plattform for skjemaer og meldinger | Innsendingene fra skjemaene, og vedtak og meldinger til innbyggere og virksomheter | Maskinporten som tjenesteeier. Ingen som mottaker |
+| [KS Fiks](../plugins/fiks/docs/fiks.md) | KS sine fellestjenester: SvarUt, SvarInn og Fiks folkeregister | Sende og motta brev, digital post til innbyggere, og oppslag i Folkeregisteret | Maskinporten og KS Fiks for SvarUt og Folkeregisteret. KS Fiks for SvarInn |
+| [Altinn](../plugins/altinn/docs/altinn.md) | Digdirs plattform for skjemaer og meldinger | Innsendingene fra skjemaene, og vedtak og meldinger til innbyggere og virksomheter | Maskinporten |
 | [Kontakt- og reservasjonsregisteret](../plugins/krr/docs/krr.md) | Digdirs register over kontaktinformasjon og reservasjoner | Varsling til innbyggere | Maskinporten |
 | [Documaster](../plugins/documaster/docs/documaster.md) | Arkivsystem (Noark 5) | Arkivering i bakgrunnen og søk, visning og arkivering for saksbehandlerne | Kundens Entra ID, eller Documasters egen pålogging |
-| [eSignering](../plugins/esignering/docs/esignering.md) | Digdirs tjeneste for elektronisk signering | Signering av dokumenter | Ingen: kundens virksomhetssertifikat |
+| [eSignering](../plugins/esignering/docs/esignering.md) | Digdirs tjeneste for elektronisk signering | Signering av dokumenter | Kundens virksomhetssertifikat, som kunden har med seg |
 | Microsoft 365: [Exchange Online](../plugins/entra/docs/exchange.md) | Microsofts e-post | Felles postbokser inn i innboksen, og sending fra dem | Kundens Entra ID |
 | Microsoft 365: [innlogging og brukere](../plugins/entra/docs/entra.md) | Microsofts katalog for brukere og grupper | Innlogging (SSO) og brukerne, rollene og tilgangsgruppene (SCIM) | Kundens Entra ID |
 
@@ -39,6 +40,7 @@ Utstederne:
 |---|---|---|
 | [Maskinporten](../plugins/maskinporten/docs/maskinporten.md) | Digdirs tjeneste for maskin-til-maskin-tilgang | KS Fiks, Altinn og Kontakt- og reservasjonsregisteret |
 | [Kundens Entra ID](../plugins/entra/docs/app-registrering.md) | App-registreringer i kundens tenant | Microsoft 365, og Documaster når kunden velger det |
+| [KS Fiks](../plugins/fiks/docs/fiks.md) | Integrasjonens egen klient og mottakersystemet for SvarInn, laget i Fiks forvaltning | KS Fiks |
 | [Documasters egen pålogging](../plugins/documaster/docs/documaster.md#klienten-hos-documaster) | Klienter Documaster lager | Documaster, når kunden velger det |
 
 Enhetsregisteret trenger ikke noe oppsett: API-et er åpent, og Neo har ingen integrasjon mot det.
@@ -48,7 +50,7 @@ Enhetsregisteret trenger ikke noe oppsett: API-et er åpent, og Neo har ingen in
 - **Hvelvet først.** Alle de andre oppgavene legger verdiene sine der.
 - **Avtalene først.** Avtalene med KS, Digdir og Skatteetaten har egen behandlingstid. Start dem med en gang; fristene
   regnes fra signeringen.
-- **Klienten før integrasjonen.** En integrasjon som har en klient, trenger den: Maskinporten-klienten lages før
+- **Klienten før integrasjonen.** Integrasjonen trenger klientene sine: Maskinporten-klienten lages før
   integrasjonen for Altinn, KS Fiks og Kontakt- og reservasjonsregisteret, og app-registreringen i Entra ID før
   integrasjonen som bruker den.
 - **Tilgangen før bygget.** Hver oppskrift sier hvordan tilgangen sjekkes med systemets eget svar. Et scope som står i

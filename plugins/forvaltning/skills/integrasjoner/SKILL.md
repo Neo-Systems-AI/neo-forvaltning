@@ -1,6 +1,6 @@
 ---
 name: integrasjoner
-description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene (Altinn, KS Fiks, KRR, Documaster, eSignering, Microsoft 365) og utstederne av klientene integrasjonene logger inn med (Maskinporten, kundens Entra ID). Regner ut hva sandkassen trenger fra pekerne i oppsett/, sjekker tilgangen før noe bygges, gjør stegene i systemene selv (i nettleseren med brukerens innlogging, eller med API), gir menneskestegene ferdig forberedt, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når trappa sier at et system mangler noe, når en løsning skal bruke et nytt system, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
+description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene Neo kobles til, og utstederne av klientene integrasjonene logger inn med. Regner ut hva sandkassen trenger fra pekerne i oppsett/, sjekker tilgangen før noe bygges, gjør stegene i systemene selv (i nettleseren med brukerens innlogging, eller med API), gir menneskestegene ferdig forberedt, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når trappa sier at et system mangler noe, når en løsning skal bruke et nytt system, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
 ---
 
 # Integrasjonene
@@ -11,16 +11,22 @@ håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Nå
 
 ## Begrepene
 
-- **Systemet** er den eksterne parten: KS Fiks, Altinn, Documaster, Microsoft 365.
-- **Integrasjonen** er Neos kobling til et system, med typen Neo har (`KS_FIKS`, `SVARINN`). Et system kan ha flere
-  typer, og ved siden av integrasjonene postbokser, innlogging og provisjonering.
-- **Klienten** er identiteten integrasjonen logger inn med. Den har en utsteder. Noen integrasjoner har ingen klient:
-  de logger inn med et sertifikat eller et passord direkte.
-- **Utstederen** er den som utsteder klienten: Maskinporten, kundens Entra ID, eller systemets egen pålogging.
+Systemet er den eksterne parten, integrasjonen er Neos kobling til det, klienten er identiteten integrasjonen logger
+inn med, og utstederen er den som utsteder klienten. En integrasjon kan ha flere klienter, og et system kan utstede
+klienter selv. Begrepene står i `docs/modellen.md` i denne pluginen; les den første gang.
 
-Klienten lages før integrasjonen, fordi integrasjonen trenger den. Hvilke typer et system har, hvilke utstedere en
-klient kan ha, og scopene, verdiene og hemmelighetene, står i manifestet til pluginen for systemet (`neo-plugin.json`).
-Kan klienten ha flere utstedere, sier kunderepoet hvilken, i config-fila.
+Klienten lages før integrasjonen, fordi integrasjonen trenger den. Hvilke typer et system har, klientene til hver type
+med utstederne de kan ha, og scopene, verdiene og hemmelighetene, står i manifestet til pluginen for systemet
+(`neo-plugin.json`). Kan klientene ha flere utstedere, sier kunderepoet hvilken, i config-fila.
+
+**I bruk** er en type når oppsettet peker på den (en peker i `oppsett/`), eller når kunderepoet sier det, under
+`neo.iBruk.<slag>` i `.claude/neo.config.json`. Ingenting annet. Innloggingen, provisjoneringen og en postboks som bare
+mottar, har ingen peker: skriv dem inn der når kunden skal ha dem, og en integrasjon som settes opp før flyten er
+bygget. Slagene er `integrasjoner`, `postbokser`, `innlogging` og `provisjonering`, og typen har navnet Neo har:
+
+```json
+"neo": { "iBruk": { "innlogging": ["ENTRA_ID"], "provisjonering": ["SCIM"] } }
+```
 
 ## Tilstanden
 
@@ -38,12 +44,16 @@ steg. Bare lesing. Les det først, hver gang, og etter hvert steg. Utstederne st
 - ⚠️ ferdig uten bevis: steget er satt ferdig, men ikke verifisert. Det er neste steg, før noe nytt.
 - ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
 - ℹ️ til informasjon: en hemmelighet som bare er til feilsøking (`formal: feilsoking` i manifestet), eller som hører
-  til en type kunden ikke bruker, og som ikke står i hvelvet. Den mangler ikke.
-- ⚠️ en type ingen plugin kjenner, i en peker eller i sandkassen: pluginene på maskinen er eldre enn Neo. Oppdater
-  dem; kjenner ingen plugin typen etter det, har den ingen oppskrift ennå, og det sies til forvalteren.
-
-En type regnes som i bruk når en peker i `oppsett/` viser til den, når sandkassen har en integrasjon av typen, når en
-av verdiene til typen er satt i config-fila, eller når systemet bare har den ene typen.
+  til en type som ikke er i bruk (raden sier hvilken), og som ikke står i hvelvet. Den mangler ikke. Det samme gjelder
+  en type som finnes i sandkassen uten å være i bruk, og et system der ingen type er i bruk: sandkassen sier hva som
+  finnes, ikke hva kunden bruker. Skal kunden ha typen, skriv den inn under `neo.iBruk`.
+- ⚠️ en type ingen plugin kjenner, i en peker, under `neo.iBruk` eller i sandkassen: pluginene på maskinen er eldre
+  enn Neo. Oppdater dem; kjenner ingen plugin typen etter det, har den ingen oppskrift ennå, og det sies til
+  forvalteren. Den settes ikke opp på egen hånd.
+- ⚠️ manifestene kunne ikke leses helt: markedsplassen mangler eller er eldre på maskinen, en plugin er installert i
+  en eldre versjon, eller et manifest har et nyere format. Raden sier kommandoen.
+- ❌ klienten mangler et scope: klienten står i utstederens del av config-fila uten et scope typen krever. Gi klienten
+  scopet hos utstederen, og før det i `scopes`.
 
 ## Det Neo skal ha
 

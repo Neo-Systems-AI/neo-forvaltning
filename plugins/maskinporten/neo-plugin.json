@@ -1,7 +1,11 @@
 {
+  "format": 1,
   "plugin": "maskinporten",
   "utsteder": {
     "navn": "Maskinporten",
+    "neo": [
+      "maskinporten"
+    ],
     "oppskrift": "docs/maskinporten.md#oppgavene",
     "klienter": "klienter",
     "verdier": [

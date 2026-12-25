@@ -5,11 +5,8 @@
 // importerer fra `shared/`. `shared/` er kilden; kjør denne etter en endring der, og `check` stopper en kopi som har
 // glidd, og en kopi ingen importerer.
 //
-// Manifestene til alle pluginene (`neo-plugin.json`) samles også i `plugins/forvaltning/scripts/manifester.json`.
-// `forvaltning` leser manifestene der markedsplassen ligger på maskinen, og bruker denne kopien når den ikke finnes der.
-//
 //   node scripts/sync-shared.mjs [--root <dir>]
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, relative } from "node:path";
 
@@ -59,24 +56,7 @@ export function plan(root) {
     }
     for (const f of existsSync(lib) ? readdirSync(lib) : []) if (!want.includes(f)) out.push({ plugin: p, mod: f, dst: join(lib, f), unused: true });
   }
-  if (plugins.includes("forvaltning")) {
-    const dst = join(root, "plugins/forvaltning/scripts/manifester.json");
-    const text = keysText(root, plugins);
-    out.push({ plugin: "forvaltning", mod: "manifester.json", dst, text, same: existsSync(dst) && readFileSync(dst, "utf8") === text });
-  }
   return out;
-}
-
-// Manifestene til alle pluginene, i én fil: { <plugin>: manifestet }.
-export function keysText(root, plugins) {
-  const all = {};
-  for (const p of [...plugins].sort()) {
-    const f = join(root, "plugins", p, "neo-plugin.json");
-    if (!existsSync(f)) continue;
-    const m = JSON.parse(readFileSync(f, "utf8"));
-    all[m.plugin] = m;
-  }
-  return `${JSON.stringify(all, null, 2)}\n`;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
@@ -87,9 +67,6 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     else if (i.unused) {
       rmSync(i.dst);
       console.log(`fjernet: plugins/${i.plugin}/scripts/lib/${i.mod} (ingen importerer den)`);
-    } else if (!i.same && i.text !== undefined) {
-      writeFileSync(i.dst, i.text);
-      console.log(`skrevet: plugins/${i.plugin}/scripts/${i.mod}`);
     } else if (!i.same) {
       mkdirSync(join(i.dst, ".."), { recursive: true });
       copyFileSync(i.src, i.dst);

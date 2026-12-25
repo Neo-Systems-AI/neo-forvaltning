@@ -118,12 +118,14 @@ export function checkSkillRefs(root, plugins, files) {
 //                   maskinklienten i stedet for MCP
 //   system          navnet på den eksterne parten. Står den, er pluginen en systemplugin, og lister det Neo har mot
 //                   systemet, per slag: integrasjoner, postbokser, innlogging og provisjonering, med Neos typenavn
-//   utsteder        står den, er pluginen en utstederplugin: { navn, oppskrift, klienter, verdier, hemmeligheter }
+//   utsteder        står den, er pluginen en utstederplugin: { navn, neo, oppskrift, klienter, verdier, hemmeligheter }.
+//                   `neo` er utstederne i Neo pluginen dekker (neo-typer.json)
 //   verdier         det pluginen leser fra sin del av config-fila: { path, doc, required, fallback }
 //   hemmeligheter   det pluginen trenger i hvelvet, med de faste navnene: { navn, doc, valgfri, fil, formal }
 //
-// En oppføring i et slag: { type, klient, verdier, hemmeligheter, oppskrift }. `klient` er null når integrasjonen ikke
-// har en klient (sertifikat eller passord direkte), ellers { utstedere, scopes, valgfrieScopes, verdier, hemmeligheter }.
+// En oppføring i et slag: { type, klienter, verdier, hemmeligheter, oppskrift }. `klienter` er klientene integrasjonen
+// logger inn med, slik Neo har dem: { rolle, auth, utstedere | utstederUtenfor, scopes, valgfrieScopes, verdier,
+// hemmeligheter }. Begrepene står i plugins/forvaltning/docs/modellen.md.
 // Verdiene og hemmelighetene står der de hører hjemme: på pluginen, utstederen, oppføringen eller klienten.
 export const SLAG = ["integrasjoner", "postbokser", "innlogging", "provisjonering"];
 export const MANIFEST = "neo-plugin.json";
@@ -131,27 +133,34 @@ const NAVN = /^[a-z0-9]+(-[a-z0-9]+)*--([a-z0-9]|<klient>|<miljø>)+(-([a-z0-9]+
 const OPPSKRIFT = /^docs\/[\w./-]+\.md#\S+$/;
 const bare = (o, keys) => Object.keys(o ?? {}).filter((k) => !keys.includes(k));
 
+// Formatet på manifestet denne sjekken kjenner. `forvaltning` leser ikke et manifest med et nyere format
+// (FORMAT i shared/neo-config.mjs), så de to følger hverandre.
+export const FORMAT = 1;
+const strenger = (x) => Array.isArray(x) && x.every((v) => typeof v === "string" && v.trim());
+const klientene = (o) => (Array.isArray(o?.klienter) ? o.klienter.filter((k) => k && typeof k === "object") : []);
+
 export function checkManifest(root, p, m) {
   const f = [];
   const kf = `plugins/${p}/${MANIFEST}`;
   const feil = (message) => f.push({ check: "config", file: kf, message });
   if (m.plugin !== p) feil(`plugin er «${m.plugin}», mappa er «${p}»`);
-  const extra = bare(m, ["plugin", "neo", "neoApi", "system", "utsteder", "verdier", "hemmeligheter", ...SLAG]);
-  if (extra.length) feil(`Manifestet har plugin, neo, neoApi, system, utsteder, verdier, hemmeligheter og slagene (${SLAG.join(", ")}), ikke ${extra.join(", ")}`);
+  if (m.format !== FORMAT) feil(`format er ${JSON.stringify(m.format)}, og skal være ${FORMAT}: formatet på manifestet, så en eldre forvaltning ikke leser et format den ikke forstår`);
+  const extra = bare(m, ["format", "plugin", "neo", "neoApi", "system", "utsteder", "verdier", "hemmeligheter", ...SLAG]);
+  if (extra.length) feil(`Manifestet har format, plugin, neo, neoApi, system, utsteder, verdier, hemmeligheter og slagene (${SLAG.join(", ")}), ikke ${extra.join(", ")}`);
   if (m.neoApi !== undefined && (m.neoApi !== true || m.neo !== true)) feil("neoApi er true når pluginen kaller Neo med maskinklienten, og da er neo også true");
   if (m.neo !== undefined && m.neo !== true) feil("neo er true når pluginen snakker med Neo, ellers står den ikke");
 
   const stier = new Map();
   const navn = new Map();
-  // Verdiene og hemmelighetene ett sted i manifestet. `klient` er true der verdien kan være navnet på en klient eller
-  // valget av utsteder (bare på klienten til en oppføring).
-  const innhold = (x, hvor, { klient = false } = {}) => {
+  // Verdiene og hemmelighetene ett sted i manifestet. `merker` er merkene en verdi kan ha der: `utsteder` (kundens valg
+  // av utsteder) på en oppføring eller en klient, `klient` (navnet på klienten hos utstederen) og `bareFor` på en klient.
+  const innhold = (x, hvor, merker = []) => {
     if (x.verdier !== undefined && !Array.isArray(x.verdier)) feil(`${hvor}: verdier er en liste`);
     if (x.hemmeligheter !== undefined && !Array.isArray(x.hemmeligheter)) feil(`${hvor}: hemmeligheter er en liste`);
     for (const k of Array.isArray(x.verdier) ? x.verdier : []) {
       if (!k?.path || !k.doc) feil(`${hvor}: hver verdi har path og doc: ${JSON.stringify(k)}`);
-      const ukjent = bare(k, ["path", "doc", "required", "fallback", ...(klient ? ["klient", "utsteder"] : [])]);
-      if (ukjent.length) feil(`${hvor}: verdien ${k?.path} har ${ukjent.join(", ")}. En verdi har path, doc, required og fallback${klient ? ", og klient eller utsteder" : "; klient og utsteder står bare på en verdi under klienten til en oppføring"}`);
+      const ukjent = bare(k, ["path", "doc", "required", "fallback", ...merker]);
+      if (ukjent.length) feil(`${hvor}: verdien ${k?.path} har ${ukjent.join(", ")}. En verdi har path, doc, required og fallback${merker.length ? `, og her ${merker.join(", ")}` : ""}. utsteder står på en verdi under en oppføring eller en klient, klient og bareFor bare under en klient`);
       if (k?.path && stier.has(k.path)) feil(`${hvor}: verdien ${k.path} står også under ${stier.get(k.path)}. En verdi står ett sted`);
       else if (k?.path) stier.set(k.path, hvor);
     }
@@ -171,12 +180,14 @@ export function checkManifest(root, p, m) {
 
   if (m.utsteder !== undefined) {
     const u = m.utsteder;
-    if (!u || typeof u !== "object" || Array.isArray(u)) feil("utsteder er { navn, oppskrift, klienter, verdier, hemmeligheter }");
+    if (!u || typeof u !== "object" || Array.isArray(u)) feil("utsteder er { navn, neo, oppskrift, klienter, verdier, hemmeligheter }");
     else {
-      const ukjent = bare(u, ["navn", "oppskrift", "klienter", "verdier", "hemmeligheter"]);
-      if (ukjent.length) feil(`utsteder har navn, oppskrift, klienter, verdier og hemmeligheter, ikke ${ukjent.join(", ")}`);
+      const ukjent = bare(u, ["navn", "neo", "oppskrift", "klienter", "verdier", "hemmeligheter"]);
+      if (ukjent.length) feil(`utsteder har navn, neo, oppskrift, klienter, verdier og hemmeligheter, ikke ${ukjent.join(", ")}`);
       if (typeof u.navn !== "string" || !u.navn.trim()) feil("utsteder.navn mangler: navnet på utstederen (for eksempel «Maskinporten»)");
-      if (!OPPSKRIFT.test(String(u.oppskrift ?? ""))) feil("utsteder.oppskrift mangler: hvor stegene for å lage en klient hos utstederen står, som docs/<fil>.md#<overskrift>");
+      if (!strenger(u.neo) || !u.neo.length) feil("utsteder.neo mangler: utstederne slik Neo fører dem på klienten (første ledd i IntegrationClient.issuer, for eksempel [\"maskinporten\"])");
+      // Et system som utsteder klientene sine selv, har stegene i oppskriften til integrasjonen. Ellers har utstederen sin egen.
+      if (u.oppskrift !== undefined || m.system === undefined) if (!OPPSKRIFT.test(String(u.oppskrift ?? ""))) feil("utsteder.oppskrift mangler: hvor stegene for å lage en klient hos utstederen står, som docs/<fil>.md#<overskrift>");
       innhold(u, "utstederen");
       if (u.klienter !== undefined && !(u.verdier ?? []).some((v) => v.path === u.klienter)) feil(`utsteder.klienter er «${u.klienter}», som ikke er en verdi under utstederen. Det er stien til klientene med navn i utstederens del av config-fila`);
     }
@@ -194,30 +205,41 @@ export function checkManifest(root, p, m) {
       if (!/^[A-Z][A-Z0-9_]*$/.test(String(o?.type ?? ""))) feil(`${slag}: hver oppføring har type, med navnet Neo bruker (for eksempel KS_FIKS): ${JSON.stringify(o?.type)}`);
       if (typer.has(o?.type)) feil(`${hvor} står to ganger`);
       typer.add(o?.type);
-      const ukjent = bare(o, ["type", "klient", "verdier", "hemmeligheter", "oppskrift", ...(slag === "postbokser" ? ["integrasjon"] : [])]);
-      if (ukjent.length) feil(`${hvor} har ${ukjent.join(", ")}. En oppføring har type, klient, verdier, hemmeligheter og oppskrift${slag === "postbokser" ? ", og integrasjon" : ""}`);
+      const ukjent = bare(o, ["type", "klienter", "verdier", "hemmeligheter", "oppskrift", ...(slag === "postbokser" ? ["integrasjon"] : [])]);
+      if (ukjent.length) feil(`${hvor} har ${ukjent.join(", ")}. En oppføring har type, klienter, verdier, hemmeligheter og oppskrift${slag === "postbokser" ? ", og integrasjon" : ""}`);
       if (!OPPSKRIFT.test(String(o?.oppskrift ?? ""))) feil(`${hvor}: oppskrift mangler: hvor stegene står, som docs/<fil>.md#<overskrift>`);
-      if (slag === "integrasjoner" && !("klient" in (o ?? {}))) feil(`${hvor}: klient mangler. En integrasjon sier klienten den logger inn med ({ utstedere, scopes }), eller null når den ikke har en (sertifikat eller passord direkte)`);
+      if (slag === "integrasjoner" && !Array.isArray(o?.klienter)) feil(`${hvor}: klienter mangler. En integrasjon lister klientene den logger inn med, slik Neo har dem: [{ rolle, auth, utstedere }]. Lista er tom bare når Neo ikke har en klient for typen`);
       if (slag === "postbokser" && o?.integrasjon !== undefined && !(m.integrasjoner ?? []).some((i) => i.type === o.integrasjon)) feil(`${hvor}: integrasjon er «${o.integrasjon}», som ikke er en type under integrasjoner i samme manifest. Det er typen integrasjon postboksen kobles til gjennom`);
-      innhold(o ?? {}, hvor);
-      const k = o?.klient;
-      if (k === null || k === undefined) continue;
-      if (typeof k !== "object" || Array.isArray(k)) {
-        feil(`${hvor}: klient er null eller { utstedere, scopes, valgfrieScopes, verdier, hemmeligheter }`);
+      innhold(o ?? {}, hvor, ["utsteder"]);
+      if (o?.klienter !== undefined && (!Array.isArray(o.klienter) || o.klienter.some((k) => !k || typeof k !== "object" || Array.isArray(k)))) {
+        feil(`${hvor}: klienter er en liste med { rolle, auth, utstedere eller utstederUtenfor, valgfri, scopes, valgfrieScopes, verdier, hemmeligheter }`);
         continue;
       }
-      const uk = bare(k, ["utstedere", "scopes", "valgfrieScopes", "verdier", "hemmeligheter"]);
-      if (uk.length) feil(`${hvor}: klient har utstedere, scopes, valgfrieScopes, verdier og hemmeligheter, ikke ${uk.join(", ")}`);
-      const strenger = (x) => Array.isArray(x) && x.every((v) => typeof v === "string" && v.trim());
-      if (!strenger(k.utstedere) || !k.utstedere.length) feil(`${hvor}: klient.utstedere er utstederne klienten kan ha, minst én (navnet på utstederpluginen). En integrasjon uten klient har klient: null`);
-      if (!strenger(k.scopes)) feil(`${hvor}: klient.scopes er scopene klienten alltid skal ha, som en liste (tom når utstederen ikke har faste scopes for integrasjonen)`);
-      if (k.valgfrieScopes !== undefined && !strenger(k.valgfrieScopes)) feil(`${hvor}: klient.valgfrieScopes er en liste med scopes`);
-      innhold(k, `${hvor}, klienten`, { klient: true });
-      const valg = (k.verdier ?? []).filter((v) => v.utsteder);
-      const flere = (k.utstedere ?? []).length > 1;
-      if (flere && (valg.length !== 1 || valg[0].required !== true)) feil(`${hvor}: klienten kan ha flere utstedere (${k.utstedere.join(", ")}), så kunderepoet må si hvilken: én påkrevd verdi under klienten er merket "utsteder": true`);
-      if (!flere && valg.length) feil(`${hvor}: klienten har én utsteder, så ingen verdi er merket "utsteder": true`);
-      if ((k.verdier ?? []).filter((v) => v.klient).length > 1) feil(`${hvor}: bare én verdi under klienten er navnet på klienten hos utstederen ("klient": true)`);
+      const roller = new Set();
+      for (const k of klientene(o)) {
+        const kh = `${hvor}, klienten ${k.rolle}`;
+        const uk = bare(k, ["rolle", "auth", "utstedere", "utstederUtenfor", "valgfri", "scopes", "valgfrieScopes", "verdier", "hemmeligheter"]);
+        if (uk.length) feil(`${kh} har ${uk.join(", ")}. En klient har rolle, auth, utstedere eller utstederUtenfor, valgfri, scopes, valgfrieScopes, verdier og hemmeligheter`);
+        if (typeof k.rolle !== "string" || !k.rolle.trim()) feil(`${hvor}: hver klient har rolle, slik Neo har den (service, user eller supplementary)`);
+        if (roller.has(k.rolle)) feil(`${kh} står to ganger. En integrasjon har én klient i hver rolle`);
+        roller.add(k.rolle);
+        if (!(typeof k.auth === "string" && k.auth.trim()) && !(strenger(k.auth) && k.auth.length)) feil(`${kh}: auth mangler: hvordan klienten logger inn, slik Neo har det (IntegrationClientAuth), eller en liste når det følger av utstederen`);
+        const inne = k.utstedere !== undefined;
+        const ute = k.utstederUtenfor !== undefined;
+        if (inne === ute) feil(`${kh}: en klient har enten utstedere (pluginene til utstederne den kan ha) eller utstederUtenfor (hvem som utsteder den, når utstederen er utenfor modellen, som for et virksomhetssertifikat kunden har med seg)`);
+        if (inne && (!strenger(k.utstedere) || !k.utstedere.length)) feil(`${kh}: utstedere er utstederne klienten kan ha, minst én (navnet på utstederpluginen)`);
+        if (ute && (typeof k.utstederUtenfor !== "string" || !k.utstederUtenfor.trim())) feil(`${kh}: utstederUtenfor sier hvem som utsteder klienten, og at kunden har den med seg`);
+        if (k.valgfri !== undefined && k.valgfri !== true) feil(`${kh}: valgfri er true når integrasjonen virker uten klienten, ellers står den ikke`);
+        for (const felt of ["scopes", "valgfrieScopes"]) if (k[felt] !== undefined && !strenger(k[felt])) feil(`${kh}: ${felt} er en liste med scopes`);
+        innhold(k, kh, ["utsteder", "klient", "bareFor"]);
+        for (const v of Array.isArray(k.verdier) ? k.verdier : []) if (v?.bareFor !== undefined && (!strenger(v.bareFor) || v.bareFor.some((u) => !(k.utstedere ?? []).includes(u)))) feil(`${kh}: verdien ${v.path} har bareFor, som er utstederne verdien gjelder for, blant utstederne til klienten`);
+        if ((k.verdier ?? []).filter((v) => v.klient).length > 1) feil(`${kh}: bare én verdi er navnet på klienten hos utstederen ("klient": true)`);
+      }
+      // Kan en klient ha flere utstedere, sier kunderepoet hvilken, i én påkrevd verdi på oppføringen.
+      const valg = [...(Array.isArray(o?.verdier) ? o.verdier : []), ...klientene(o).flatMap((k) => (Array.isArray(k.verdier) ? k.verdier : []))].filter((v) => v?.utsteder);
+      const flere = klientene(o).filter((k) => (k.utstedere ?? []).length > 1);
+      if (flere.length && (valg.length !== 1 || valg[0].required !== true)) feil(`${hvor}: klienten kan ha flere utstedere (${flere[0].utstedere.join(", ")}), så kunderepoet må si hvilken: én påkrevd verdi på oppføringen er merket "utsteder": true`);
+      if (!flere.length && valg.length) feil(`${hvor}: hver klient har én utsteder, så ingen verdi er merket "utsteder": true`);
     }
   }
   return f;
@@ -256,6 +278,7 @@ export function checkModell(root, manifester = manifestene(root)) {
   const kf = (p) => `plugins/${p}/${MANIFEST}`;
   const systemer = Object.entries(manifester).filter(([, m]) => m.system !== undefined);
   const utstedere = new Set(Object.entries(manifester).filter(([, m]) => m.utsteder && typeof m.utsteder === "object").map(([p]) => p));
+  const klienter = (o) => klientene(o);
 
   // Typene: hver type i Neo har én plugin, eller en grunn til at den ikke har det.
   const liste = lesJson(join(root, TYPER));
@@ -280,14 +303,37 @@ export function checkModell(root, manifester = manifestene(root)) {
     for (const [p, m] of systemer) for (const o of Array.isArray(m[slag]) ? m[slag] : []) if (!l.typer.includes(o.type)) feil(kf(p), `${slag}: ${o.type} er ikke en type i Neo (${TYPER}). Bruk navnet Neo har, eller legg typen inn i lista når Neo har fått den`);
   }
 
+  // Utstederne Neo fører klientene under: hver har én utstederplugin (`utsteder.neo`), står som bevisst udekket med en
+  // grunn, eller er utenfor modellen (kunden har klienten med seg).
+  const nu = liste?.utstedere;
+  if (utstedere.size && liste && !Array.isArray(nu?.typer)) feil(TYPER, "utstedere.typer mangler: utstederne Neo fører klientene under (første ledd i IntegrationClient.issuer)");
+  if (Array.isArray(nu?.typer)) {
+    const unntak = { ...(nu.udekket ?? {}), ...(nu.utenfor ?? {}) };
+    for (const [t, grunn] of Object.entries(unntak)) {
+      if (!nu.typer.includes(t)) feil(TYPER, `utstedere: ${t} står som unntak, men er ikke en utsteder i lista`);
+      if (typeof grunn !== "string" || !grunn.trim()) feil(TYPER, `utstedere: ${t} står som unntak uten grunn. Si hvorfor utstederen ikke har en plugin`);
+    }
+    const har = (t) => [...utstedere].filter((p) => (Array.isArray(manifester[p].utsteder.neo) ? manifester[p].utsteder.neo : []).includes(t));
+    for (const t of nu.typer) {
+      if (har(t).length > 1) feil(kf(har(t)[1]), `utstedere: ${t} står i flere plugins (${har(t).join(", ")}). Én utsteder har én plugin`);
+      if (har(t).length && t in unntak) feil(TYPER, `utstedere: ${t} har en plugin (${har(t)[0]}), og står likevel som unntak. Ta den bort fra unntakene`);
+      if (!har(t).length && !(t in unntak)) feil(TYPER, `utstedere: ${t} er en utsteder i Neo uten plugin. Lag en utstederplugin med utsteder.neo: ["${t}"], eller før den under udekket med en grunn. Se «Et nytt system, en ny utsteder, en ny type» i README.md`);
+    }
+    for (const p of utstedere) for (const t of Array.isArray(manifester[p].utsteder.neo) ? manifester[p].utsteder.neo : []) if (!nu.typer.includes(t)) feil(kf(p), `utsteder.neo: ${t} er ikke en utsteder i Neo (${TYPER}). Bruk navnet Neo har, eller legg den inn i lista når Neo har fått den`);
+  }
+
   for (const [p, m] of Object.entries(manifester)) {
-    // Utstederne som nevnes, har en utstederplugin. En verdi som er navnet på en klient, krever at utstederen har klienter.
+    // Klientene: rollen og autentiseringen er Neos, utstederne som nevnes har en utstederplugin, og en verdi som er
+    // navnet på en klient, krever at utstederen har klienter med navn.
     for (const o of oppforinger(m)) {
-      const k = o.klient;
-      if (!k || typeof k !== "object") continue;
-      for (const u of Array.isArray(k.utstedere) ? k.utstedere : []) {
-        if (!utstedere.has(u)) feil(kf(p), `${o.slag}: ${o.type} nevner utstederen «${u}», som ikke har en utstederplugin. Lag plugins/${u}/ med utsteder i manifestet og oppskriften for å lage en klient der`);
-        else if ((k.verdier ?? []).some((v) => v.klient) && !manifester[u].utsteder.klienter) feil(kf(p), `${o.slag}: ${o.type} viser til klienten med navn ("klient": true), men utstederen «${u}» har ingen klienter med navn (utsteder.klienter)`);
+      for (const k of klienter(o)) {
+        const hvor = `${o.slag}: ${o.type}, klienten ${k.rolle}`;
+        if (Array.isArray(liste?.klienter?.roller) && !liste.klienter.roller.includes(k.rolle)) feil(kf(p), `${hvor}: «${k.rolle}» er ikke en rolle en klient har i Neo (${liste.klienter.roller.join(", ")}; ${TYPER})`);
+        for (const a of [].concat(k.auth ?? [])) if (Array.isArray(liste?.klienter?.auth) && !liste.klienter.auth.includes(a)) feil(kf(p), `${hvor}: auth «${a}» er ikke en måte en klient logger inn på i Neo (${liste.klienter.auth.join(", ")}; ${TYPER})`);
+        for (const u of Array.isArray(k.utstedere) ? k.utstedere : []) {
+          if (!utstedere.has(u)) feil(kf(p), `${hvor} nevner utstederen «${u}», som ikke har en utstederplugin. Lag plugins/${u}/ med utsteder i manifestet og oppskriften for å lage en klient der`);
+          else if ((k.verdier ?? []).some((v) => v.klient) && !manifester[u].utsteder.klienter) feil(kf(p), `${hvor} viser til klienten med navn ("klient": true), men utstederen «${u}» har ingen klienter med navn (utsteder.klienter)`);
+        }
       }
     }
     // Oppskriftene det vises til, finnes: fila, overskriften, og minst ett steg under den.
@@ -314,7 +360,7 @@ export function checkModell(root, manifester = manifestene(root)) {
     if (m.system === undefined && !m.utsteder) continue;
     const docs = join(root, "plugins", p, "docs");
     const tekst = existsSync(docs) ? walk(docs).filter((x) => x.endsWith(".md")).map((x) => readFileSync(x, "utf8")).join("\n") : "";
-    const alle = [m, m.utsteder ?? {}, ...oppforinger(m), ...oppforinger(m).map((o) => o.klient ?? {})];
+    const alle = [m, m.utsteder ?? {}, ...oppforinger(m), ...oppforinger(m).flatMap((o) => klienter(o))];
     for (const x of alle) {
       for (const v of Array.isArray(x.verdier) ? x.verdier : []) if (v?.path && !tekst.includes(`\`${p}.${v.path}`)) feil(kf(p), `Verdien ${p}.${v.path} står ikke i en oppskrift i plugins/${p}/docs/. Si hvor den leses av, og før den under «Verdiene»`);
       for (const n of Array.isArray(x.hemmeligheter) ? x.hemmeligheter : []) if (n?.navn && !tekst.includes(`\`${n.navn}\``)) feil(kf(p), `Hemmeligheten ${n.navn} står ikke i en oppskrift i plugins/${p}/docs/. Si hvem som lager den, og før den under «Verdiene»`);
@@ -335,7 +381,7 @@ export function checkOppskrifter(root, manifester = manifestene(root)) {
     const [p, ...rest] = sti.split(".");
     const m = manifester[p];
     if (!m) return true;
-    const alle = [m, m.utsteder ?? {}, ...oppforinger(m), ...oppforinger(m).map((o) => o.klient ?? {})].flatMap((x) => (Array.isArray(x.verdier) ? x.verdier : []).map((v) => v.path));
+    const alle = [m, m.utsteder ?? {}, ...oppforinger(m), ...oppforinger(m).flatMap((o) => klientene(o))].flatMap((x) => (Array.isArray(x.verdier) ? x.verdier : []).map((v) => v.path));
     const path = rest.join(".");
     return alle.some((a) => path === a || path.startsWith(`${a}.`));
   };
@@ -414,6 +460,8 @@ export async function checkMalen(root, hent, harTag = async () => true) {
   const f = [];
   if (!XYZ.test(mal) || !las) return [{ check: "malen", file: MALEN, message: `Fant ikke versjonen (${mal}) eller sjekken som er låst i malen` }];
   if (!(await harTag(`v${mal}`))) f.push({ check: "malen", file: MALEN, message: `Malen er på ${mal} på main, men taggen v${mal} finnes ikke. Tag merge-commiten i malen: git tag -a v${mal} -m "neo-forvaltning-mal ${mal}" <commit> && git push origin v${mal}` });
+  // Pluginen kan ikke merges før malen den er laget for, er merget og tagget: /forvaltning:oppdater slår sammen fra taggen.
+  if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) > 0 && !(await harTag(`v${m.mal}`))) f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal} på main, og taggen v${m.mal} finnes ikke. Merge malen ${m.mal} og tagg merge-commiten (v${m.mal}) før denne merges` });
   if (XYZ.test(m.mal ?? "") && sammenlign(m.mal, mal) < 0) f.push({ check: "malen", file: MALEN, message: `mal er ${m.mal}, men malen er på ${mal}. Sett mal til ${mal}, og bump forvaltning` });
   if (XYZ.test(m.sjekk ?? "") && sammenlign(m.sjekk, las) < 0) f.push({ check: "malen", file: MALEN, message: `sjekk er ${m.sjekk}, men malen låser ${las}. Sett sjekk til ${las}, og bump forvaltning` });
   return f;
@@ -502,10 +550,10 @@ export function run(root) {
   f.push(...checkOppskrifter(root));
   if (existsSync(join(root, "shared"))) {
     for (const i of plan(root)) {
-      const at = i.text !== undefined ? `plugins/${i.plugin}/scripts/${i.mod}` : `plugins/${i.plugin}/scripts/lib/${i.mod}`;
+      const at = `plugins/${i.plugin}/scripts/lib/${i.mod}`;
       if (i.missing) f.push({ check: "config", file: `plugins/${i.plugin}`, message: `Importerer lib/${i.mod}, som ikke finnes i shared/` });
       else if (i.unused) f.push({ check: "config", file: at, message: "Ingen skript eller skill i pluginen bruker den. Kjør node scripts/sync-shared.mjs" });
-      else if (!i.same) f.push({ check: "config", file: at, message: `Ikke lik ${i.text !== undefined ? "manifestene til pluginene" : `shared/${i.mod}`}. Kjør node scripts/sync-shared.mjs` });
+      else if (!i.same) f.push({ check: "config", file: at, message: `Ikke lik shared/${i.mod}. Kjør node scripts/sync-shared.mjs` });
     }
   }
   f.push(...checkMalenJson(root));

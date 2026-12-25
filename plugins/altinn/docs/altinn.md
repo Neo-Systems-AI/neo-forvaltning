@@ -6,12 +6,9 @@ alt i Altinn Studio er kundens. Forvalteren bistår.
 Neo henter selv appene i organisasjonen, abonnerer på hendelsene og leser innsendingene. Det kunden gjør, er å bli
 tjenesteeier, gi Altinn-klienten scopene og ha appene i sin egen organisasjon.
 
-Altinn er ett system med to typer integrasjon i Neo, én for hver rolle kunden har:
-
-| Typen i Neo | Rollen | Klienten |
-|---|---|---|
-| `ALTINN_APPS` | Tjenesteeier: innsendingene til kundens egne skjemaer, og vedtak og meldinger ut | Kundens Altinn-klient, med [Maskinporten](../../maskinporten/docs/maskinporten.md) som utsteder og tjenesteeier-scopene |
-| `ALTINN` | Mottaker: innboksen for kundens organisasjonsnummer | Ingen klient |
+Integrasjonen har typen `ALTINN_APPS` i Neo: kunden som tjenesteeier, med innsendingene til kundens egne skjemaer, og
+vedtak og meldinger ut. Den logger inn med tjenesteklienten, kundens Altinn-klient, som
+[Maskinporten](../../maskinporten/docs/maskinporten.md) utsteder, med tjenesteeier-scopene.
 
 Klienten lages først, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#oppgavene) sier.
 
@@ -112,18 +109,6 @@ Publiser hver app i tt02, og i produksjon før produksjonsstart.
 - **Ferdig når** hver app svarer i tt02, og i produksjon når den skal i drift.
 - **Verifiseres:** `check-deployed.mjs` i pluginen viser at det som kjører, er klonen (`api`), og `/altinn:api appmeta
   --app <org>/<app>` svarer (`api`).
-
-## Altinn som mottaker
-
-Steget for integrasjonen av typen `ALTINN`. Den har ingen klient og ingen steg i Altinn: integrasjonen lages i Neo
-for kundens organisasjonsnummer, og innboksen følger med.
-
-### Lag integrasjonen for mottak
-
-- **Hvem:** agenten i sandkassen i Neo-UI, med brukerens innlogging.
-- **Fyller ut:** typen og navnet pekeren i `oppsett/` har, og kundens organisasjonsnummer.
-- **Ferdig når** integrasjonen finnes i sandkassen, med typen `ALTINN` og navnet pekeren har.
-- **Verifiseres:** `integrasjoner.mjs` i pluginen `forvaltning` viser integrasjonen som funnet i sandkassen (`api`).
 
 ## Verdiene
 

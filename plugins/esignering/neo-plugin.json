@@ -1,10 +1,17 @@
 {
+  "format": 1,
   "plugin": "esignering",
   "system": "eSignering",
   "integrasjoner": [
     {
       "type": "ESIGNERING",
-      "klient": null,
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "CLIENT_CERTIFICATE",
+          "utstederUtenfor": "En utsteder av virksomhetssertifikater (Buypass eller Commfides). Kunden har sertifikatet med seg, og laster det opp i Neo"
+        }
+      ],
       "verdier": [
         {
           "path": "miljo",

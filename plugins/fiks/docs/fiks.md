@@ -6,12 +6,14 @@ Neo bruker tre av KS sine fellestjenester:
 - **SvarInn** til å motta forsendelser.
 - **Fiks folkeregister** til oppslag i Folkeregisteret.
 
-KS Fiks er ett system med to typer integrasjon i Neo:
+KS Fiks er ett system med to typer integrasjon i Neo. Hver har to klienter:
 
-| Typen i Neo | Tjenestene | Klienten |
-|---|---|---|
-| `KS_FIKS` | SvarUt og Fiks folkeregister | Kundens KS Fiks-klient, med [Maskinporten](../../maskinporten/docs/maskinporten.md) som utsteder og scopet `ks:fiks` |
-| `SVARINN` | SvarInn | Ingen klient: et eget mottakersystem med service-passord og sertifikat |
+| Typen i Neo | Tjenestene | Tjenesteklienten | Tilleggsklienten |
+|---|---|---|---|
+| `KS_FIKS` | SvarUt og Fiks folkeregister | Kundens KS Fiks-klient, som [Maskinporten](../../maskinporten/docs/maskinporten.md) utsteder, med scopet `ks:fiks` | Integrasjonen i Fiks forvaltning: ID-en og servicepassordet |
+| `SVARINN` | SvarInn | Mottakersystemet i Fiks forvaltning, med nøkkelen Neo lager og sertifikatet kunden laster opp | Mottakersystemet, med service-passordet |
+
+KS Fiks utsteder selv integrasjonen og mottakersystemet, i Fiks forvaltning. Stegene for dem står under hver type.
 
 Avtalene med KS og Skatteetaten har egen behandlingstid. Start dem med en gang.
 
@@ -182,7 +184,7 @@ Uten disse stegene sender SvarUt til Altinn i stedet for til innbyggerens digita
 | Passordet til integrasjonen | `fiks--integrasjon-passord` i hvelvet | Ja |
 | Service-passordet til mottakersystemet | `fiks--svarinn-passord` i hvelvet | Ja |
 
-Klient-ID-en til KS Fiks-klienten står hos utstederen, i `maskinporten.klienter.fiks`, se
+Klient-ID-en og scopene til KS Fiks-klienten står hos utstederen, i `maskinporten.klienter.fiks`, se
 [Maskinporten](../../maskinporten/docs/maskinporten.md#verdiene). Sertifikatet for SvarInn er offentlig; den private
 nøkkelen blir i Neo og står ikke i hvelvet.
 

@@ -3,8 +3,9 @@
 Neo sender dokumenter til signering gjennom Digdirs eSignering, som Posten leverer. Kunden er avsender, med sitt eget
 virksomhetssertifikat, i test og i produksjon.
 
-Integrasjonen har ingen klient hos en utsteder: Neo logger inn hos Posten med virksomhetssertifikatet, ikke gjennom
-Maskinporten.
+Integrasjonen har typen `ESIGNERING` i Neo. Tjenesteklienten er kundens virksomhetssertifikat: Neo logger inn hos
+Posten med det. Kunden har sertifikatet med seg, fra en utsteder av virksomhetssertifikater (Buypass eller Commfides).
+Den utstederen er utenfor Neo og pluginene, så ingen klient lages hos Maskinporten eller i kundens Entra ID.
 
 Tilgangen har egen behandlingstid hos Digdir. Start med en gang.
 

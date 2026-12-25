@@ -1,50 +1,78 @@
 {
+  "format": 1,
   "plugin": "documaster",
   "system": "Documaster",
   "utsteder": {
     "navn": "Documasters egen pålogging",
+    "neo": [
+      "documaster-idp"
+    ],
     "oppskrift": "docs/documaster.md#klienten-hos-documaster"
   },
   "integrasjoner": [
     {
       "type": "DOCUMASTER",
-      "klient": {
-        "utstedere": [
-          "entra",
-          "documaster"
-        ],
-        "scopes": [],
-        "verdier": [
-          {
-            "path": "utsteder",
-            "required": true,
-            "utsteder": true,
-            "doc": "Utstederen av klienten: entra når klienten er en app-registrering i kundens Entra ID, documaster når Documaster har laget den"
-          },
-          {
-            "path": "tokenUrl",
-            "required": true,
-            "doc": "Token-adressen hos utstederen: Entra ID (https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token), eller Documasters egen pålogging"
-          },
-          {
-            "path": "clientId",
-            "required": true,
-            "doc": "Klient-ID-en: registrert i Entra ID, eller gitt av Documaster"
-          },
-          {
-            "path": "scope",
-            "required": true,
-            "doc": "Scopet i token-kallet: api://<app-id>/.default mot Entra ID, openid mot Documasters egen pålogging"
-          }
-        ],
-        "hemmeligheter": [
-          {
-            "navn": "documaster--client-secret",
-            "doc": "Hemmeligheten til klienten, fra utstederen"
-          }
-        ]
-      },
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "CLIENT_SECRET",
+          "utstedere": [
+            "entra",
+            "documaster"
+          ],
+          "verdier": [
+            {
+              "path": "tokenUrl",
+              "required": true,
+              "bareFor": [
+                "documaster"
+              ],
+              "doc": "Token-adressen hos Documasters egen pålogging. Med Entra ID som utsteder følger den av entra.tenantId"
+            },
+            {
+              "path": "clientId",
+              "required": true,
+              "doc": "Klient-ID-en til tjenesteklienten: registrert i Entra ID, eller gitt av Documaster"
+            },
+            {
+              "path": "scope",
+              "required": true,
+              "doc": "Scopet i token-kallet: api://<app-id>/.default mot Entra ID, openid mot Documasters egen pålogging"
+            }
+          ],
+          "hemmeligheter": [
+            {
+              "navn": "documaster--client-secret",
+              "doc": "Hemmeligheten til klienten, fra utstederen"
+            }
+          ]
+        },
+        {
+          "rolle": "user",
+          "auth": [
+            "NONE",
+            "CLIENT_SECRET"
+          ],
+          "valgfri": true,
+          "utstedere": [
+            "entra",
+            "documaster"
+          ],
+          "verdier": [
+            {
+              "path": "brukerClientId",
+              "doc": "Klient-ID-en til brukerklienten, når saksbehandlerne logger inn mot Documaster fra Neo. Hos samme utsteder som tjenesteklienten"
+            }
+          ]
+        }
+      ],
       "verdier": [
+        {
+          "path": "utsteder",
+          "required": true,
+          "utsteder": true,
+          "doc": "Utstederen av klientene: entra når de er app-registreringer i kundens Entra ID, documaster når Documaster har laget dem"
+        },
         {
           "path": "apiUrl",
           "required": true,

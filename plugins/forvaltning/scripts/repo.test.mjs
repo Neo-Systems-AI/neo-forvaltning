@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import { dirname, join } from "node:path";
 import { enabled, host, render, report, rows, trappa } from "./check-setup.mjs";
 
 // Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
-process.env.NEO_FORVALTNING_MANIFESTER = new URL("../..", import.meta.url).pathname;
+process.env.NEO_FORVALTNING_MANIFESTER = fileURLToPath(new URL("../..", import.meta.url));
 
 const repo = (files) => {
   const root = mkdtempSync(join(tmpdir(), "oppsett-"));
@@ -31,13 +32,24 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
   const neo = { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv: { sandkasse: { mcpServer: "neo-sandkasse", url: "https://neo.test" }, produksjon: { mcpServer: "neo-produksjon", url: "https://<neo-adresse>" } } };
   const data = { version: 1, hvelv: "kv-kunde", neo, krr: { miljo: "test", klient: "krr" }, maskinporten: { miljo: "test", klienter: { krr: { clientId: "c" }, fiks: { clientId: "f" } } } };
   const bad = (plugin, d = data) => rows(d, plugin).filter((x) => !x.ok).map((x) => x.path);
+  // Det som står på en type, er påkrevd når typen er i bruk: en peker i oppsettet, eller neo.iBruk i config-fila.
+  const bruker = (typer, d = data) => ({ ...d, neo: { ...neo, iBruk: { integrasjoner: typer } } });
   assert.deepEqual(bad("krr"), []);
+  assert.deepEqual(bad("krr", bruker(["KRR"])), ["maskinporten.klienter.krr.scopes"], "klienten i config-fila mangler scopene manifestet krever");
+  assert.match(rows(bruker(["KRR"]), "krr").find((x) => x.scopes).doc, /Klienten mangler scopene krr:global\/kontaktinformasjon\.read, krr:global\/digitalpost\.read, som KRR krever/);
+  const medScopes = { ...data, maskinporten: { miljo: "test", klienter: { krr: { clientId: "c", scopes: ["krr:global/kontaktinformasjon.read", "krr:global/digitalpost.read"] } } } };
+  assert.deepEqual(bad("krr", bruker(["KRR"], medScopes)), []);
   assert.deepEqual(rows(data, "maskinporten").filter((x) => x.nokkel).map((x) => [x.nokkel, x.required, x.formal]), [["maskinporten--krr-nokkel", false, "feilsoking"], ["maskinporten--fiks-nokkel", false, "feilsoking"]], "feilsøkingsnøkkelen per klient er valgfri");
   assert.deepEqual(bad("krr", { ...data, krr: { miljo: "test", klient: "borte" } }), ["maskinporten.klienter.borte"]);
-  assert.deepEqual(bad("documaster"), ["documaster.apiUrl", "documaster.utsteder", "documaster.tokenUrl", "documaster.clientId", "documaster.scope"], "Documaster har én type, så den er i bruk når pluginen er på");
-  assert.deepEqual(bad("fiks", { ...data, fiks: { miljo: "test" } }), [], "KS Fiks har flere typer: det som står på en type, er ikke påkrevd før kunden bruker den");
-  assert.deepEqual(bad("fiks", { ...data, fiks: { miljo: "test", integrasjon: "i" } }), ["fiks.klient"], "en verdi på KS_FIKS er satt, så klienten til typen er påkrevd");
-  assert.deepEqual(bad("documaster", { ...data, hvelv: undefined }).at(-1), "nøkkel documaster--client-secret", "uten hvelv kan nøkkelen ikke finnes");
+  assert.deepEqual(bad("documaster"), [], "en plugin som er på, er ikke i bruk av den grunn");
+  assert.deepEqual(bad("documaster", bruker(["DOCUMASTER"])), ["documaster.utsteder", "documaster.apiUrl", "documaster.clientId", "documaster.scope"], "token-adressen kreves først når utstederen er Documaster selv");
+  assert.deepEqual(bad("documaster", bruker(["DOCUMASTER"], { ...data, documaster: { utsteder: "documaster" } })), ["documaster.apiUrl", "documaster.tokenUrl", "documaster.clientId", "documaster.scope"]);
+  assert.deepEqual(bad("documaster", bruker(["DOCUMASTER"], { ...data, documaster: { utsteder: "entra" } })), ["documaster.apiUrl", "documaster.clientId", "documaster.scope"]);
+  assert.deepEqual(bad("entra", bruker(["DOCUMASTER"], { ...data, documaster: { utsteder: "entra" } })), ["entra.tenantId"], "tenanten er påkrevd hos utstederen når en klient i bruk er utstedt der");
+  assert.deepEqual(bad("entra"), [], "og ikke ellers");
+  assert.deepEqual(bad("fiks", { ...data, fiks: { miljo: "test", integrasjon: "i" } }), [], "en verdi som er satt, gjør ikke typen til i bruk");
+  assert.deepEqual(bad("fiks", bruker(["KS_FIKS"], { ...data, fiks: { miljo: "test" } })), ["fiks.klient"], "KS_FIKS er i bruk, så klienten til typen er påkrevd");
+  assert.deepEqual(bad("documaster", bruker(["DOCUMASTER"], { ...data, hvelv: undefined })).at(-1), "nøkkel documaster--client-secret", "uten hvelv kan nøkkelen ikke finnes");
   assert.deepEqual(bad("altinn", { ...data, hvelv: undefined }), [], "en valgfri nøkkel kan mangle");
   assert.deepEqual(bad("finnes-ikke"), ["finnes-ikke"]);
   assert.equal(rows(data, "monitoring").find((x) => x.path === "monitoring.window").source, "plugin-standard");
@@ -187,6 +199,7 @@ test("MCP-koblingen trengs bare for monitoring og data; systemene har én rad hv
   const root = ferdig({
     ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "monitoring@neo-forvaltning": true, "krr@neo-forvaltning": true } },
     "integrasjoner/fiks/hos-kunden.md": "",
+    "oppsett/workflows/a.yaml": 'apiVersion: neo-config/v1\nkind: workflow\nspec:\n  nodes:\n    - integrationId: "ref:integration:KRR/Kontaktregisteret"\n',
   });
   const t = await trappa({ root, probe: verden().probe });
   const by = Object.fromEntries(t.map((x) => [x.id, x]));

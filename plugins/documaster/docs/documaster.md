@@ -1,9 +1,10 @@
 # Documaster: arkivet
 
-Neo arkiverer i kundens Documaster-arkiv (Noark 5). Integrasjonen har typen `DOCUMASTER` i Neo, og logger inn med en
-klient. Kunden velger utstederen av klienten, og sier hvilken i `documaster.utsteder`:
+Neo arkiverer i kundens Documaster-arkiv (Noark 5). Integrasjonen har typen `DOCUMASTER` i Neo, og logger inn med
+tjenesteklienten, og med brukerklienten når en saksbehandler selv logger inn. Begge har samme utsteder. Kunden velger
+utstederen, og sier hvilken i `documaster.utsteder`:
 
-| Utstederen | `documaster.utsteder` | Klienten |
+| Utstederen | `documaster.utsteder` | Klientene |
 |---|---|---|
 | Kundens Entra ID | `entra` | En app-registrering i kundens tenant, se [App-registrering i Entra ID](../../entra/docs/app-registrering.md) |
 | Documasters egen pålogging | `documaster` | En klient Documaster lager, se [Klienten hos Documaster](#klienten-hos-documaster) |
@@ -14,8 +15,8 @@ Med Entra ID som utsteder brukes én app-registrering på to måter:
 - **Til innlogging** (`authorization_code`) når en saksbehandler selv søker, viser eller arkiverer. Neo kaller da med
   saksbehandlerens ID-token, og Documaster ser hvem som gjør det.
 
-Neo støtter også to app-registreringer. Stegene under [Oppgavene](#oppgavene) gjelder én registrering i kundens Entra
-ID.
+Neo støtter også to app-registreringer, én per klient. Da står klient-ID-en til brukerklienten i
+`documaster.brukerClientId`. Stegene under [Oppgavene](#oppgavene) gjelder én registrering i kundens Entra ID.
 
 ## Hvem gjør hva
 
@@ -72,10 +73,9 @@ etterfulgt av `/.default`.
   innloggingen til en som kan lage apper.
   Client secret lager personen, slik [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `documaster--client-secret`, og limer den inn i
   integrasjonen i Neo i samme øyeblikk.
-- **Leser tilbake:** klient-ID-en til `documaster.clientId`, token-adressen
-  (`https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token`) til `documaster.tokenUrl`, og `entra` til
-  `documaster.utsteder`. Tenant-ID-en står i `entra.tenantId`.
-- **Ferdig når** klient-ID-en og token-adressen står i config-fila, hemmeligheten står i hvelvet, og redirect-adressen er
+- **Leser tilbake:** klient-ID-en til `documaster.clientId`, og `entra` til `documaster.utsteder`. Tenant-ID-en står
+  i `entra.tenantId`, og token-adressen følger av den.
+- **Ferdig når** klient-ID-en og utstederen står i config-fila, hemmeligheten står i hvelvet, og redirect-adressen er
   lagt inn.
 - **Verifiseres:** `/documaster:api token` gir et token (`api`), og agenten leser redirect-adressen og tillatelsene på
   appen (`ui`).
@@ -135,8 +135,9 @@ Be Documaster om en klient for Neo, med `client_credentials`.
 |---|---|---|
 | Adressen til API-et, ikke nettsiden | `documaster.apiUrl` | Nei |
 | Utstederen av klienten (`entra` eller `documaster`) | `documaster.utsteder` | Nei |
-| Token-adressen hos utstederen | `documaster.tokenUrl` | Nei |
-| Klient-ID-en | `documaster.clientId` | Nei |
+| Token-adressen hos Documasters egen pålogging. Med Entra ID som utsteder følger den av `entra.tenantId` | `documaster.tokenUrl` | Nei |
+| Klient-ID-en til tjenesteklienten | `documaster.clientId` | Nei |
+| Klient-ID-en til brukerklienten, når den er en egen klient | `documaster.brukerClientId` | Nei |
 | Scopet: app-ID-URI-en til Documaster etterfulgt av `/.default` med Entra ID, `openid` med Documasters egen pålogging | `documaster.scope` | Nei |
 | Client secret, med utløpsdato | `documaster--client-secret` i hvelvet | Ja |
 

@@ -1,0 +1,63 @@
+# Modellen: system, integrasjon, klient og utsteder
+
+Begrepene er Neos egne. Pluginene sier hva de er mot Neo med dem, i manifestet sitt (`neo-plugin.json`), og
+`forvaltning` kjenner bare begrepene. Her står de ett sted; alt annet viser hit.
+
+| Begrep | Hva det er | I Neo | I manifestet |
+|---|---|---|---|
+| Systemet | Den eksterne parten: KS Fiks, Altinn, Documaster, Microsoft 365 | | `system`, navnet på parten |
+| Integrasjonen | Neos kobling til et system, med typen Neo har. Et system kan ha flere typer | `AppName` | `integrasjoner[].type` |
+| Klienten | Identiteten integrasjonen logger inn med. En integrasjon kan ha flere, hver i sin rolle | `IntegrationClient` | `integrasjoner[].klienter[]` |
+| Utstederen | Den som utsteder klienten: Maskinporten, kundens Entra ID, eller systemet selv | `IntegrationClient.issuer` | `utsteder` i pluginen til utstederen |
+
+Ved siden av integrasjonene har Neo tre andre slag et system kan ha, og de listes som det de er: `postbokser`
+(`EmailProvider`), `innlogging` (`SsoProviderKind`) og `provisjonering` (SCIM). Typene, rollene og utstederne Neo har,
+står i `neo-typer.json` i roten av repoet med pluginene, kopiert fra Neo.
+
+## Klienten
+
+En klient har:
+
+- **rollen** Neo har for den: `service` (tjenesteklienten, som Neo selv logger inn med), `user` (brukerklienten, når en
+  saksbehandler logger inn) eller `supplementary` (tilleggsklienten, en identitet til ved siden av tjenesteklienten);
+- **autentiseringen** (`auth`): `CLIENT_SECRET`, `PRIVATE_KEY_JWT`, `CLIENT_CERTIFICATE` eller `NONE`;
+- **utstederen:** pluginene til utstederne den kan ha (`utstedere`). Kan den ha flere, sier kunderepoet hvilken, i
+  verdien som er merket `utsteder` på integrasjonen. En klient kunden har med seg, som et virksomhetssertifikat, har en
+  utsteder utenfor modellen, og manifestet sier hvem (`utstederUtenfor`);
+- **det den bærer:** scopene den skal ha, verdiene i config-fila og hemmelighetene i hvelvet.
+
+KS Fiks har for eksempel to klienter på typen `KS_FIKS`: tjenesteklienten fra Maskinporten med scopet `ks:fiks`, og
+integrasjonens egen klient (ID og passord), som KS Fiks utsteder. Lista over klienter er tom bare når Neo ikke har en
+klient for typen.
+
+Et system som utsteder klienter selv, er også utsteder, i sin egen plugin. **Klienten lages før integrasjonen,** fordi
+integrasjonen trenger den. Rekkefølgen følger av det, og står ikke som et eget felt.
+
+## I bruk
+
+En type er i bruk hos en kunde når ett av to gjelder:
+
+- **Oppsettet peker på den:** en peker i `oppsett/`, `ref:integration:<type>/<navn>` eller
+  `ref:mailbox:<leverandør>/<adresse>`.
+- **Kunderepoet sier det:** typen står under `neo.iBruk.<slag>` i `.claude/neo.config.json`. Det er for det ingen peker
+  viser til: innloggingen, provisjoneringen, en postboks som bare mottar, og en integrasjon som settes opp før flyten
+  som bruker den, er bygget.
+
+```json
+"neo": {
+  "iBruk": { "innlogging": ["ENTRA_ID"], "provisjonering": ["SCIM"], "postbokser": ["MICROSOFT"] }
+}
+```
+
+Ingenting annet gjør en type til i bruk. En postboks i bruk trenger integrasjonen den kobles til gjennom, så den er
+også i bruk. Sandkassen sier hva som finnes, ikke hva kunden bruker: en type som finnes der uten å være i bruk, er til
+informasjon. Bare typer i bruk krever noe: klientene, verdiene og hemmelighetene deres, og utstederen når en klient i
+bruk er utstedt der.
+
+## Hvor manifestene leses
+
+`forvaltning` leser manifestet til en plugin der pluginen er installert, så manifestet og oppskriften er samme
+versjon. For en plugin som ikke er installert, leser den markedsplassen på maskinen, så den kan si hvilken plugin som
+mangler. Et nytt system eller en ny type kommer derfor når pluginene oppdateres, uten en ny versjon av `forvaltning`.
+Manifestet har en formatversjon (`format`); et format som er nyere enn `forvaltning` forstår, leses ikke, og gir en
+gul rad som sier at pluginene må oppdateres.

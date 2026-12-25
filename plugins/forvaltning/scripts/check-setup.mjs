@@ -29,10 +29,10 @@ import { az, iHvelvet, names } from "./lib/nokler.mjs";
 import { apiSettings, neoApi, neoToken } from "./lib/neo-api.mjs";
 import { readKunde, tasks as readTasks } from "./sjekk.mjs";
 import { analyse, oppsettDir, refsIn } from "./integrasjoner.mjs";
-import { flat, iBruk, manifestene, oppforinger, utstederen } from "./manifester.mjs";
-import { avvik, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
+import { bruken, flat, kilden, klientene, manifestene, oppforinger, utstederen } from "./manifester.mjs";
+import { avvik, MARKET, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
 
-export const MARKET = "neo-forvaltning";
+export { MARKET };
 // Skriptet nøklene legges inn med, med absolutt sti, så kommandoen kan limes rett inn i en terminal.
 const NOKLER_MJS = join(dirname(fileURLToPath(import.meta.url)), "nokler.mjs");
 
@@ -98,52 +98,60 @@ export function neoRows(data, { api = false } = {}) {
   return out;
 }
 
-// Radene for én plugin: Neo når den snakker med Neo, hver verdi i config-fila, klientene den viser til hos utstederen,
-// og hemmelighetene i hvelvet. Verdiene står relativt til pluginens del av config-fila (`window` er
-// `monitoring.window`). Det som står på en integrasjon (eller et annet slag), er bare påkrevd når kunden bruker typen;
-// `bruk` er oppføringene i bruk («<slag>:<type>», se iBruk), og uten den regnes de ut av config-fila alene.
+// Radene for én plugin: Neo når den snakker med Neo, hver verdi i config-fila, klientene den viser til hos utstederen
+// (med scopene manifestet krever), og hemmelighetene i hvelvet. Verdiene står relativt til pluginens del av config-fila
+// (`window` er `monitoring.window`). Det som står på en oppføring eller på en klient, er bare påkrevd når kunden bruker
+// typen, og det som står på utstederen, når en klient i bruk er utstedt der. `bruk` er det kunden bruker hos pluginen
+// (se bruken i manifester.mjs); uten den regnes det ut av config-fila alene.
 export function rows(data, plugin, manifester = manifestene(), { bruk } = {}) {
   const spec = manifester[plugin];
   if (!spec) return [{ path: plugin, ok: false, doc: `${plugin} er ikke en plugin i ${MARKET}` }];
-  const brukt = bruk ?? iBruk(spec, { data });
-  const gjelder = (del) => del === "plugin" || del === "utsteder" || brukt.has(del);
+  const brukt = bruk ?? bruken(manifester, { data }).get(plugin);
+  const gjelder = (del) => del === "plugin" || brukt.has(del);
   const out = spec.neo ? neoRows(data, { api: !!spec.neoApi }) : [];
   const sett = new Set();
   const { verdier, hemmeligheter } = flat(spec);
+  // Utstederen av klienten en verdi eller en hemmelighet står på, hos denne kunden.
+  const klienten = (x) => {
+    if (!x.rolle) return {};
+    const o = oppforinger(spec).find((y) => `${y.slag}:${y.type}` === x.del);
+    const k = klientene(o).find((y) => y.rolle === x.rolle);
+    return { o, k, ...(k ? utstederen(spec, o, k, data) : {}) };
+  };
   for (const k of verdier) {
     const path = `${plugin}.${k.path}`;
     const v = get(data, path);
     const set = !blank(v);
-    const required = !!k.required && gjelder(k.del);
+    const kl = klienten(k);
+    // En verdi som bare gjelder noen av utstederne (`bareFor`), er påkrevd når kunden har valgt en av dem.
+    const required = !!k.required && gjelder(k.del) && !(k.bareFor && !k.bareFor.includes(kl.utsteder));
     out.push({ path, value: set ? v : k.fallback, source: set ? "config" : k.fallback !== undefined ? "plugin-standard" : "usatt", required, ok: set || !required || k.fallback !== undefined, doc: k.doc, del: k.del });
     if (!k.klient || !set) continue;
-    // Verdien er navnet på en klient hos utstederen: klienten står i utstederens del, med clientId.
-    const o = oppforinger(spec).find((x) => `${x.slag}:${x.type}` === k.del);
-    const u = o ? utstederen(spec, o, data).utsteder : null;
-    const register = u ? manifester[u]?.utsteder?.klienter : null;
+    // Verdien er navnet på en klient hos utstederen: klienten står i utstederens del, med clientId og scopene.
+    const register = kl.utsteder ? manifester[kl.utsteder]?.utsteder?.klienter : null;
     if (!register) continue;
-    const sti = `${u}.${register}.${v}`;
+    const sti = `${kl.utsteder}.${register}.${v}`;
     const klient = get(data, sti);
-    if (!sett.has(sti)) out.push({ path: sti, value: klient?.clientId ? `clientId ${klient.clientId}` : undefined, source: klient ? "config" : "usatt", required: true, ok: !!klient?.clientId, doc: `Klienten ${path} viser til, med clientId` });
+    if (sett.has(sti)) continue;
     sett.add(sti);
-    for (const uv of (manifester[u].utsteder.verdier ?? []).filter((x) => x.required && x.path !== register)) {
-      const up = `${u}.${uv.path}`;
-      if (blank(get(data, up)) && !sett.has(up)) out.push({ path: up, source: "usatt", required: true, ok: false, doc: uv.doc });
-      sett.add(up);
-    }
+    out.push({ path: sti, value: klient?.clientId ? `clientId ${klient.clientId}` : undefined, source: klient ? "config" : "usatt", required: true, ok: !!klient?.clientId, doc: `Klienten ${path} viser til, med clientId`, del: k.del });
+    const mangler = klient ? (kl.k.scopes ?? []).filter((sc) => !(Array.isArray(klient.scopes) ? klient.scopes : String(klient.scopes ?? "").split(/[\s,]+/)).includes(sc)) : [];
+    if (mangler.length && gjelder(k.del)) out.push({ path: `${sti}.scopes`, value: undefined, source: "usatt", required: true, ok: false, scopes: mangler, doc: `Klienten mangler ${mangler.length === 1 ? "scopet" : "scopene"} ${mangler.join(", ")}, som ${kl.o.type} krever. Gi klienten ${mangler.length === 1 ? "det" : "dem"} hos utstederen, og før ${mangler.length === 1 ? "det" : "dem"} i scopes`, del: k.del });
   }
   for (const n of hemmeligheter) {
-    const valgfri = !!n.valgfri || !gjelder(n.del);
-    for (const navn of expand(data, n.navn, spec)) out.push({ ...keyRow(data, navn, n.doc, { ...n, valgfri }), del: n.del });
+    const ikkeIBruk = !gjelder(n.del);
+    const valgfri = !!n.valgfri || !!n.valgfriKlient || ikkeIBruk;
+    for (const navn of expand(data, n.navn, spec)) out.push({ ...keyRow(data, navn, n.doc, { ...n, valgfri }), del: n.del, ...(ikkeIBruk ? { ikkeIBruk: true } : {}) });
   }
   return out;
 }
 
-// Hemmelighetene pluginene som er på, trenger i hvelvet, hver én gang. En hemmelighet på en integrasjon kunden ikke
-// bruker, står som valgfri.
+// Hemmelighetene pluginene som er på, trenger i hvelvet, hver én gang. En hemmelighet på en type kunden ikke bruker,
+// står som valgfri.
 export function needed(data, plugins, manifester = manifestene(), { refs = [] } = {}) {
   const seen = new Map();
-  for (const p of plugins) for (const r of rows(data, p, manifester, manifester[p] ? { bruk: iBruk(manifester[p], { data, refs }) } : {})) if (r.nokkel && !seen.has(r.nokkel)) seen.set(r.nokkel, { navn: r.nokkel, doc: r.doc, valgfri: r.valgfri, fil: r.fil, ...(r.formal ? { formal: r.formal } : {}), plugin: p });
+  const bruk = bruken(manifester, { data, refs });
+  for (const p of plugins) for (const r of rows(data, p, manifester, manifester[p] ? { bruk: bruk.get(p) } : {})) if (r.nokkel && !seen.has(r.nokkel)) seen.set(r.nokkel, { navn: r.nokkel, doc: r.doc, valgfri: r.valgfri, fil: r.fil, ...(r.formal ? { formal: r.formal } : {}), plugin: p });
   return [...seen.values()];
 }
 
@@ -155,8 +163,9 @@ export function report(root, { data, plugins = enabled(root), manifester = manif
   // Neo med maskinklienten.
   const mcp = plugins.some((p) => manifester[p]?.neo && !manifester[p]?.neoApi);
   const refs = data ? refsIn(root, oppsettDir(data), manifester) : [];
+  const bruk = bruken(manifester, { data: data ?? {}, refs });
   for (const n of miljoer) if (mcp && n.mcpServer && !n.iRepoet) problems.push(`MCP-serveren ${n.mcpServer} (${n.miljo}) står ikke i .mcp.json. Legg den til med kommandoen Neo viser under API-klienter → Koble til Claude, og logg inn med /mcp`);
-  return { miljoer, problems, plugins: plugins.map((p) => ({ plugin: p, rows: rows(data, p, manifester, manifester[p] ? { bruk: iBruk(manifester[p], { data, refs }) } : {}) })) };
+  return { miljoer, problems, plugins: plugins.map((p) => ({ plugin: p, rows: rows(data, p, manifester, manifester[p] ? { bruk: bruk.get(p) } : {}) })) };
 }
 
 
@@ -203,6 +212,8 @@ export const PROBE = {
   malen: () => pluginen(),
   // Manifestene til pluginene, der markedsplassen ligger på maskinen.
   manifester: () => manifestene(),
+  // Det som bør rettes ved kilden til manifestene (markedsplassen mangler eller er eldre, et nyere format).
+  merknader: () => kilden().merknader,
 };
 
 // Verten origin ligger på: github.com eller kundens GitHub Enterprise.
@@ -414,6 +425,7 @@ export async function trappa({ root = null, probe = {} } = {}) {
     // En type ingen plugin kjenner: pluginene på maskinen er eldre enn Neo, eller typen har ingen plugin ennå.
     for (const u of r.ukjente) sys.push(row(u.hva, GUL, { verdi: u.hvor, handling: "/forvaltning:oppdater" }));
   }
+  for (const m of p.merknader?.() ?? []) sys.push(row(m.tekst, GUL, { handling: m.handling }));
   if (!sys.length) sys.push(row("Ingen ennå", OK, { verdi: "oppsettet peker ikke på noen integrasjon, og ingen plugin for et system eller en utsteder er på" }));
   add("systemer", "Systemene og utstederne integrasjonene trenger", sys);
 

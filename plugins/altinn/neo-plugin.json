@@ -1,4 +1,5 @@
 {
+  "format": 1,
   "plugin": "altinn",
   "system": "Altinn",
   "verdier": [
@@ -17,28 +18,32 @@
   "integrasjoner": [
     {
       "type": "ALTINN_APPS",
-      "klient": {
-        "utstedere": [
-          "maskinporten"
-        ],
-        "scopes": [
-          "altinn:serviceowner/instances.read",
-          "altinn:serviceowner/instances.write",
-          "altinn:serviceowner/events",
-          "altinn:events.subscribe"
-        ],
-        "valgfrieScopes": [
-          "altinn:serviceowner",
-          "altinn:correspondence.write"
-        ],
-        "verdier": [
-          {
-            "path": "klient",
-            "klient": true,
-            "doc": "Maskinporten-klienten med tjenesteeier-scopes (et navn under maskinporten.klienter). Trengs bare til api"
-          }
-        ]
-      },
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "PRIVATE_KEY_JWT",
+          "utstedere": [
+            "maskinporten"
+          ],
+          "scopes": [
+            "altinn:serviceowner/instances.read",
+            "altinn:serviceowner/instances.write",
+            "altinn:serviceowner/events",
+            "altinn:events.subscribe"
+          ],
+          "valgfrieScopes": [
+            "altinn:serviceowner",
+            "altinn:correspondence.write"
+          ],
+          "verdier": [
+            {
+              "path": "klient",
+              "klient": true,
+              "doc": "Maskinporten-klienten med tjenesteeier-scopes (et navn under maskinporten.klienter). Trengs bare til api"
+            }
+          ]
+        }
+      ],
       "verdier": [
         {
           "path": "org",
@@ -50,18 +55,6 @@
         }
       ],
       "oppskrift": "docs/altinn.md#altinn-som-tjenesteeier"
-    },
-    {
-      "type": "ALTINN",
-      "klient": null,
-      "oppskrift": "docs/altinn.md#altinn-som-mottaker"
-    }
-  ],
-  "postbokser": [
-    {
-      "type": "ALTINN",
-      "integrasjon": "ALTINN",
-      "oppskrift": "docs/altinn.md#altinn-som-mottaker"
     }
   ]
 }

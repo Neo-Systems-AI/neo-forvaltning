@@ -1,4 +1,5 @@
 {
+  "format": 1,
   "plugin": "krr",
   "system": "Kontakt- og reservasjonsregisteret",
   "verdier": [
@@ -11,23 +12,27 @@
   "integrasjoner": [
     {
       "type": "KRR",
-      "klient": {
-        "utstedere": [
-          "maskinporten"
-        ],
-        "scopes": [
-          "krr:global/kontaktinformasjon.read",
-          "krr:global/digitalpost.read"
-        ],
-        "verdier": [
-          {
-            "path": "klient",
-            "required": true,
-            "klient": true,
-            "doc": "Maskinporten-klienten med scopene til KRR (et navn under maskinporten.klienter)"
-          }
-        ]
-      },
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "PRIVATE_KEY_JWT",
+          "utstedere": [
+            "maskinporten"
+          ],
+          "scopes": [
+            "krr:global/kontaktinformasjon.read",
+            "krr:global/digitalpost.read"
+          ],
+          "verdier": [
+            {
+              "path": "klient",
+              "required": true,
+              "klient": true,
+              "doc": "Maskinporten-klienten med scopene til KRR (et navn under maskinporten.klienter)"
+            }
+          ]
+        }
+      ],
       "oppskrift": "docs/krr.md#oppgavene"
     }
   ]

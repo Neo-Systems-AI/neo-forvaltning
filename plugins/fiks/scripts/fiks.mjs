@@ -23,7 +23,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./lib/argumenter.mjs";
-import { load, miljo, need } from "./lib/neo-config.mjs";
+import { load, miljo, need, pluginManifest, scopene } from "./lib/neo-config.mjs";
 import { maskFnr } from "./lib/fnr.mjs";
 import { nokkel } from "./lib/nokler.mjs";
 import { basic, call, redact, report } from "./lib/http.mjs";
@@ -34,7 +34,8 @@ export const HOSTS = {
   test: { svarut: "https://test.svarut.ks.no/api", fiksApi: "https://api.fiks.test.ks.no" },
   produksjon: { svarut: "https://svarut.ks.no/api", fiksApi: "https://api.fiks.ks.no" },
 };
-export const SCOPE = "ks:fiks";
+// Scopene Maskinporten-klienten skal ha, slik manifestet til pluginen sier det for typen KS_FIKS.
+export const SCOPES = scopene(pluginManifest(), "KS_FIKS");
 
 // Det et kall trenger, slått opp først når kallet trenger det.
 export function context(data, { fetchImpl = fetch, hemmelighet = nokkel }) {
@@ -47,7 +48,7 @@ export function context(data, { fetchImpl = fetch, hemmelighet = nokkel }) {
   };
   let cached;
   const bearer = async () => {
-    cached ??= (await tokenFor({ data, navn: need(data, "fiks.klient", "navnet på Maskinporten-klienten med ks:fiks under maskinporten.klienter"), miljo: env, scopes: [SCOPE], fetchImpl, hemmelighet, secrets })).accessToken;
+    cached ??= (await tokenFor({ data, navn: need(data, "fiks.klient", `navnet på Maskinporten-klienten med ${SCOPES.join(" ")} under maskinporten.klienter`), miljo: env, scopes: SCOPES, fetchImpl, hemmelighet, secrets })).accessToken;
     return cached;
   };
   // SvarUt og Folkeregisteret: token og integrasjonen.

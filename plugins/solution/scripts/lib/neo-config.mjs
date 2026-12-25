@@ -8,9 +8,12 @@
 //     "neo": {
 //       "environments": ["sandkasse", "produksjon"],
 //       "defaultEnv": "sandkasse",
-//       "byEnv": { "sandkasse": { "mcpServer": "neo-sandkasse", "url": "https://…" }, "produksjon": { … } }
+//       "byEnv": { "sandkasse": { "mcpServer": "neo-sandkasse", "url": "https://…" }, "produksjon": { … } },
+//       "iBruk": { "innlogging": ["ENTRA_ID"] }
 //     }
 //   }
+//
+// `neo.iBruk` sier hva kunden bruker i Neo uten at en peker i oppsettet viser til det, per slag, med typen Neo har.
 //
 // Hva hver plugin leser, står i manifestet dens mot Neo, `neo-plugin.json` i plugin-mappa: `neo: true` når den snakker
 // med Neo, og verdiene relativt til pluginens del (`window` er `monitoring.window`), med en standard (`fallback`) der
@@ -31,6 +34,7 @@ export const VERSION = 1;
 export const SHARED = [
   { path: "neo.environments", doc: "Miljøene i Neo: sandkasse og produksjon" },
   { path: "neo.defaultEnv", fallback: "sandkasse", doc: "Miljøet som brukes når ingen er sagt" },
+  { path: "neo.iBruk", doc: "Typene kunden bruker i Neo uten at en peker i oppsettet viser til dem, per slag: { innlogging: [\"ENTRA_ID\"] }" },
   { path: "mcpServer", perEnv: true, doc: "Navnet på MCP-serveren for miljøet i .mcp.json" },
   { path: "url", perEnv: true, doc: "Adressen til API-et i Neo for miljøet (api-serveren, ikke nettsiden)" },
 ];
@@ -57,6 +61,14 @@ export function validate(data) {
   if (!Array.isArray(envs) || !envs.length) return [...errors, "neo.environments mangler: miljøene i Neo, sandkasse og produksjon"];
   for (const env of Object.keys(neo.byEnv ?? {})) if (!envs.includes(env)) errors.push(`neo.byEnv.${env} er ikke et miljø i neo.environments`);
   if (neo.defaultEnv && !envs.includes(neo.defaultEnv)) errors.push(`neo.defaultEnv «${neo.defaultEnv}» er ikke et miljø i neo.environments`);
+  if (neo.iBruk !== undefined) {
+    const kart = neo.iBruk && typeof neo.iBruk === "object" && !Array.isArray(neo.iBruk);
+    if (!kart) errors.push(`neo.iBruk er et kart per slag (${SLAG.join(", ")}), hvert med en liste over typene: { "innlogging": ["ENTRA_ID"] }`);
+    for (const [slag, typer] of kart ? Object.entries(neo.iBruk) : []) {
+      if (!SLAG.includes(slag)) errors.push(`neo.iBruk.${slag} er ikke et slag. Slagene er ${SLAG.join(", ")}`);
+      else if (!Array.isArray(typer) || typer.some((t) => typeof t !== "string")) errors.push(`neo.iBruk.${slag} er en liste over typene Neo har av slaget, for eksempel ["ENTRA_ID"]`);
+    }
+  }
   return errors;
 }
 
@@ -115,23 +127,33 @@ export function neo(data, root, wanted) {
 // Slagene av objekter i Neo et system kan ha: integrasjoner, postbokser, innlogging og provisjonering.
 export const SLAG = ["integrasjoner", "postbokser", "innlogging", "provisjonering"];
 
-// Oppføringene i et manifest, hver med slaget: { slag, type, klient, verdier, hemmeligheter, oppskrift }.
+// Formatet på manifestet (`format` i neo-plugin.json) denne koden forstår. Et nyere format leses ikke.
+export const FORMAT = 1;
+
+// Oppføringene i et manifest, hver med slaget: { slag, type, klienter, verdier, hemmeligheter, oppskrift }.
 export const oppforinger = (manifest) => SLAG.flatMap((slag) => (manifest?.[slag] ?? []).map((o) => ({ slag, ...o })));
 
+// Klientene til en oppføring: identitetene den logger inn med, hver med rollen Neo har (`service`, `user`,
+// `supplementary`), autentiseringen, utstederne den kan ha, og det den bærer: scopene, verdiene og hemmelighetene.
+export const klientene = (oppforing) => (Array.isArray(oppforing?.klienter) ? oppforing.klienter : []);
+
+// Scopene klientene til en integrasjonstype alltid skal ha, slik manifestet sier det. Lese-skriptene ber om dem.
+export const scopene = (manifest, type) => klientene((manifest?.integrasjoner ?? []).find((o) => o.type === type)).flatMap((k) => k.scopes ?? []);
+
 // Verdiene og hemmelighetene i et manifest, samlet fra alle nivåene, hver med hvor den står: `del` er «plugin»,
-// «utsteder» eller «<slag>:<type>» (også for det som står på klienten til oppføringen).
+// «utsteder» eller «<slag>:<type>». Det som står på en klient, har også rollen til klienten (`rolle`).
 export function flat(manifest) {
   const verdier = [];
   const hemmeligheter = [];
-  const ta = (x, del) => {
-    for (const v of x?.verdier ?? []) verdier.push({ ...v, del });
-    for (const h of x?.hemmeligheter ?? []) hemmeligheter.push({ ...h, del });
+  const ta = (x, del, mer = {}) => {
+    for (const v of x?.verdier ?? []) verdier.push({ ...v, del, ...mer });
+    for (const h of x?.hemmeligheter ?? []) hemmeligheter.push({ ...h, del, ...mer });
   };
   ta(manifest, "plugin");
   ta(manifest?.utsteder, "utsteder");
   for (const o of oppforinger(manifest)) {
     ta(o, `${o.slag}:${o.type}`);
-    ta(o.klient, `${o.slag}:${o.type}`);
+    for (const k of klientene(o)) ta(k, `${o.slag}:${o.type}`, { rolle: k.rolle, ...(k.valgfri ? { valgfriKlient: true } : {}) });
   }
   return { verdier, hemmeligheter };
 }

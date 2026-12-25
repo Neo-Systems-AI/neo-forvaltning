@@ -192,7 +192,8 @@ som bevis, med opphav.
 ### 7. Systemene og utstederne
 
 Trappa har én rad per system integrasjonene kobles til, og per utsteder av klientene deres, med neste steg. Hvilke det
-er, regnes ut av pekerne i `oppsett/`, mappene i `integrasjoner/`, pluginene som er på, og manifestene deres. Oppsettet gjøres med `/forvaltning:integrasjoner`:
+er, regnes ut av det som er i bruk (pekerne i `oppsett/`, og `neo.iBruk` i config-fila for det ingen peker viser til),
+mappene i `integrasjoner/`, pluginene som er på, og manifestene deres. Oppsettet gjøres med `/forvaltning:integrasjoner`:
 tilgangen sjekkes først, agenten gjør stegene i systemene selv, menneskestegene gis ferdig forberedt, og hvert steg
 verifiseres før det neste. Den kan kjøres igjen, og fortsetter der den stoppet.
 
