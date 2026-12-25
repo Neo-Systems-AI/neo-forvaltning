@@ -10,14 +10,35 @@ testorganisasjonene og testidentitetene forvalteren bygger med.
 
 ## Slik virker det
 
-- **Mennesket legger hemmeligheten i hvelvet** under navnet oppskriften oppgir, i formen `<system>--<navn>`, for
-  eksempel `entra--sso-client-secret`. Agenten fører personen fram til der systemet viser verdien, og gir kommandoen
-  som legger den rett i hvelvet. Agenten ser aldri verdien.
-- **Neo får hemmeligheten** ved at personen limer den inn i feltet under integrasjonen i Neo. Agenten fyller ut resten
-  fra config-fila og trykker «Verifiser».
-- **Kopien i hvelvet** brukes når noe skal byttes, settes opp på nytt eller feilsøkes.
+- **Personen gjør steget der et system viser en hemmelighet,** ikke agenten og ikke forvalteren. Det gjelder hver
+  hemmelighet et system viser i et skjermbilde, også SCIM-tokenet Neo lager. Slik gjøres det: [Når et system viser en
+  hemmelighet](#når-et-system-viser-en-hemmelighet).
+- **Agenten fyller ut resten** av integrasjonen i Neo fra config-fila, og trykker «Verifiser» når personen har lagret.
+- **Kopien i hvelvet** brukes av skriptene, og når noe skal byttes eller settes opp på nytt. Ingen kommando leser
+  verdien ut av hvelvet for å lime den inn et sted.
 - **Utløpsdatoen settes på hemmeligheten i hvelvet,** ikke i et dokument. Da ser begge parter når den må byttes.
 - **Repoet sier bare hvilket hvelv.** Verdien står aldri i en fil. Se [Nøklene i repoet](#nøklene-i-repoet).
+
+## Når et system viser en hemmelighet
+
+Dette er regelen for hver hemmelighet et system viser i et skjermbilde: et passord i Fiks forvaltning, en client
+secret i Entra ID, SCIM-tokenet i Neo. Oppskriftene viser hit.
+
+1. **Agenten fører personen fram** til knappen som lager hemmeligheten, og sier hva den skal hete i hvelvet.
+2. **Agenten slutter å se.** Fra personen trykker på knappen, til personen sier at hemmeligheten er lagret, tar agenten
+   ikke skjermbilder og leser ikke siden, verken med nettleserverktøyene eller på annen måte.
+3. **Personen legger den rett i hvelvet,** i en egen terminal, med kommandoen agenten gir:
+
+   ```bash
+   node "/<stien til pluginen forvaltning>/scripts/nokler.mjs" sett <navn>
+   ```
+
+   Verdien limes inn uten å vises.
+4. **Trenger Neo den også,** limer personen den inn i feltet i Neo i samme øyeblikk, før skjermbildet lukkes. SCIM-tokenet
+   går motsatt vei: Neo viser det, og personen limer det inn i hvelvet og i Entra ID.
+5. **Personen sier fra** når den er lagret. Agenten ser igjen, og verifiserer slik oppskriften sier.
+
+Lukkes skjermbildet før hemmeligheten er lagret, lages en ny. Ingen kommando henter den ut av hvelvet igjen.
 
 ## Nøklene i repoet
 
@@ -32,8 +53,7 @@ Repoet sier bare hvilket hvelv nøklene ligger i, én gang, i `.claude/neo.confi
   `demo--neo--sandkasse-klient`. Pluginene, CI og `/forvaltning:nokler` bruker det faste navnet som før; prefikset
   legges til bare mot hvelvet. Et kunderepo med kundens eget hvelv har ikke prefikset.
 - **Navnene er faste,** i formen `<system>--<navn>`, og pluginene bestemmer dem: hver plugin sier i nøkkelfila hvilke
-  den trenger. Det eneste en person velger, er navnet på en Maskinporten-klient, og nøkkelen følger av det
-  (`maskinporten--<klient>-nokkel`). README-en til hver plugin sier hvilke nøkler den bruker.
+  den trenger. README-en til hver plugin sier hvilke nøkler den bruker.
 - **Én kommando legger dem inn,** og hvordan står i `/forvaltning:nokler`. Den viser hva pluginene som er på, trenger,
   og om det står i hvelvet, og et menneske legger inn det som mangler uten at verdien vises. Når en plugin eller en
   klient kommer til, kjøres den samme kommandoen igjen.
@@ -74,6 +94,5 @@ Bare hemmelighetene står i hvelvet. Hvor resten står i config-fila, sier tabel
 | `entra--sso-client-secret`, `entra--scim-token` | [Entra ID](../../entra/docs/entra.md#verdiene) |
 | `exchange--client-secret` | [Exchange Online](../../entra/docs/exchange.md#verdiene) |
 | `documaster--client-secret` | [Documaster](../../documaster/docs/documaster.md#verdiene) |
-| `maskinporten--<klient>-nokkel` | [Maskinporten](../../maskinporten/docs/maskinporten.md#verdiene) |
 | `fiks--integrasjon-passord`, `fiks--svarinn-passord` | [KS Fiks](../../fiks/docs/fiks.md#verdiene) |
 | `altinn--subscription-key` | [Altinn](../../altinn/docs/altinn.md#verdiene) |

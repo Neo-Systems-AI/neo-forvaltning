@@ -1,13 +1,13 @@
 ---
 name: nokler
-description: Nøklene repoet trenger i hvelvet - maskinklienten mot Neo, Maskinporten-nøklene og passordene til systemene - med de faste navnene pluginene bestemmer, om de står i hvelvet, og den ene kommandoen et menneske legger dem inn med. Bare navn, aldri verdier. Kjør når repoet settes opp, når en plugin eller en Maskinporten-klient kommer til, når en nøkkel skal byttes, eller når et skript sier at en nøkkel mangler.
+description: Nøklene repoet trenger i hvelvet - maskinklienten mot Neo og hemmelighetene til systemene - med de faste navnene pluginene bestemmer, om de står i hvelvet, og den ene kommandoen et menneske legger dem inn med. Bare navn, aldri verdier. Kjør når repoet settes opp, når en plugin kommer til, når en nøkkel skal byttes, eller når et skript sier at en nøkkel mangler.
 ---
 
 # Nøklene
 
 Nøklene ligger bare i hvelvet. Repoet sier hvilket hvelv (`hvelv` i `.claude/neo.config.json`), og pluginene sier
 hvilke nøkler de trenger, med faste navn i formen `<system>--<navn>`: `neo--sandkasse-klient`,
-`maskinporten--<klient>-nokkel`, `fiks--integrasjon-passord`. Ingen skriver en referanse noe sted. Skriptene henter
+`fiks--integrasjon-passord`. Ingen skriver en referanse noe sted. Skriptene henter
 nøkkelen fra hvelvet for kjøringen, med personens egen innlogging, og lagrer den aldri. I CI har jobbens hemmeligheter
 de samme navnene, med store bokstaver og `_`. Mer i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`.
 
@@ -36,7 +36,11 @@ node "/<stien til pluginen>/scripts/nokler.mjs" fyll
 
 Den går gjennom det som mangler, én om gangen, med hvor nøkkelen lages. Verdien limes inn uten å vises, og en
 nøkkelfil (PEM) gis som en sti. Den legges i hvelvet under det faste navnet. `sett <navn>` skriver én på nytt når den
-byttes. Når en plugin eller en klient kommer til senere, kjøres `fyll` igjen.
+byttes. Når en plugin kommer til senere, kjøres `fyll` igjen.
+
+Når et system viser hemmeligheten i et skjermbilde (Fiks, Entra ID, SCIM-tokenet i Neo), gjelder regelen i
+`${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet»: personen gjør steget, og agenten
+ser ikke på skjermen før personen sier at den er lagret.
 
 ## Regler
 

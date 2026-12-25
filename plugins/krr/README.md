@@ -19,7 +19,9 @@ eller `produksjon` (kontaktregisteret.no). Oppslaget går mot `POST /rest/v1/per
 **Klienten hentes fra `maskinporten`-delen** (`maskinporten.klienter.<klient>`), ikke fra egne nøkler her: klienten,
 nøkkelen og scopet står ett sted, og tokenet for klienten i Maskinporten-pluginen prøver nøyaktig den klienten
 KRR-oppslaget bruker. Klienten trenger `krr:global/kontaktinformasjon.read` i `scopes`. Pluginen `maskinporten`
-trenger ikke være installert; bare delen i config-fila, og nøkkelen `maskinporten--<klient>-nokkel` i hvelvet.
+trenger ikke være installert; bare delen i config-fila. Skriptet trenger en egen nøkkel på klienten,
+`maskinporten--<klient>-nokkel` i hvelvet. Oppsettet lager ingen slik nøkkel: tilgangen sjekkes med «Hent status» på
+klientregistreringen i Neo.
 
 ## Det kunden må ha selv
 

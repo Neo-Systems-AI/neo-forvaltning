@@ -61,8 +61,8 @@ etterfulgt av `/.default`.
 4. Legg redirect-adressen fra Neo inn under Web.
 
 - **Hvem:** agenten lager registreringen, tillatelsene og redirect-adressen, med innloggingen til en som kan lage apper.
-  Client secret lager personen: agenten fører personen til knappen og stopper før verdien vises. Personen legger den
-  rett i hvelvet med `nokler.mjs sett documaster--client-secret`.
+  Client secret lager personen, slik [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `documaster--client-secret`, og limer den inn i
+  integrasjonen i Neo i samme øyeblikk.
 - **Leser tilbake:** klient-ID-en til `documaster.clientId`, og token-adressen
   (`https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token`) til `documaster.tokenUrl`. Tenant-ID-en står i
   `entra.tenantId`.
@@ -118,8 +118,8 @@ Tenant-ID-en står i `entra.tenantId`, se [Entra ID](../../entra/docs/entra.md#v
 
 Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonene godtar ikke maskinklienten.
 
-1. Lager integrasjonen med typen og navnet pekeren i `oppsett/` har, med verdiene fra config-fila. Client secret limer
-   personen inn i feltet.
+1. Lager integrasjonen med typen og navnet pekeren i `oppsett/` har, med verdiene fra config-fila. Feltet for client
+   secret fyller personen, da den lages i Entra ID.
 2. Velger «Bruk samme app-registrering» for innloggingen, og legger redirect-adressen inn på appen i Entra.
 3. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
 

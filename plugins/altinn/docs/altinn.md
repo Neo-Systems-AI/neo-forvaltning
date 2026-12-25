@@ -54,7 +54,7 @@ Legg disse på Altinn-klienten i Maskinporten, i test og produksjon:
 
 Slik gjøres det:
 
-- **Hvem:** agenten i Samarbeidsportalen, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#legg-scopene-på-klienten) sier.
+- **Hvem:** agenten i Samarbeidsportalen, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#lag-klientene) sier.
 - **Fyller ut:** scopene fra `maskinporten.klienter.altinn.scopes`. Klienten Altinn bruker, står i `altinn.klient`.
 - **Ferdig når** «Hent status» i Neo viser at scopene er på klienten.
 - **Verifiseres:** `/altinn:api token` viser scopene i tokenet (`api`), og «Hent status» i Neo (`ui`).

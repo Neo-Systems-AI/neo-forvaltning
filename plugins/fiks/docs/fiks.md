@@ -86,9 +86,9 @@ I Fiks forvaltning:
 2. Gi integrasjonen tilgang til å sende.
 3. Lag passordet til integrasjonen.
 
-- **Hvem:** agenten lager integrasjonen, med innloggingen til administratoren. Passordet lager personen: agenten fører
-  personen til knappen og stopper før passordet vises. Personen legger det rett i hvelvet med
-  `nokler.mjs sett fiks--integrasjon-passord`.
+- **Hvem:** agenten lager integrasjonen, med innloggingen til administratoren. Passordet lager personen, slik
+  [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `fiks--integrasjon-passord`. Agenten har integrasjonen i Neo åpen først, så personen limer
+  passordet inn i hvelvet og i Neo i samme øyeblikk.
 - **Fyller ut:** klient-ID-en fra `maskinporten.klienter.fiks.clientId`, og organisasjonsnummeret.
 - **Leser tilbake:** integrasjons-ID-en til `fiks.integrasjon`. Det er ID-en Fiks forvaltning viser for integrasjonen,
   ikke klient-ID-en fra Maskinporten.
@@ -132,7 +132,8 @@ Hvilket API som delegeres, med eller uten hjemmel, avklares med KS først.
 3. Last opp sertifikatet Neo lager, på fanen Service.
 
 - **Hvem:** et menneske bestiller hos KS. Agenten laster opp sertifikatet, med innloggingen til administratoren.
-  Passordet lager personen, og legger det rett i hvelvet med `nokler.mjs sett fiks--svarinn-passord`.
+  Passordet lager personen, slik [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `fiks--svarinn-passord`, og limer det inn i Neo i samme
+  øyeblikk.
 - **Leser tilbake:** ID-en til mottakersystemet til `fiks.svarinnMottakersystem`.
 - **Ferdig når** mottakersystemet har service-passordet og sertifikatet, ID-en står i config-fila, og passordet står i
   hvelvet.
@@ -180,9 +181,9 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
 
 1. Registrerer KS Fiks-klienten i Neo, se [Maskinporten](../../maskinporten/docs/maskinporten.md#i-neo).
 2. Lager integrasjonen for KS Fiks med typen og navnet pekeren i `oppsett/` har, med integrasjons-ID-en, kontoen og
-   rollen fra config-fila. Passordet limer personen inn i feltet.
+   rollen fra config-fila. Feltet for passordet fyller personen, da passordet lages i Fiks forvaltning.
 3. Lager integrasjonen for SvarInn med ID-en til mottakersystemet. Neo lager sertifikatet; agenten laster det opp i Fiks
-   forvaltning. Passordet limer personen inn.
+   forvaltning. Feltet for passordet fyller personen, da passordet lages.
 4. Trykker «Verifiser» på hver integrasjon, og fører svaret som bevis.
 
 ## Slik prøves det

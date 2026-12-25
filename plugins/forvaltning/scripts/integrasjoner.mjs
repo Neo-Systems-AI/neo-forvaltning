@@ -16,7 +16,7 @@
 //
 // Exit: 0 ingenting mangler · 1 noe mangler eller venter · 2 feil bruk eller config.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load, resolve } from "./lib/neo-config.mjs";
 import { iHvelvet, names } from "./lib/nokler.mjs";
@@ -80,10 +80,13 @@ const tokens = (x, out = []) => {
   return out;
 };
 
+// Mappa med oppsettet: `oppsettDir` i config-fila, ellers standarden (oppsett). Trappa og skriptet slår opp likt.
+export const oppsettDir = (data) => resolve(data, "oppsettDir").value;
+
 // Pekerne i oppsettet, hver én gang, med filene de står i. En fil som ikke kan leses, sier sjekken fra om.
-export function refsIn(root, oppsettDir) {
+export function refsIn(root, dir) {
   const seen = new Map();
-  for (const file of yamlFiles(join(root, oppsettDir))) {
+  for (const file of yamlFiles(join(root, dir))) {
     let doc;
     try {
       doc = parseYaml(readFileSync(file, "utf8"));
@@ -93,7 +96,7 @@ export function refsIn(root, oppsettDir) {
     for (const t of tokens(doc)) {
       const r = parseRef(t);
       if (!r) continue;
-      const rel = relative(root, file);
+      const rel = relative(root, file).split(sep).join("/");
       if (seen.has(t)) seen.get(t).files.push(rel);
       else seen.set(t, { ...r, files: [rel] });
     }
@@ -105,6 +108,8 @@ const OK = "ok";
 const MANGLER = "mangler";
 const VENTER = "venter";
 const UKJENT = "ukjent";
+// Ferdig uten bevis: gult, men det er fortsatt neste steg.
+const BEVIS = "bevis";
 
 // Neste oppgave i hos-kunden.md: den første som ikke er ferdig, og som ikke venter på noe annet.
 function nesteOppgave(mine, status) {
@@ -146,7 +151,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     if (!mine.length) add(`integrasjoner/${system}/hos-kunden.md`, MANGLER, `Skriv stegene fra oppskriften i pluginen ${spec ? system : "solution"} inn i integrasjoner/${system}/hos-kunden.md, med tilgangen først`);
     else {
       for (const t of mine.filter((x) => x.error)) add(`${t.ref}`, MANGLER, `Rett yaml-blokken i ${t.file}: ${t.error}`);
-      for (const t of mine.filter((x) => !x.error && x.fields.status === "ferdig" && !x.fields.bevis)) add(`${t.ref} er ferdig uten bevis`, MANGLER, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis: { dato, hvordan, hva }`);
+      for (const t of mine.filter((x) => !x.error && x.fields.status === "ferdig" && !x.fields.bevis)) add(`${t.ref} er ferdig uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis: { dato, hvordan, hva }`);
       const n = nesteOppgave(mine.filter((x) => !x.error), status);
       if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
       for (const { t, paa } of n.venter) add(`${t.ref} ${t.title}`.trim(), VENTER, `Venter på ${paa.join(", ")}`);
@@ -167,8 +172,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       else
         for (const k of nokler) {
           if (keyNames.has(k.nokkel)) add(`nøkkel ${iHvelvet(data, k.nokkel)}`, OK);
-          else if (k.valgfri) add(`nøkkel ${iHvelvet(data, k.nokkel)} står ikke i hvelvet (valgfri for pluginen; legg den inn når systemet lager den)`, OK);
-          else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Et menneske legger den inn i en egen terminal med kommandoen fra /forvaltning:nokler, uten at verdien vises");
+          else add(`nøkkel ${iHvelvet(data, k.nokkel)}`, MANGLER, "Personen legger den inn i en egen terminal, slik hvelvet.md sier (Når et system viser en hemmelighet)");
         }
     }
 
@@ -180,16 +184,19 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       else add(hva, MANGLER, r.kind === "integration" ? `Lag integrasjonen i sandkassen i Neo-UI, med typen ${r.app} og navnet «${r.name}» nøyaktig slik (${r.files.join(", ")} peker på den), og kjør «Verifiser»` : `Koble postboksen ${r.email} til sandkassen i Neo-UI, delt og med «Kan sende» (${r.files.join(", ")} sender fra den)`);
     }
 
-    const forste = rader.find((r) => r.status === MANGLER) ?? rader.find((r) => r.status === UKJENT) ?? rader.find((r) => r.status === VENTER);
-    const neste = forste?.neste ?? (system === "maskinporten" ? "Alt over er på plass: «Hent status» på hver klient i Neo, og før beviset" : "Alt over er på plass: kjør «Verifiser» på integrasjonen i Neo, og før beviset");
-    out.push({ system, status: forste ? forste.status : OK, neste, rader });
+    // Neste steg er det første som mangler eller mangler beviset, i rekkefølgen over; så det som ikke kunne leses, så det
+    // som venter. Statusen er det verste: mangler, bevis, ukjent, venter.
+    const forste = rader.find((r) => r.status === MANGLER || r.status === BEVIS) ?? rader.find((r) => r.status === UKJENT) ?? rader.find((r) => r.status === VENTER);
+    const verst = [MANGLER, BEVIS, UKJENT, VENTER].find((st) => rader.some((r) => r.status === st)) ?? OK;
+    const neste = forste?.neste ?? (system === "maskinporten" ? "Alt over er på plass: «Hent status» på hver klientregistrering i Neo, og før beviset" : "Alt over er på plass: kjør «Verifiser» på integrasjonen i Neo, og før beviset");
+    out.push({ system, status: verst, neste, rader });
   }
   // Pekere til en type Neo har, men ingen oppskrift for.
   const ukjente = refs.filter((r) => !r.system).map((r) => ({ ref: r.ref, files: r.files }));
   return { systems: out, ukjente };
 }
 
-const MERKE = { [OK]: "✅", [MANGLER]: "❌", [VENTER]: "⏳", [UKJENT]: "◻️" };
+const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️" };
 
 export function render({ systems, ukjente }, { kilde } = {}) {
   const out = ["# Integrasjonene", ""];
@@ -213,8 +220,7 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
   } catch (e) {
     throw new Usage(e.message);
   }
-  const oppsettDir = resolve(data, "oppsettDir").value;
-  const refs = refsIn(root, oppsettDir);
+  const refs = refsIn(root, oppsettDir(data));
   let environment = null;
   let kilde = "Sandkassen er ikke lest (--uten-neo).";
   if (!utenNeo) {

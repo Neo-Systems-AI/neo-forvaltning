@@ -40,14 +40,15 @@ kundens eget repo (`integrasjoner/<system>/hos-kunden.md`, med beviset per steg)
 - **Tilgangen før bygget.** Hver oppskrift sier hvordan tilgangen sjekkes med systemets eget svar. Et scope som står i
   en liste, er ikke gitt.
 - **Prøv ett ledd før det neste slås på,** for eksempel innloggingen før brukerprovisjoneringen. Hvert steg
-  verifiseres før det neste.
+  verifiseres før det neste, slik «Løkka» i [README-en til `solution`](../plugins/solution/README.md) sier.
 
 ### Hvem gjør hva
 
 Kunden eier sin egen systemadministrasjon, og alt lages i kundens navn. Agenten gjør stegene i kundens systemer i
 nettleseren med brukerens egen innlogging, eller med API der det finnes. Et menneske gjør det som krever en ekte
-identitet, en hemmelighet eller et ja, ferdig forberedt. Integrasjonene i Neo lager agenten i Neo-UI med brukerens
-innlogging, og prøver dem med «Verifiser».
+identitet, en hemmelighet eller et ja, ferdig forberedt. En hemmelighet håndteres slik [Når et system viser en
+hemmelighet](../plugins/forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier. Integrasjonene i Neo
+lager agenten i Neo-UI med brukerens innlogging, og prøver dem med «Verifiser».
 
 Oppskriftene spør ikke om det Neo henter selv, eller om valg som legges inn i Neo, som appene i Altinn-organisasjonen,
 meldingstjenestene, forsendelsestypene, postboksene og standard avsender. De valgene tas i arbeidsmøtene.

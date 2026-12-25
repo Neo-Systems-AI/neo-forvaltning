@@ -16,10 +16,8 @@ const data = {
 test("nøklene som trengs, følger av pluginene som er på og klientene, med de faste navnene, hver én gang", () => {
   assert.deepEqual(needed(data, ["forvaltning", "solution", "fiks", "maskinporten"]).map((n) => [n.navn, !!n.valgfri, !!n.fil]), [
     ["neo--sandkasse-klient", false, false],
-    ["maskinporten--fiks-nokkel", false, true],
     ["fiks--integrasjon-passord", true, false],
     ["fiks--svarinn-passord", true, false],
-    ["maskinporten--krr-nokkel", false, true],
   ]);
   assert.deepEqual(needed(data, ["monitoring", "data"]), [], "pluginene som går gjennom MCP, trenger ingen");
   const uten = rows({ ...data, hvelv: undefined }, "documaster").find((r) => r.nokkel === "documaster--client-secret");
@@ -28,9 +26,8 @@ test("nøklene som trengs, følger av pluginene som er på og klientene, med de 
 
 test("sjekken sier om hver nøkkel står i hvelvet, bare med navn", () => {
   const list = needed(data, ["fiks"]);
-  assert.deepEqual(status(list, new Set(["maskinporten--fiks-nokkel"])).map((r) => [r.navn, r.finnes]), [
-    ["maskinporten--fiks-nokkel", true],
-    ["fiks--integrasjon-passord", false],
+  assert.deepEqual(status(list, new Set(["fiks--integrasjon-passord"])).map((r) => [r.navn, r.finnes]), [
+    ["fiks--integrasjon-passord", true],
     ["fiks--svarinn-passord", false],
   ]);
 });

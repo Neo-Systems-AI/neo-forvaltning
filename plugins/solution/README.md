@@ -77,7 +77,8 @@ kunden tar dem i bruk fra katalogen.
   brukeren (tilgang for personer, sletting), gjør agenten det etter ja-et i chatten. Promoteringen til produksjonen
   gjør bare kundens org-admin. En ekte identitet er en innlogging med ID-porten, BankID eller Entra, eller en klient
   eller integrasjon i Samarbeidsportalen eller Fiks forvaltning som krever personens innlogging; en hemmelighet er et
-  passord eller en nøkkel i hvelvet eller i et felt. Resten i sandkassen gjør agenten selv, med maskinklienten eller
+  passord eller en nøkkel i hvelvet eller i et felt, og hvordan den håndteres, står i [Når et system viser en
+  hemmelighet](../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet). Resten i sandkassen gjør agenten selv, med maskinklienten eller
   brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
   veiviser, lager strømmer og andre objekter som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
   endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet.
@@ -89,8 +90,9 @@ kunden tar dem i bruk fra katalogen.
   verifisering før neste steg. Agenten verifiserer selv der den kan: med et API eller en kommando i pluginen for
   systemet, eller ved å lese siden i nettleseren. Går ikke det, sier agenten nøyaktig hva brukeren skal se på, og hvor,
   og fører svaret. Beviset (hva som ble sjekket, når og hvordan) står der statusen står, for eksempel i
-  `integrasjoner/<system>/hos-kunden.md`. Et steg står ikke som ferdig uten verifisering, og et steg som ikke kan
-  verifiseres, sier det.
+  `integrasjoner/<system>/hos-kunden.md`. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken, i trappa og i
+  integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
+  (`hvordan: kan-ikke`).
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 

@@ -42,7 +42,7 @@ Legg disse på KRR-klienten i Maskinporten når tilgangen er gitt:
 
 Slik gjøres det:
 
-- **Hvem:** agenten i Samarbeidsportalen, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#legg-scopene-på-klienten) sier.
+- **Hvem:** agenten i Samarbeidsportalen, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#lag-klientene) sier.
 - **Fyller ut:** scopene fra `maskinporten.klienter.krr.scopes`. Klienten KRR bruker, står i `krr.klient`.
 - **Ferdig når** «Hent status» i Neo viser at scopene er på klienten.
 - **Verifiseres:** `/maskinporten:api token krr` innvilger begge (`api`), og `/krr:api person <fnr>` svarer for en

@@ -7615,7 +7615,7 @@ var CHECKS = [
   { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver l\xF8sning har losning.yaml med form\xE5l, eier, status og integrasjonene, og hva den bygger p\xE5 n\xE5r den er ute av utkast" },
-  { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har status, hvem, det de venter p\xE5, og beviset n\xE5r de er ferdige" },
+  { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har status, hvem, om agenten eller et menneske gj\xF8r dem, det de venter p\xE5, og beviset n\xE5r de er ferdige" },
   { name: "persona", about: "Hver persona har navn og rolle, identitetene er testidentiteter eller personens egen innlogging, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den pr\xF8ver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger p\xE5, hver med rolle og f\xF8dselsnummer, og fakta fra en kilde har datoen de ble lest" }
@@ -7623,6 +7623,7 @@ var CHECKS = [
 var TYPER = ["kunde", "standard"];
 var STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 var STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
+var GJOR = ["agent", "menneske"];
 var BEVIS_HVORDAN = ["api", "ui", "bruker", "kan-ikke"];
 var PERSONAER = "test/personaer";
 var NOT_SECRET = /* @__PURE__ */ new Set(["nokkelPrefiks"]);
@@ -7859,6 +7860,8 @@ function checkIntegrasjoner(root) {
     refs.add(t.ref);
     if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status m\xE5 v\xE6re ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gj\xF8r det` });
+    if (t.fields.gjor == null) f.push({ ...at, level: "warn", message: `${t.id}: gjor mangler. Sett gjor: agent eller gjor: menneske; lista hos kunden viser bare menneskestegene` });
+    else if (!GJOR.includes(t.fields.gjor)) f.push({ ...at, message: `${t.id}: gjor m\xE5 v\xE6re ${GJOR.join(" eller ")}. Sett den som gjelder` });
     f.push(...checkBevis(t.fields.bevis, t.fields.status).map((message) => ({ ...at, ...message.warn ? { level: "warn" } : {}, message: `${t.id}: ${message.text}` })));
   }
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter p\xE5 ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
@@ -7882,7 +7885,7 @@ var syntetiskFnr = (fnr) => {
   const s = String(fnr);
   if (!/^\d{11}$/.test(s)) return false;
   const m = Number(s.slice(2, 4));
-  return m >= 81 && m <= 92 || m >= 41 && m <= 52;
+  return m >= 81 && m <= 92;
 };
 var plassholder = (v) => typeof v === "string" && /^<[^>]*>$/.test(v.trim());
 function checkIdentiteter(y, rel) {
@@ -7900,7 +7903,7 @@ function checkIdentiteter(y, rel) {
     if (v.innlogging != null && !INNLOGGING.includes(v.innlogging)) f.push({ check: "persona", file: rel, message: `${at}.innlogging m\xE5 v\xE6re ${INNLOGGING.join(" eller ")}: egen er personens egen innlogging, testid er TestID som en syntetisk person` });
     if (v.fnr != null && !plassholder(v.fnr)) {
       if (v.innlogging === "egen") f.push({ check: "persona", file: rel, message: `${at}: en egen innlogging er en ekte identitet, og f\xF8dselsnummeret st\xE5r ikke i repoet. Ta bort fnr, og be eieren vurdere om fila m\xE5 ut av historikken` });
-      else if (!syntetiskFnr(v.fnr)) f.push({ check: "persona", file: rel, message: `${at}.fnr er ikke et syntetisk f\xF8dselsnummer (m\xE5neden + 80 fra Tenor, eller + 40). Et ekte f\xF8dselsnummer st\xE5r aldri i repoet: bruk en syntetisk person fra Tenor, eller innlogging: egen uten fnr` });
+      else if (!syntetiskFnr(v.fnr)) f.push({ check: "persona", file: rel, message: `${at}.fnr er ikke et syntetisk f\xF8dselsnummer (m\xE5neden + 80, fra Tenor). M\xE5neden + 40 er et H-nummer for en ekte person. Et ekte f\xF8dselsnummer st\xE5r aldri i repoet: bruk en syntetisk person fra Tenor, eller innlogging: egen uten fnr` });
     }
     const org = v["handler-for"];
     if (org != null && !plassholder(org) && !gyldigOrgnr(String(org).replace(/\s/g, ""))) f.push({ check: "persona", file: rel, message: `${at}.handler-for er organisasjonsnummeret identiteten handler for: 9 sifre med gyldig kontrollsiffer` });
@@ -8294,15 +8297,16 @@ function recipeBase(root) {
 var cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
 function render(root) {
   const base = recipeBase(root);
-  const all = tasks(root).filter((t) => !t.error);
-  const status = new Map(all.map((t) => [t.ref, t.fields.status]));
+  const alle = tasks(root).filter((t) => !t.error);
+  const status = new Map(alle.map((t) => [t.ref, t.fields.status]));
+  const all = alle.filter((t) => t.fields.gjor !== "agent");
   const open = all.filter((t) => t.fields.status !== "ferdig");
   const waiting = (t) => t.etter.filter((e) => status.get(e) !== "ferdig");
   const now = open.filter((t) => !waiting(t).length);
   const later = open.filter((t) => waiting(t).length);
   const row = (t, extra = []) => `| ${t.system} | [${cell(t.title || t.id)}](integrasjoner/${t.system}/hos-kunden.md#${anchor(`${t.id} ${t.title}`)}) | ${cell(t.fields.status)} | ${cell(t.fields.hvem)} | ${extra.map((x) => `${cell(x)} | `).join("")}[${t.system}](${base}) |`;
-  const out = ["# Det kunden m\xE5 gj\xF8re", "", "Oppgavene kunden selv gj\xF8r for at Neo skal kobles til systemene, samlet fra `integrasjoner/*/hos-kunden.md`.", ""];
-  if (!all.length) return [...out, "Ingen integrasjoner har oppgaver hos kunden enn\xE5.", ""].join("\n");
+  const out = ["# Det kunden m\xE5 gj\xF8re", "", "Oppgavene kunden selv gj\xF8r for at Neo skal kobles til systemene, samlet fra `integrasjoner/*/hos-kunden.md`. Det agenten gj\xF8r, st\xE5r ikke her.", ""];
+  if (!all.length) return [...out, "Ingen integrasjoner har oppgaver kunden selv gj\xF8r enn\xE5.", ""].join("\n");
   out.push("## N\xE5", "");
   if (now.length) out.push("| System | Oppgaven | Status | Hvem | Oppskriften |", "|---|---|---|---|---|", ...now.map((t) => row(t)), "");
   else out.push("Ingenting kan gj\xF8res n\xE5: alt som st\xE5r igjen, venter p\xE5 noe annet.", "");

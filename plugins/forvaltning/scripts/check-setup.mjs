@@ -27,7 +27,7 @@ import { CONFIG, environments, get, load, neo, repoRoot } from "./lib/neo-config
 import { az, iHvelvet, names } from "./lib/nokler.mjs";
 import { apiSettings, neoApi, neoToken } from "./lib/neo-api.mjs";
 import { readKunde, tasks as readTasks } from "./sjekk.mjs";
-import { analyse, refsIn } from "./integrasjoner.mjs";
+import { analyse, oppsettDir, refsIn } from "./integrasjoner.mjs";
 import { avvik, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
 
 export const MARKET = "neo-forvaltning";
@@ -94,8 +94,7 @@ export function neoRows(data, { api = false } = {}) {
 }
 
 // Radene for én plugin: Neo når den snakker med Neo, hver nøkkel i config-fila, klientene den viser til, og nøklene i
-// hvelvet den trenger. Nøklene
-// står relativt til pluginens del av config-fila (`window` er `monitoring.window`).
+// hvelvet den trenger. Nøklene står relativt til pluginens del av config-fila (`window` er `monitoring.window`).
 export function rows(data, plugin, keys = KEYS) {
   const spec = keys[plugin];
   if (!spec) return [{ path: plugin, ok: false, doc: `${plugin} er ikke en plugin i ${MARKET}` }];
@@ -109,7 +108,6 @@ export function rows(data, plugin, keys = KEYS) {
       const klient = get(data, `maskinporten.klienter.${v}`);
       out.push({ path: `maskinporten.klienter.${v}`, value: klient?.clientId ? `clientId ${klient.clientId}` : undefined, source: klient ? "config" : "usatt", required: true, ok: !!klient?.clientId, doc: `Klienten ${path} viser til, med clientId` });
       if (blank(get(data, "maskinporten.miljo"))) out.push({ path: "maskinporten.miljo", source: "usatt", required: true, ok: false, doc: "Miljøet klientene er registrert i" });
-      out.push(keyRow(data, `maskinporten--${v}-nokkel`, `Den private nøkkelen (PEM) til klienten ${v}`, { fil: true }));
     }
   }
   for (const n of spec.nokler ?? []) for (const navn of expand(data, n.navn)) out.push(keyRow(data, navn, n.doc, n));
@@ -294,10 +292,12 @@ export async function trappa({ root = null, probe = {} } = {}) {
     mk.push(unset(url) ? row(`Adressen til ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.url i ${CONFIG}: adressen til API-et i Neo (api-serveren, ikke nettsiden)` }) : row(`Adressen til ${env}`, OK, { verdi: url }));
     const id = get(data, `neo.byEnv.${env}.apiClient.clientId`);
     mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `Maskinklienten i ${env} lages etter ditt ja: /forvaltning:start fyller ut navnet og scopene, du oppretter den, og klient-ID-en står i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
-    const list = needed(data, plugins);
+    // Trinn 4 krever bare nøkkelen til maskinklienten før tokenet hentes. Systemenes nøkler vises i trinn 7.
+    const alle = needed(data, plugins);
+    const klient = alle.find((n) => n.navn === `neo--${env}-klient`);
     // Innloggingen i az venter til hvelvet er kjent: den skal være i tenanten til hvelvet.
     let azInne = false;
-    if (hv && list.length) {
+    if (hv && alle.length) {
       if (azTool.status !== OK) mk.push(row("az", ROD, { handling: "Installer az først (trinn 1)" }));
       else {
         const acc = p.az(["account", "show", "--query", "user.name", "-o", "tsv"]);
@@ -307,7 +307,7 @@ export async function trappa({ root = null, probe = {} } = {}) {
     }
     let nokler = false;
     if (!hv) mk.push(row("Nøklene i hvelvet", ROD, { handling: "Sett hvelvet først" }));
-    else if (!list.length) {
+    else if (!alle.length) {
       nokler = true;
       mk.push(row("Nøklene i hvelvet", OK, { verdi: "pluginene som er på, trenger ingen" }));
     } else if (!azInne) mk.push(row("Nøklene i hvelvet", ROD, { handling: "az login først" }));
@@ -315,14 +315,14 @@ export async function trappa({ root = null, probe = {} } = {}) {
       try {
         const har = p.keyNames(data);
         keyNames = har;
-        const borte = list.filter((n) => !n.valgfri && !har.has(n.navn));
-        nokler = !borte.length;
-        mk.push(borte.length ? row("Nøklene i hvelvet", ROD, { verdi: `mangler ${borte.map((n) => iHvelvet(data, n.navn)).join(", ")}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" fyll (slik /forvaltning:nokler sier)` }) : row("Nøklene i hvelvet", OK, { verdi: `${list.filter((n) => har.has(n.navn)).length} av ${list.length}` }));
+        nokler = !klient || har.has(klient.navn);
+        if (!klient) mk.push(row("Nøklene i hvelvet", OK, { verdi: "navnene er lest; systemenes nøkler står i trinn 7" }));
+        else mk.push(nokler ? row("Nøklene i hvelvet", OK, { verdi: `${iHvelvet(data, klient.navn)} står der; systemenes nøkler står i trinn 7` }) : row("Nøklene i hvelvet", ROD, { verdi: `mangler ${iHvelvet(data, klient.navn)}`, handling: `Personen kjører i en egen terminal: node "${NOKLER_MJS}" sett ${klient.navn} (slik /forvaltning:nokler sier)` }));
       } catch (e) {
         mk.push(row("Nøklene i hvelvet", ROD, { verdi: e.message, handling: `Be om tilgang til å lese navnene i ${data.hvelv}, eller logg inn i tenanten til hvelvet med az login` }));
       }
     }
-    if (nokler && !unset(url) && !unset(id) && list.some((n) => n.navn === `neo--${env}-klient`)) {
+    if (nokler && klient && !unset(url) && !unset(id)) {
       try {
         const t = await p.token(data);
         tokenOk = true;
@@ -370,11 +370,15 @@ export async function trappa({ root = null, probe = {} } = {}) {
         environment = { feil: firstLine(e.message) };
       }
     }
-    const r = analyse({ data, refs: refsIn(root, get(data, "forvaltning.oppsettDir") ?? "oppsett"), environment, keyNames, plugins, systemDirs: subdirs(join(root, "integrasjoner")), tasks: readTasks(root) });
+    const r = analyse({ data, refs: refsIn(root, oppsettDir(data)), environment, keyNames, plugins, systemDirs: subdirs(join(root, "integrasjoner")), tasks: readTasks(root) });
+    // Bare det som mangler, er rødt. Ferdig uten bevis, det som venter, og det som ikke kunne leses, er gult. Uten token
+    // fra trinn 4 kan sandkassen ikke leses, og da er det trinn 4 som må rettes.
     for (const s of r.systems) {
-      const forste = s.rader.find((x) => x.status === s.status);
+      const forste = s.rader.find((x) => x.neste === s.neste) ?? s.rader.find((x) => x.status === s.status);
       if (s.status === "ok") sys.push(row(s.system, OK));
-      else sys.push(row(s.system, ROD, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
+      else if (s.status === "mangler") sys.push(row(s.system, ROD, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
+      else if (s.status === "ukjent" && !tokenOk) sys.push(row(s.system, GUL, { verdi: forste?.hva, handling: "Rett trinn 4 først" }));
+      else sys.push(row(s.system, GUL, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
     }
     for (const u of r.ukjente) sys.push(row(u.ref, START, { verdi: u.files.join(", ") }));
   }

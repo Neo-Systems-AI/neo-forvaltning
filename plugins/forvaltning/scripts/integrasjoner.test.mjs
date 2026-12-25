@@ -56,7 +56,7 @@ test("systemene regnes ut av pekerne, mappene og pluginene, med Maskinporten fø
   assert.ok(doc.rader.some((x) => x.status === "mangler" && x.hva === "documaster.apiUrl"));
 });
 
-test("oppgavene hos kunden: et ferdig steg uten bevis først, så det neste som ikke venter", () => {
+test("oppgavene hos kunden: et ferdig steg uten bevis er gult og neste steg, så det neste som ikke venter", () => {
   const tasks = [
     task("maskinporten", "tilgang", { status: "ferdig", hvem: "Agenten", bevis: { dato: "2027-01-02", hvordan: "api", hva: "token" } }),
     task("maskinporten", "klient", { status: "ferdig", hvem: "Agenten" }, "Lag klienten"),
@@ -64,15 +64,19 @@ test("oppgavene hos kunden: et ferdig steg uten bevis først, så det neste som 
     task("fiks", "rolle", { status: "ikke-startet", hvem: "Administratoren", etter: ["avtale"] }, "Rollen"),
     task("fiks", "avtale", { status: "i-gang", hvem: "Arkivlederen" }, "Avtalen"),
   ];
-  const r = analyse({ data: DATA, refs: [], environment: null, keyNames: new Set(["maskinporten--fiks-nokkel"]), plugins: ["fiks", "maskinporten"], systemDirs: ["fiks", "maskinporten"], tasks });
+  const r = analyse({ data: DATA, refs: [], environment: null, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: ["fiks", "maskinporten"], tasks });
   const mp = r.systems.find((s) => s.system === "maskinporten");
   assert.match(mp.neste, /^Verifiser «Lag klienten»/);
+  assert.ok(mp.rader.some((x) => x.status === "bevis" && /ferdig uten bevis/.test(x.hva)));
+  assert.equal(mp.status, "mangler", "statusen er det verste: klient-id-en mangler, selv om beviset er neste steg");
   const fiks = r.systems.find((s) => s.system === "fiks");
   assert.equal(fiks.neste, "Gjør «Lag integrasjonen» (Administratoren), og verifiser det rett etterpå");
   assert.ok(fiks.rader.some((x) => x.status === "venter" && x.neste === "Venter på fiks/avtale"));
   assert.ok(mp.rader.some((x) => x.status === "mangler" && x.hva === "maskinporten.klienter"), "klient-id-en er en plassholder");
-  assert.ok(fiks.rader.some((x) => x.status === "ok" && x.hva === "nøkkel maskinporten--fiks-nokkel"));
+  assert.ok(fiks.rader.some((x) => x.status === "ok" && x.hva === "nøkkel fiks--integrasjon-passord"));
+  assert.ok(fiks.rader.some((x) => x.status === "mangler" && x.hva === "nøkkel fiks--svarinn-passord"), "en hemmelighet systemet trenger, er rød når den mangler");
   assert.match(render(r), /## ❌ fiks\n\n- ✅ Pluginen fiks/);
+  assert.match(render(r), /- ⚠️ maskinporten\/klient er ferdig uten bevis/);
 });
 
 test("alt på plass: neste steg er «Verifiser» i Neo, og et hvelv som ikke kan leses, er ukjent", () => {
@@ -80,7 +84,7 @@ test("alt på plass: neste steg er «Verifiser» i Neo, og et hvelv som ikke kan
   const tasks = [task("fiks", "tilgang", { status: "ferdig", hvem: "Agenten", bevis: { dato: "2027-01-02", hvordan: "ui", hva: "rollen gir familierelasjoner" } })];
   const refs = [{ ...parseRef("ref:integration:KS_FIKS/Fiks"), files: ["a.yaml"] }];
   const env = { integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] };
-  let r = analyse({ data, refs, environment: env, keyNames: new Set(["maskinporten--fiks-nokkel"]), plugins: ["fiks"], systemDirs: ["fiks"], tasks });
+  let r = analyse({ data, refs, environment: env, keyNames: new Set(["fiks--integrasjon-passord", "fiks--svarinn-passord"]), plugins: ["fiks"], systemDirs: ["fiks"], tasks });
   const fiks = r.systems.find((s) => s.system === "fiks");
   assert.equal(fiks.status, "ok");
   assert.match(fiks.neste, /kjør «Verifiser» på integrasjonen i Neo/);

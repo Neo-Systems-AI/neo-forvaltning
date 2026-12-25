@@ -5,8 +5,9 @@ description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn m
 
 # Integrasjonene
 
-Målet er at hver integrasjon virker i sandkassen, og at hvert steg på veien er verifisert. Ingen steg står som ferdig
-før systemet selv har vist at det er gjort.
+Målet er at hver integrasjon virker i sandkassen, og at hvert steg på veien er verifisert. Hvordan et steg verifiseres,
+og hvordan et menneskesteg gis, står ett sted: README-en til pluginen `solution`, under «Løkka». Hvordan en hemmelighet
+håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet».
 
 ## Tilstanden
 
@@ -17,6 +18,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/integrasjoner.mjs"
 Skriptet leser repoet og sandkassen og skriver ut, per system, hva som mangler og neste steg. Bare lesing. Les det
 først, hver gang, og etter hvert steg. Maskinporten står først, fordi Altinn, KS Fiks og KRR henter tokenet sitt
 derfra. Uten maskinklient ennå: `--uten-neo`.
+
+- ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet systemet trenger, mangler til den står i hvelvet.
+- ⚠️ ferdig uten bevis: steget er satt ferdig, men ikke verifisert. Det er neste steg, før noe nytt.
+- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
 
 ## Det Neo skal ha
 
@@ -40,43 +45,37 @@ produksjon, hva som fylles ut og fra hvilken sti, hva som leses tilbake og til h
 det verifiseres.
 
 1. **Skriv stegene inn i `integrasjoner/<system>/hos-kunden.md`** første gang, fra oppskriften, med tilgangen først og
-   `etter` for rekkefølgen, også på tvers av systemene (`maskinporten/klient`). Formen står i
-   `integrasjoner/README.md`. Det kunden ikke trenger, tas ikke med, og grunnen står i teksten.
-2. **Sjekk tilgangen før noe bygges,** slik oppskriften sier under «Tilgangen». Sjekken er systemets eget svar: et
-   token med scopet, rollen som gir opplysningene, avtalen hos eieren av API-et. Et scope som står i en liste, er ikke
+   `etter` for rekkefølgen, også på tvers av systemene (`maskinporten/klient`). `hvem` er rollen hos kunden;
+   `gjor: agent` eller `gjor: menneske` sier hvem som gjør steget. Lista kunden jobber fra (`sjekk.mjs hos-kunden`),
+   viser bare menneskestegene. Formen står i `integrasjoner/README.md`. Det kunden ikke trenger, tas ikke med, og
+   grunnen står i teksten.
+2. **Sjekk tilgangen før noe bygges,** slik oppskriften sier under «Tilgangen». Sjekken er systemets eget svar: scopene
+   i selvbetjeningen og «Hent status» i Neo, rollen som gir opplysningene, avtalen hos eieren av API-et. Et scope som står i en liste, er ikke
    gitt. Mangler tilgangen, stopp systemet: si hvem som gir den og hva som sendes, sett oppgaven til `i-gang`, og gå
    videre med et annet system.
 3. **Finn identiteten** for innloggingen i personaene (`test/personaer/`): hvilket system, hvilket miljø, hvordan den
    logger inn, og hvilken organisasjon den handler for. Mangler den, spør én gang, skriv den i personaen, og bruk den
    hver gang etter det.
 4. **Gjør steget.** Prøv kanalene i denne rekkefølgen: et API eller en kommando i pluginen, så nettleseren med
-   brukerens innlogging, og et menneske bare for det som krever en ekte identitet, en hemmelighet eller et ja. Hvordan
-   et menneskesteg gis, og hvordan hvert steg verifiseres, står i README-en til `solution`, under «Løkka».
-5. **Verifiser steget rett etter,** før det neste, slik oppskriften sier for steget. Les verdiene tilbake fra systemet
-   selv, og skriv dem i config-fila. En verdi fra et notat, en tidligere økt eller et annet miljø brukes aldri.
+   brukerens innlogging, og et menneske bare for det som krever en ekte identitet, en hemmelighet eller et ja.
+5. **Verifiser steget rett etter,** slik «Løkka» og oppskriften sier. Les verdiene tilbake fra systemet selv, og skriv
+   dem i config-fila. En verdi fra et notat, en tidligere økt eller et annet miljø brukes aldri.
 6. **Før beviset** i oppgaven (under), og sett `status: ferdig`. Kjør skriptet igjen, og ta neste steg.
 
 ## Hemmelighetene
 
-Mennesket legger hemmeligheten rett i hvelvet, og agenten ser aldri verdien. Når et system lager en hemmelighet (et
-passord i Fiks forvaltning, en client secret i Entra), fører agenten personen helt fram til knappen, og stopper før
-verdien vises. Så gir agenten kommandoen personen kjører i en egen terminal, med det faste navnet fylt ut:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/nokler.mjs" sett <navn>
-```
-
-Personen trykker på knappen, kopierer verdien og limer den inn der kommandoen spør. Sjekken etterpå er navnet i
-hvelvet (`nokler.mjs` uten argument), og at systemet godtar hemmeligheten, slik oppskriften sier.
+Når et system viser en hemmelighet (et passord i Fiks forvaltning, en client secret i Entra, SCIM-tokenet i Neo),
+følg regelen i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Personen gjør
+steget, og agenten tar ingen skjermbilder og leser ikke siden før personen sier at hemmeligheten er lagret.
 
 ## Til slutt i Neo
 
 Integrasjonene, klientregistreringene og strømmene i Neo godtar bare brukerens innlogging, ikke maskinklienten.
 Agenten gjør dem i Neo-UI i sandkassen:
 
-1. Lag integrasjonen med typen og navnet pekeren har, og fyll inn verdiene fra config-fila. En hemmelighet limer
-   personen inn i feltet selv.
-2. Trykk «Verifiser» på integrasjonen, eller «Hent status» på en Maskinporten-klient, og les svaret.
+1. Registrer hver Maskinporten-klient så snart den finnes, og trykk «Hent status». Det er sjekken av tilgangen.
+2. Lag integrasjonen med typen og navnet pekeren har, og fyll inn verdiene fra config-fila. Feltet for en hemmelighet
+   fyller personen, se [Hemmelighetene](#hemmelighetene). Trykk «Verifiser», og les svaret.
 3. Er svaret rødt, sammenlign med det systemet selv sier (`/<system>:api`). Svarer systemet riktig, er feilen i Neo:
    før den som et funn til forvalteren, og la steget stå med beviset fra systemet.
 4. Kjør skriptet igjen. Integrasjonen skal stå som funnet i sandkassen.
@@ -89,7 +88,7 @@ Hver oppgave i `hos-kunden.md` får beviset når den er verifisert:
 bevis:
   dato: ÅÅÅÅ-MM-DD     # dagen steget ble verifisert
   hvordan: api        # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
-  hva: "/maskinporten:api token fiks innvilget ks:fiks i test"
+  hva: "«Hent status» på klienten fiks i Neo: ks:fiks er gitt, i test"
 ```
 
 - **`hva`** sier hva som ble sjekket, og svaret, kort nok til at en annen kan sjekke det på nytt.
@@ -100,7 +99,7 @@ bevis:
 
 | Feilen | Hva som skjer | Hva som viser det |
 |---|---|---|
-| Scopet står i lista, men er ikke gitt | Bygget stopper timer senere med «Tilgang mangler» | Et token med scopet før noe bygges |
+| Scopet står i lista, men er ikke gitt | Bygget stopper timer senere med «Tilgang mangler» | «Hent status» i Neo så snart klienten finnes, før noe bygges |
 | Klient-ID i stedet for integrasjons-ID i Fiks | Fiks avviser kallet | Integrasjons-ID-en lest av siden i Fiks forvaltning |
 | En rolle i Fiks folkeregister som er for smal | Oppslaget svarer, men uten opplysningene, uten feil | Rollens opplysninger lest i Fiks forvaltning, og et oppslag med `/fiks:api` |
 | En nøkkel under feil navn i hvelvet | Skriptene finner den ikke | `nokler.mjs` viser navnene som mangler |
@@ -109,9 +108,10 @@ bevis:
 ## Regler
 
 - **Tilgangen først.** Ingen klient, integrasjon eller app bygges før systemet har vist at tilgangen finnes.
-- **Ingen steg uten verifisering.** Et steg som ikke kan verifiseres, sier det i beviset.
+- **Ingen steg uten verifisering,** slik «Løkka» i `solution` sier. Ferdig uten bevis er gult og neste steg.
 - **Verdiene leses fra systemet selv,** aldri fra et notat eller en tidligere økt.
-- **Ingen hemmelighet i en fil eller i samtalen.** Agenten stopper før verdien vises.
+- **Ingen hemmelighet i en fil eller i samtalen,** og ingen på skjermen mens agenten ser. Se
+  [Hemmelighetene](#hemmelighetene).
 - **Kundespesifikt er kundens:** klientene, kontoene, rollene og delegeringene lages i kundens navn.
 - **Endre bare sandkassen fra repoet.** Produksjonen får sine egne integrasjoner, med de samme stegene, når kunden går i
   drift.

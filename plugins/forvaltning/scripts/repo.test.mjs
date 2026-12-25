@@ -29,8 +29,7 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
   const data = { version: 1, hvelv: "kv-kunde", neo, krr: { miljo: "test", klient: "krr" }, maskinporten: { miljo: "test", klienter: { krr: { clientId: "c" }, fiks: { clientId: "f" } } } };
   const bad = (plugin, d = data) => rows(d, plugin).filter((x) => !x.ok).map((x) => x.path);
   assert.deepEqual(bad("krr"), []);
-  assert.equal(rows(data, "krr").find((x) => x.nokkel === "maskinporten--krr-nokkel").value, "kv-kunde/maskinporten--krr-nokkel");
-  assert.deepEqual(rows(data, "maskinporten").filter((x) => x.nokkel).map((x) => x.nokkel), ["maskinporten--krr-nokkel", "maskinporten--fiks-nokkel"]);
+  assert.deepEqual(rows(data, "maskinporten").filter((x) => x.nokkel), [], "Maskinporten-klientene har ingen nøkkel i hvelvet: tilgangen sjekkes med «Hent status» i Neo");
   assert.deepEqual(bad("krr", { ...data, krr: { miljo: "test", klient: "borte" } }), ["maskinporten.klienter.borte"]);
   assert.deepEqual(bad("documaster"), ["documaster.apiUrl", "documaster.tokenUrl", "documaster.clientId", "documaster.scope"]);
   assert.deepEqual(bad("documaster", { ...data, hvelv: undefined }).at(-1), "nøkkel documaster--client-secret", "uten hvelv kan nøkkelen ikke finnes");
@@ -150,10 +149,33 @@ test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avs
   const mangler = await trappa({ root: ferdig(), probe: verden({ nokler: [] }).probe });
   const mk = mangler.find((x) => x.id === "maskinklient");
   assert.equal(mk.rader.find((r) => r.hva === "Nøklene i hvelvet").verdi, "mangler neo--sandkasse-klient");
-  assert.match(mk.neste, /^Personen kjører i en egen terminal: node "\/.+\/scripts\/nokler\.mjs" fyll/, "kommandoen har den absolutte stien");
+  assert.match(mk.neste, /^Personen kjører i en egen terminal: node "\/.+\/scripts\/nokler\.mjs" sett neo--sandkasse-klient/, "kommandoen har den absolutte stien");
   assert.ok(!mk.rader.some((r) => r.hva === "Neo godtar maskinklienten"), "uten nøkkelen spørres ikke Neo");
   const avslatt = await trappa({ root: ferdig(), probe: verden({ token: false }).probe });
   assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
+  assert.equal(avslatt.find((x) => x.id === "systemer").status, "ok", "uten system er det ingenting å vente på");
+});
+
+test("trinn 4 krever bare nøkkelen til maskinklienten; systemenes nøkler står i trinn 7, og uten token sier trinn 7 at trinn 4 rettes først", async () => {
+  const root = ferdig({
+    ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "documaster@neo-forvaltning": true } },
+    "oppsett/workflows/a.yaml": "steps:\n  - integration: \"ref:integration:DOCUMASTER/Arkiv\"\n",
+  });
+  const t = await trappa({ root, probe: verden().probe });
+  const by = Object.fromEntries(t.map((x) => [x.id, x]));
+  assert.equal(by.maskinklient.status, "ok", "documaster--client-secret mangler, men det er trinn 7 sitt");
+  const doc = by.systemer.rader.find((r) => r.hva === "documaster");
+  assert.equal(doc.status, "rod");
+  // Alt annet er på plass, men uten token kan sandkassen ikke leses: gult, og trinn 4 rettes først.
+  const klar = ferdig({
+    ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "documaster@neo-forvaltning": true } },
+    ".claude/neo.config.json": { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test", apiClient: { clientId: "k" } } } }, documaster: { apiUrl: "https://a.test", tokenUrl: "https://t.test", clientId: "c", scope: "s" } },
+    "oppsett/workflows/a.yaml": "steps:\n  - integration: \"ref:integration:DOCUMASTER/Arkiv\"\n",
+    "integrasjoner/documaster/hos-kunden.md": "## tilgang Tilgangen\n\n```yaml\nstatus: ferdig\nhvem: IT\ngjor: menneske\nbevis: { dato: 2027-01-02, hvordan: api, hva: token }\n```\n",
+  });
+  const uten = await trappa({ root: klar, probe: verden({ token: false, nokler: ["neo--sandkasse-klient", "documaster--client-secret"] }).probe });
+  const rad = Object.fromEntries(uten.map((x) => [x.id, x])).systemer.rader.find((r) => r.hva === "documaster");
+  assert.deepEqual([rad.status, rad.handling], ["gul", "Rett trinn 4 først"]);
 });
 
 test("MCP-koblingen trengs bare for monitoring og data; systemene har én rad hver, med neste steg fra integrasjonene", async () => {

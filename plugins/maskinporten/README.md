@@ -20,16 +20,16 @@ navnet (`altinn.klient`, `fiks.klient`, `krr.klient`), så Maskinporten-pluginen
   "miljo": "test",
   "klienter": {
     "krr": { "clientId": "<klient-ID fra selvbetjeningen>", "scopes": ["krr:global/kontaktinformasjon.read"] },
-    "fiks": { "clientId": "<en annen klient>", "kid": "<valgfri>", "scopes": ["ks:fiks"] }
+    "fiks": { "clientId": "<en annen klient>", "scopes": ["ks:fiks"] }
   }
 }
 ```
 
 - **`miljo`:** miljøet klientene er registrert i, `test` eller `produksjon`. Et system i et annet miljø enn klientene
   stopper med en feil, så test og produksjon aldri blandes.
-- **Nøkkelen** til hver klient er nøkkelen `maskinporten--<navn>-nokkel` i hvelvet, en PEM, lagt inn med
-  `/forvaltning:nokler`. Skriptet henter den for kjøringen, med personens egen innlogging, holder den i minnet og
-  skriver den aldri ut.
+- **Ingen nøkkel i hvelvet** hører til oppsettet. Neo lager nøkkelparet, og tilgangen sjekkes med «Hent status» på
+  klientregistreringen i Neo. `/maskinporten:api token` trenger en egen nøkkel på klienten, `maskinporten--<navn>-nokkel`
+  i hvelvet; uten den sier skriptet navnet på nøkkelen.
 - **Uten `kid`** brukes thumbprinten av nøkkelen (RFC 7638), slik selvbetjeningen gjør.
 
 ## Det kunden må ha selv

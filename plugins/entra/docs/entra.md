@@ -15,8 +15,8 @@ og gruppene i Entra gir jobbroller og tilgangsgrupper i Neo.
 ## Hvem gjør hva
 
 Agenten gjør stegene i Entra i nettleseren, med innloggingen til en som har rettighetene over, og stegene i Neo med
-brukerens innlogging. Et menneske logger inn, legger hemmelighetene rett i hvelvet, legger TXT-posten i DNS når agenten
-ikke har tilgang dit, og slår på «Kun SSO». Identiteten for Entra står i personaene i `test/personaer/` (`entra`).
+brukerens innlogging. Et menneske logger inn, gjør stegene der en hemmelighet vises (client secret og SCIM-tokenet),
+legger TXT-posten i DNS når agenten ikke har tilgang dit, og slår på «Kun SSO». Identiteten for Entra står i personaene i `test/personaer/` (`entra`).
 
 | Siden | Adressen |
 |---|---|
@@ -73,20 +73,21 @@ Ferdig når gruppene står under Users and groups på appen, og kunden har gitt 
 
 ### Lag client secret
 
-Lag én client secret på appen. Legg den i hvelvet som `entra--sso-client-secret`, og sett utløpsdatoen på hemmeligheten
-i hvelvet.
+Lag én client secret på appen, med utløpsdato.
 
-- **Hvem:** personen. Agenten fører personen til knappen og stopper før verdien vises. Personen legger den rett i hvelvet
-  med `nokler.mjs sett entra--sso-client-secret`.
+- **Hvem:** personen, slik [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `entra--sso-client-secret`.
+  Agenten har fanen SSO i Neo åpen først, så personen limer den inn i hvelvet og i Neo i samme øyeblikk. Utløpsdatoen
+  settes på hemmeligheten i hvelvet.
 - **Leser tilbake:** domenet de ansatte logger inn med, til `entra.domene`.
 
 Ferdig når hemmeligheten og utløpsdatoen står i hvelvet, og tenant-ID-en, klient-ID-en og domenet står i config-fila.
 
-- **Verifiseres:** `nokler.mjs` viser navnet i hvelvet (`api`). At hemmeligheten virker, viser SSO-registreringen i Neo.
+- **Verifiseres:** `/forvaltning:nokler` viser navnet i hvelvet (`api`). At hemmeligheten virker, viser
+  SSO-registreringen i Neo.
 
 ### Legg inn redirect-adressen og TXT-posten
 
-Forvalteren gir redirect-adressen og TXT-posten når SSO er registrert i Neo.
+Agenten leser redirect-adressen og TXT-posten i Neo når SSO er registrert der.
 
 1. Legg redirect-adressen inn på appen under Web, tegn for tegn.
 2. Legg TXT-posten inn i DNS for domenet. Verdien gjelder i 7 døgn.
@@ -112,7 +113,7 @@ hen logger inn.
 
 En administrator hos kunden gjør det i Neo:
 
-1. Forvalteren gir en bruker i domenet tilgangsnivået Administrator i Neo.
+1. Agenten gir en bruker i domenet tilgangsnivået Administrator i Neo.
 2. Administratoren logger inn i Neo med Entra ID.
 3. I samme økt slår administratoren på bryteren på kortet «Kun SSO».
 
@@ -125,17 +126,20 @@ Ferdig når kortet viser at «Kun SSO» er på.
 
 ### Slå på provisjoneringen
 
-Forvalteren slår på SCIM i Neo, legger tokenet i hvelvet som `entra--scim-token` og gir Tenant URL.
+Agenten slår på SCIM i Neo når «Kun SSO» er på, og leser Tenant URL. Neo viser tokenet én gang.
 
-1. Under Provisioning på appen: sett den til «Automatic».
-2. Lim inn Tenant URL og tokenet fra hvelvet, og test tilkoblingen.
-3. Mappingene for brukere: hent både `userName` og e-posten (`emails[type eq "work"].value`) fra
+1. Under Provisioning på appen: sett den til «Automatic», og skriv inn Tenant URL.
+2. Lag tokenet i Neo. Personen limer det inn i hvelvet som `entra--scim-token` og i Entra i samme øyeblikk, slik
+   [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier.
+3. Test tilkoblingen.
+4. Mappingene for brukere: hent både `userName` og e-posten (`emails[type eq "work"].value`) fra
    `userPrincipalName`. Er de ulike, blir brukeren opprettet to ganger.
-4. Mappingene for grupper: la standardmappingen `objectId` til `externalId` stå. Den kobler gruppene til rollene i Neo.
+5. Mappingene for grupper: la standardmappingen `objectId` til `externalId` stå. Den kobler gruppene til rollene i Neo.
 
 Ferdig når testen av tilkoblingen går gjennom, og mappingene står som over.
 
-- **Hvem:** agenten i Entra. Tokenet limer personen inn fra hvelvet; agenten ser det ikke.
+- **Hvem:** agenten i Neo og i Entra. Tokenet håndterer personen, og agenten ser ikke på skjermen før personen sier at
+  det er lagret.
 - **Verifiseres:** agenten leser svaret på «Test Connection» og mappingene (`ui`).
 
 ### Prøv én bruker og start provisjoneringen
@@ -150,7 +154,7 @@ Ferdig når den første syklusen har gått, og brukerne i de tildelte gruppene s
 
 ### Kjør kontrollrunden
 
-Gjør hver handling i Entra. Forvalteren kontrollerer resultatet i Neo etter neste syklus.
+Gjør hver handling i Entra. Agenten kontrollerer resultatet i Neo etter neste syklus.
 
 | Handling i Entra | Forventet i Neo |
 |---|---|
@@ -187,14 +191,14 @@ tilgangsreglene for dem, og deaktiverer dem når prosjektet er ferdig.
 
 ## I Neo
 
-Agenten gjør det i Neo-UI med brukerens innlogging, eller over MCP når Neo er koblet til. Hemmelighetene limer personen
-inn.
+Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Feltene for hemmelighetene fyller personen, slik
+[Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier.
 
-1. Registrerer SSO under organisasjonens administrasjon, fanen SSO: tenant-ID, klient-ID, client secret og domenet.
-   Underdomener av domenet er med.
-2. Gir kunden redirect-adressen og TXT-posten.
+1. Registrerer SSO under organisasjonens administrasjon, fanen SSO: tenant-ID, klient-ID og domenet. Client secret
+   fyller personen. Underdomener av domenet er med.
+2. Legger redirect-adressen inn på appen, og gir den som eier DNS, TXT-posten.
 3. Verifiserer domenet når TXT-posten er lagt inn.
-4. Slår på SCIM når «Kun SSO» er på, legger tokenet i hvelvet og gir kunden Tenant URL.
+4. Slår på SCIM når «Kun SSO» er på, og legger Tenant URL inn i Entra. Tokenet håndterer personen.
 5. Kobler hver gruppe (Object ID) til jobbrollene og tilgangsgruppene som er avgjort.
 6. Kontrollerer kontrollrunden i Neo.
 
@@ -215,12 +219,12 @@ inn.
 |---|---|---|
 | `AADSTS50105` ved innlogging | Brukeren er ikke tildelt appen | [Tildel gruppen](#lag-gruppene-og-tildel-dem-til-appen). Det kan ta et minutt før det slår inn |
 | «… trenger tillatelse … som bare en administrator kan godkjenne» | Administratorsamtykket mangler | [Samtykket](#gjør-appen-klar-til-innlogging) for `openid` og `profile` |
-| `AADSTS50011` | Redirect-adressen i Entra er ikke lik den Neo sender | Kopier den på nytt fra forvalteren |
+| `AADSTS50011` | Redirect-adressen i Entra er ikke lik den Neo sender | Kopier den på nytt fra fanen SSO i Neo |
 | «Identitetsleverandøren sendte ikke brukernavnet (UPN)» | Claimet `upn` mangler på ID-tokenet | [Legg på claimet](#gjør-appen-klar-til-innlogging) |
 | «Microsoft-brukernavnet ditt (UPN) hører ikke til domenet …» | UPN-en ligger utenfor det verifiserte domenet | Endre UPN-en, eller verifiser riktig domene |
 | «Du er ikke tildelt Neo i organisasjonens katalog» | Brukeren er ikke provisjonert | Legg brukeren i en tildelt gruppe, og vent på neste syklus |
 | «Fant ikke TXT-posten med riktig verdi» | DNS er ikke oppdatert, eller posten har feil navn | Vent noen minutter. Navnet skal ha med underdomenet |
-| «Sett opp SSO og verifiser domenet før du slår på SCIM» | Domenet er ikke verifisert | [Legg inn TXT-posten](#legg-inn-redirect-adressen-og-txt-posten), og la forvalteren verifisere domenet |
+| «Sett opp SSO og verifiser domenet før du slår på SCIM» | Domenet er ikke verifisert | [Legg inn TXT-posten](#legg-inn-redirect-adressen-og-txt-posten), og verifiser domenet i Neo |
 | Brukerne er i Neo, men ingen har fått roller | Provisjoneringen er ikke startet, så gruppene er ikke sendt | [Start provisjoneringen](#prøv-én-bruker-og-start-provisjoneringen) |
 | Brukeren finnes to ganger i Neo | E-posten i provisjoneringen er en annen enn UPN-en | [Mappingene](#slå-på-provisjoneringen) |
 | Medlemmene i en gruppe får ikke rollen | Gruppen er nestet, eller ikke en sikkerhetsgruppe | Legg brukerne inn som direkte medlemmer av en sikkerhetsgruppe |

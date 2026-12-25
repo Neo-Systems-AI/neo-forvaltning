@@ -13,7 +13,7 @@ export const CHECKS = [
   { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver løsning har losning.yaml med formål, eier, status og integrasjonene, og hva den bygger på når den er ute av utkast" },
-  { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem, det de venter på, og beviset når de er ferdige" },
+  { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem, om agenten eller et menneske gjør dem, det de venter på, og beviset når de er ferdige" },
   { name: "persona", about: "Hver persona har navn og rolle, identitetene er testidentiteter eller personens egen innlogging, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den prøver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger på, hver med rolle og fødselsnummer, og fakta fra en kilde har datoen de ble lest" },
@@ -22,6 +22,8 @@ export const CHECKS = [
 export const TYPER = ["kunde", "standard"];
 export const STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 export const STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
+// Hvem som gjør steget: agenten (i Neo-UI, med maskinklienten eller i nettleseren) eller et menneske hos kunden.
+export const GJOR = ["agent", "menneske"];
 // Hvordan et steg er verifisert: agenten med et API-kall eller en plugin-kommando, agenten som leste siden i
 // nettleseren, brukeren som så det i UI og svarte, eller at det ikke kan verifiseres (og hvorfor står i hva).
 export const BEVIS_HVORDAN = ["api", "ui", "bruker", "kan-ikke"];
@@ -290,6 +292,8 @@ export function checkIntegrasjoner(root) {
     refs.add(t.ref);
     if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status må være ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gjør det` });
+    if (t.fields.gjor == null) f.push({ ...at, level: "warn", message: `${t.id}: gjor mangler. Sett gjor: agent eller gjor: menneske; lista hos kunden viser bare menneskestegene` });
+    else if (!GJOR.includes(t.fields.gjor)) f.push({ ...at, message: `${t.id}: gjor må være ${GJOR.join(" eller ")}. Sett den som gjelder` });
     f.push(...checkBevis(t.fields.bevis, t.fields.status).map((message) => ({ ...at, ...(message.warn ? { level: "warn" } : {}), message: `${t.id}: ${message.text}` })));
   }
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter på ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
@@ -317,13 +321,13 @@ export const IDENTITETER = ["neo", "idporten", "altinn", "ansattporten", "samarb
 // TestID i ID-porten test som en syntetisk person.
 export const INNLOGGING = ["egen", "testid"];
 
-// Et syntetisk fødselsnummer: måneden er lagt til 80 (Tenor) eller 40 (syntetiske personer fra NAV og Dolly). Et ekte
-// fødselsnummer står aldri i repoet.
+// Et syntetisk fødselsnummer: måneden er lagt til 80 (Tenor). Måneden lagt til 40 er et H-nummer, som er en ekte
+// person. Et ekte fødselsnummer står aldri i repoet.
 export const syntetiskFnr = (fnr) => {
   const s = String(fnr);
   if (!/^\d{11}$/.test(s)) return false;
   const m = Number(s.slice(2, 4));
-  return (m >= 81 && m <= 92) || (m >= 41 && m <= 52);
+  return m >= 81 && m <= 92;
 };
 const plassholder = (v) => typeof v === "string" && /^<[^>]*>$/.test(v.trim());
 
@@ -342,7 +346,7 @@ export function checkIdentiteter(y, rel) {
     if (v.innlogging != null && !INNLOGGING.includes(v.innlogging)) f.push({ check: "persona", file: rel, message: `${at}.innlogging må være ${INNLOGGING.join(" eller ")}: egen er personens egen innlogging, testid er TestID som en syntetisk person` });
     if (v.fnr != null && !plassholder(v.fnr)) {
       if (v.innlogging === "egen") f.push({ check: "persona", file: rel, message: `${at}: en egen innlogging er en ekte identitet, og fødselsnummeret står ikke i repoet. Ta bort fnr, og be eieren vurdere om fila må ut av historikken` });
-      else if (!syntetiskFnr(v.fnr)) f.push({ check: "persona", file: rel, message: `${at}.fnr er ikke et syntetisk fødselsnummer (måneden + 80 fra Tenor, eller + 40). Et ekte fødselsnummer står aldri i repoet: bruk en syntetisk person fra Tenor, eller innlogging: egen uten fnr` });
+      else if (!syntetiskFnr(v.fnr)) f.push({ check: "persona", file: rel, message: `${at}.fnr er ikke et syntetisk fødselsnummer (måneden + 80, fra Tenor). Måneden + 40 er et H-nummer for en ekte person. Et ekte fødselsnummer står aldri i repoet: bruk en syntetisk person fra Tenor, eller innlogging: egen uten fnr` });
     }
     const org = v["handler-for"];
     if (org != null && !plassholder(org) && !gyldigOrgnr(String(org).replace(/\s/g, ""))) f.push({ check: "persona", file: rel, message: `${at}.handler-for er organisasjonsnummeret identiteten handler for: 9 sifre med gyldig kontrollsiffer` });
