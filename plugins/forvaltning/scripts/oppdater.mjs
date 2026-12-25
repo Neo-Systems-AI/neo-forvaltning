@@ -358,7 +358,7 @@ export function render(r) {
   const out = ["# Pluginene", ""];
   for (const x of r.plugins.rader) out.push(`${x.status === "ok" ? "✅" : "❌"} ${x.id} ${x.versjon} (${x.scope})${x.status === "bak" ? `, markedsplassen har ${x.nyeste}` : ""}`);
   for (const f of r.plugins.funn) out.push(`${f.type === "ikke-installert" || f.type === "ulike" ? "⚠️" : "❌"} ${f.tekst}`);
-  if (r.plugins.kommandoer.length) out.push("", "Kommandoene, etter ditt ja (start Claude Code på nytt etterpå):", "", "```bash", ...r.plugins.kommandoer, "```");
+  if (r.plugins.kommandoer.length) out.push("", "Kommandoene, etter ditt ja:", "", "```bash", ...r.plugins.kommandoer, "```");
   else out.push("", "Pluginene er oppdatert.");
   out.push("", "# Malen", "");
   const m = r.mal;
@@ -398,7 +398,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     if (args.includes("--json")) console.log(JSON.stringify(r, (k, v) => (k === "tekst" ? undefined : v), 2));
     else console.log(render(r));
     if (args.includes("--skriv")) {
-      if (r.plugins.kommandoer.length) throw new Error("Pluginene er bak. Oppdater pluginene og start Claude Code på nytt først, så malen tas inn med den nyeste pluginen");
+      if (r.plugins.kommandoer.length) throw new Error("Pluginene er bak. Oppdater pluginene først, og kjør så oppdater.mjs fra den nye installasjonen (installPath i claude plugin list --json), så malen tas inn med den nyeste pluginen");
       if (r.mal.feil) process.exit(1);
       const apne = skriv(root, r.mal);
       console.log(`\nSkrevet i ${root}.${apne.length ? ` Personen avgjør: ${apne.map((e) => e.fil).join(", ")}.` : ""}`);

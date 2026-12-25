@@ -7,7 +7,8 @@
 //   node nokler.mjs fyll          legg inn det som mangler (et menneske, i en terminal)
 //   node nokler.mjs sett <navn>   skriv én på nytt, for eksempel når den byttes (et menneske, i en terminal)
 //
-// Med personens egen innlogging i az. Agenten kjører bare sjekk.
+// Med personens egen innlogging i az. Verdien limer et menneske inn; agenten kan starte kommandoen i en terminal
+// personen ser, så den står og venter, og kjører ellers bare sjekk.
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,7 +79,7 @@ export async function main(argv, { log = console.log } = {}) {
   const { root, data } = load();
   const manifester = manifestene();
   const list = needed(data, enabled(root), manifester, { refs: refsIn(root, oppsettDir(data), manifester) });
-  if ((command === "fyll" || command === "sett") && !process.stdin.isTTY) throw new Usage(`${command} kjøres av et menneske i en terminal, med sin egen innlogging i az. Agenten kjører bare sjekk.`);
+  if ((command === "fyll" || command === "sett") && !process.stdin.isTTY) throw new Usage(`${command} trenger en terminal med et menneske, som limer inn verdien med sin egen innlogging i az. Start kommandoen i en terminal personen ser, eller gi personen den. Uten en terminal kjøres bare sjekk.`);
   if (command === "sett") {
     const n = list.find((x) => x.navn === arg);
     if (!n) throw new Usage(`${arg ?? "(ingen)"} er ikke en nøkkel pluginene som er på, trenger. De er: ${list.map((x) => x.navn).join(", ") || "ingen"}`);

@@ -67,7 +67,12 @@ kunden tar dem i bruk fra katalogen.
 
 - **Det som testes, er en konfigversjon:** commiten som er gjennomført i sandkassen. Sandkassen er kundens testrigg; det
   finnes ingen annen. Under løkka gjennomfører agenten fra endringens gren, og merger når en runde er ren. `main` er det
-  som er godkjent.
+  som gjelder.
+- **Kunden avgjør styringen.** Agenten merger selv når sjekken er grønn. Har kunden valgt en godkjenner (`godkjenner`
+  i `kunde.yaml`), godkjenner hen endringene i løsningene, altså `oppsett/` med planen, før merge. Krever GitHub en
+  godkjenning (`gh pr view <nr> --json reviewDecision` gir `REVIEW_REQUIRED`), ber agenten om den. Agenten legger ikke
+  på mer styring enn kunden har valgt, og spør ikke om det. Hvordan kunden skrur til, står i README-en i kunderepoet,
+  under «Godkjenningen».
 - **Signalene er like mye verdt:** det personen sier og gjør, ført ordrett; det skjermen viser; og det Neo gjør i
   bakgrunnen. Agenten har sin egen menneskelinse, og personen ser opptakene når det passer.
 - **Utgangspunktet er at kunden ikke klarer noe selv.** Claude bruker maskinklienten mot API-et, og brukerens egen
@@ -82,10 +87,13 @@ kunden tar dem i bruk fra katalogen.
   brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
   veiviser, lager strømmer og andre objekter som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
   endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet.
-- **Et menneskesteg er ferdig forberedt.** Må brukeren gjøre noe, gir agenten det så langt den kommer: kommandoen som
-  skal kjøres, lenken rett til siden, verdiene som skal inn, og hvordan det sjekkes at det er gjort. Har agenten tilgang
-  til ressursen, lager den resten selv. Imens fortsetter den med det som ikke venter på steget, så brukeren aldri stopper
-  løkka. Før et steg gis til brukeren, prøver agenten kanalene sine.
+- **Et menneskesteg er ferdig forberedt.** Agenten gjør først alt fram til det bare mennesket kan gjøre: åpner siden,
+  fyller ut skjemaet, og starter kommandoen i en terminal brukeren ser, så den står og venter på verdien. Har agenten
+  ingen slik terminal, gir den kommandoen klar til å limes inn, med verdiene fylt ut. Så ber den om bare det mennesket
+  må gjøre, som korte, nummererte handlinger («1. Trykk «Opprett klient». 2. Lim hemmeligheten inn i terminalen.»),
+  uten å forklare det agenten selv har gjort. Trenger steget et ja fordi det endrer noe utenfor repoet, stilles
+  spørsmålet sammen med det som er forberedt, ikke som en egen runde først. Imens fortsetter agenten med det som ikke
+  venter på steget, så brukeren aldri stopper løkka. Før et steg gis til brukeren, prøver agenten kanalene sine.
 - **Hvert steg verifiseres rett etter, ett om gangen.** Både agentens og menneskets steg har «Ferdig når», og en
   verifisering før neste steg. Agenten verifiserer selv der den kan: med et API eller en kommando i pluginen for
   systemet, eller ved å lese siden i nettleseren. Går ikke det, sier agenten nøyaktig hva brukeren skal se på, og hvor,

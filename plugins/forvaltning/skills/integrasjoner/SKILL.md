@@ -7,7 +7,9 @@ description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn m
 
 Målet er at hver integrasjon virker i sandkassen, og at hvert steg på veien er verifisert. Hvordan et steg verifiseres,
 og hvordan et menneskesteg gis, står ett sted: README-en til pluginen `solution`, under «Løkka». Hvordan en hemmelighet
-håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet».
+håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Hvordan
+agenten snakker med personen, hvordan en plugin som mangler, installeres uten omstart, og hvordan endringene samles i
+én PR, står i `/forvaltning:start`, under «Slik snakker du med personen», «Pluginene» og «Endringene under oppsettet».
 
 ## Begrepene
 
@@ -39,8 +41,9 @@ steg. Bare lesing. Les det først, hver gang, og etter hvert steg. Utstederne st
 `--uten-neo`.
 
 - ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet en integrasjon kunden bruker, trenger, mangler
-  til den står i hvelvet. Det gjelder også pluginen for et system oppsettet peker på, når den ikke er på, og
-  utstederen av en klient, når kunderepoet ikke har sagt hvilken.
+  til den står i hvelvet. Det gjelder også pluginen for et system oppsettet peker på, når den ikke er på (raden har
+  kommandoen som installerer den, og agenten kjører den selv), og utstederen av en klient, når kunderepoet ikke har
+  sagt hvilken.
 - ⚠️ ferdig uten bevis: steget er satt ferdig, men ikke verifisert. Det er neste steg, før noe nytt.
 - ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
 - ℹ️ til informasjon: en hemmelighet som bare er til feilsøking (`formal: feilsoking` i manifestet), eller som hører
@@ -72,7 +75,8 @@ Strømmene skriver Neo ikke som fil ennå. Til da er en strøm et steg i Neo-UI,
 ## Stegene, utstederen først, så systemet
 
 Oppskriften for hvert system og hver utsteder står i `docs/` i pluginen, og skriptet sier hvilken fil og overskrift
-som gjelder typene kunden bruker. Stien til pluginen gir `claude plugin list --json` (`installPath`). For hvert steg sier oppskriften hvem som gjør det, siden i test og
+som gjelder typene kunden bruker. Stien til pluginen gir `claude plugin list --json` (`installPath`); oppskriften
+leses som en fil derfra, også for en plugin som nettopp er installert. For hvert steg sier oppskriften hvem som gjør det, siden i test og
 produksjon, hva som fylles ut og fra hvilken sti, hva som leses tilbake og til hvilken sti, «Ferdig når», og hvordan
 det verifiseres.
 
@@ -98,8 +102,9 @@ det verifiseres.
 ## Hemmelighetene
 
 Når et system viser en hemmelighet (et passord i Fiks forvaltning, en client secret i Entra, SCIM-tokenet i Neo),
-følg regelen i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Personen gjør
-steget, og agenten tar ingen skjermbilder og leser ikke siden før personen sier at hemmeligheten er lagret.
+følg regelen i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Agenten
+forbereder steget, personen gjør det, og agenten tar ingen skjermbilder og leser ikke siden før personen sier at
+hemmeligheten er lagret.
 
 ## Til slutt i Neo
 

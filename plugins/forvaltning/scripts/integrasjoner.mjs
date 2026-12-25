@@ -155,7 +155,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
 
     // Pluginen. En mappe i integrasjoner/ som ingen plugin kjenner, er kundens eget system: bare oppgavene følges.
     if (!spec) add(`Ingen plugin i ${MARKET} kjenner «${system}»: bare oppgavene hos kunden følges`, INFO);
-    else if (!plugins.includes(system)) add(`Pluginen ${system}`, MANGLER, `Legg "${system}@${MARKET}": true under enabledPlugins i .claude/settings.json, og start Claude Code på nytt`);
+    else if (!plugins.includes(system)) add(`Pluginen ${system}`, MANGLER, `claude plugin install ${system}@${MARKET} --scope project (installerer pluginen og slår den på i .claude/settings.json)`);
     else add(`Pluginen ${system}`, OK);
 
     // Ikke i bruk: oppsettet peker ikke hit, og kunderepoet sier det ikke. Da kreves ingenting.

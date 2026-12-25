@@ -110,7 +110,7 @@ test("en ny utsteder: en ny utstederplugin, og systemet nevner den bare", () => 
   // Hos kunden: klienten slås opp hos den nye utstederen, som står først, med utstederens navn.
   const r = kunde(root, { data: { krr: { miljo: "test", klient: "krr" } }, peker: ["ref:integration:KRR/Kontaktregisteret"], plugins: ["krr"] });
   assert.deepEqual(r.systems.map((s) => [s.system, s.navn, s.rolle]), [["ansattporten", "Ansattporten", "utsteder"], ["krr", "Kontakt- og reservasjonsregisteret", "system"]]);
-  assert.match(r.systems[0].neste, /"ansattporten@neo-forvaltning": true/, "pluginen til utstederen må være på");
+  assert.match(r.systems[0].neste, /^claude plugin install ansattporten@neo-forvaltning --scope project/, "pluginen til utstederen må være på");
   assert.equal(rad(r, "krr", /^ansattporten\.klienter\.krr$/).status, "mangler");
   assert.equal(r.systems.some((s) => s.system === "maskinporten"), false, "den gamle utstederen er ikke med");
   // Pluginene på maskinen er eldre enn manifestet til systemet: utstederen er ukjent, og raden sier oppdater.

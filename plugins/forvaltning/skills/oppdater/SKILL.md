@@ -38,8 +38,16 @@ claude plugin install <plugin>@neo-forvaltning --scope project
 
 Endrer installasjonen `.claude/settings.json` i repoet, hører endringen hjemme i PR-en med malen.
 
-Pluginene lastes bare når Claude Code startes. Si at personen avslutter økta, starter `claude` på nytt i repoet, og
-kjører `/forvaltning:oppdater` igjen. Resten fortsetter derfra.
+Agenten fortsetter i den samme økta, uten omstart. Økta har den gamle versjonen av skillene lastet, så etter
+oppdateringen leser agenten denne skillen på nytt som en fil fra den nye installasjonen, og kjører skriptene derfra.
+Stien er `installPath` for `forvaltning` i `claude plugin list --json`:
+
+```bash
+node "<installPath>/scripts/oppdater.mjs"
+```
+
+Skråstrek-kommandoene og hookene følger den nye versjonen etter `/reload-plugins`, eller neste gang Claude Code
+startes. Si det på én linje til slutt.
 
 ## 3. Malen, som en PR
 
@@ -67,11 +75,12 @@ Etter personens ja, når pluginene er oppdatert:
 ```bash
 git fetch origin
 git switch -c oppdater/mal-<versjon> origin/main
-node "${CLAUDE_PLUGIN_ROOT}/scripts/oppdater.mjs" --skriv
+node "<installPath>/scripts/oppdater.mjs" --skriv
 ```
 
-`--skriv` stopper når arbeidstreet har endringer som ikke er committet, og når pluginene er bak: oppdater dem og start
-Claude Code på nytt først. Exit 1 betyr at noe står til personen:
+`<installPath>` er installasjonen etter oppdateringen i steg 2; ble ingen plugin oppdatert, er den
+`${CLAUDE_PLUGIN_ROOT}`. `--skriv` stopper når arbeidstreet har endringer som ikke er committet, og når pluginene er
+bak: oppdater dem først. Exit 1 betyr at noe står til personen:
 
 - **En konflikt:** vis de to sidene, si hva malen endret og hvorfor (fra endringsloggen), og foreslå hvordan de slås
   sammen. Personen avgjør, og markørene tas bort.

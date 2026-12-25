@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Config-fila i kunderepoet, `.claude/neo.config.json`: én fil alle pluginene leser. Den har en felles del for Neo
-// (`neo`: miljøene, standardmiljøet og MCP-serveren og adressen per miljø) og én del per plugin med pluginens navn.
+// (`neo`: miljøene, standardmiljøet, og MCP-serveren, adressen til API-et og adressen i nettleseren per miljø) og én del per plugin med pluginens navn.
 // Ingen hemmeligheter: `hvelv` sier hvilket hvelv nøklene ligger i, og navnene er faste (se nokler.mjs).
 //
 //   {
@@ -8,7 +8,7 @@
 //     "neo": {
 //       "environments": ["sandkasse", "produksjon"],
 //       "defaultEnv": "sandkasse",
-//       "byEnv": { "sandkasse": { "mcpServer": "neo-sandkasse", "url": "https://…" }, "produksjon": { … } },
+//       "byEnv": { "sandkasse": { "mcpServer": "neo-sandkasse", "url": "https://…", "webUrl": "https://…" }, "produksjon": { … } },
 //       "iBruk": { "innlogging": ["ENTRA_ID"] }
 //     }
 //   }
@@ -37,6 +37,7 @@ export const SHARED = [
   { path: "neo.iBruk", doc: "Typene kunden bruker i Neo uten at en peker i oppsettet viser til dem, per slag: { innlogging: [\"ENTRA_ID\"] }" },
   { path: "mcpServer", perEnv: true, doc: "Navnet på MCP-serveren for miljøet i .mcp.json" },
   { path: "url", perEnv: true, doc: "Adressen til API-et i Neo for miljøet (api-serveren, ikke nettsiden)" },
+  { path: "webUrl", perEnv: true, doc: "Adressen til Neo i nettleseren for miljøet, der personen logger inn" },
 ];
 
 export const get = (o, path) => path.split(".").reduce((x, k) => (x && typeof x === "object" ? x[k] : undefined), o);
@@ -117,11 +118,12 @@ export function neo(data, root, wanted) {
   const miljo = environment(data, wanted);
   const mcpServer = get(data, `neo.byEnv.${miljo}.mcpServer`) ?? null;
   const url = get(data, `neo.byEnv.${miljo}.url`) ?? null;
+  const webUrl = get(data, `neo.byEnv.${miljo}.webUrl`) ?? null;
   let iRepoet = false;
   try {
     iRepoet = !!mcpServer && !!JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"))?.mcpServers?.[mcpServer];
   } catch {}
-  return { miljo, mcpServer, url, verktoy: mcpServer ? `mcp__${mcpServer}__<verktøy>` : null, iRepoet };
+  return { miljo, mcpServer, url, webUrl, verktoy: mcpServer ? `mcp__${mcpServer}__<verktøy>` : null, iRepoet };
 }
 
 // Slagene av objekter i Neo et system kan ha: integrasjoner, postbokser, innlogging og provisjonering.

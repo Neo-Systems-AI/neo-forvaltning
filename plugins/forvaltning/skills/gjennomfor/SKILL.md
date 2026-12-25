@@ -10,11 +10,11 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
 - **Sandkassen er kundens testrigg.** Det som prøves der, er en konfigversjon: en commit med filene og planen. To
   måter å gjennomføre på:
   - **Under løkka** (bygg, gjennomfør, test, før funnene, rett): fra greina med endringen, før merge. Runden viser til
-    konfigversjonen skriptet skriver ut. Greina merges når runden er ren, og PR-en er godkjent etter kundens egne rutiner
-    (den som godkjenner, står i `kunde.yaml`).
-  - **Etter merge:** fra `main`, så sandkassen har det som er godkjent, før org-admin promoterer.
+    konfigversjonen skriptet skriver ut. Greina merges når runden er ren. Hvem som godkjenner før merge, når kunden har
+    valgt det, står i README-en til `solution`, under «Løkka».
+  - **Etter merge:** fra `main`, så sandkassen har det som gjelder, før org-admin promoterer.
 - Filene og planen er committet. Skriptet stopper ellers, fordi en runde må kunne vise til versjonen den testet.
-- **Det kunden godkjenner i PR-en** er endringen i `oppsett/` (diffen mot `main`) og planen i
+- **Det som godkjennes i PR-en,** når kunden har en godkjenner, er endringen i `oppsett/` (diffen mot `main`) og planen i
   `<reportsDir>/plan-<miljø>.md`. Planen lages mot sandkassen slik den er da planen lages. Under løkka er greina alt
   gjennomført i sandkassen, så en plan som lages på nytt etter en runde, viser det som er endret siden forrige
   gjennomføring, ikke alt som er endret mot det sandkassen hadde før løkka. Hele endringen er diffen i `oppsett/`.

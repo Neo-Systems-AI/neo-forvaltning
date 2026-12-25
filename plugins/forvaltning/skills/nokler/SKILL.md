@@ -26,9 +26,10 @@ navnet den har i CI. Bare navn. Exit 1 når en påkrevd nøkkel mangler, 2 når 
 
 ## Legg inn det som mangler
 
-**Agenten gir den ferdige kommandoen, og personen kjører den i en egen terminal,** med sin egen innlogging i `az`.
-Agenten kjører den aldri. Kommandoen har den absolutte stien til skriptet, slik sjekken over og trappa skriver den ut,
-så den kan limes rett inn:
+**Personen limer inn verdiene, med sin egen innlogging i `az`.** Steget gis slik et menneskesteg gis (README-en til
+`solution`, under «Løkka»): agenten starter kommandoen i en terminal personen ser, så den står og venter på verdien,
+og ber personen lime inn. Har agenten ingen slik terminal, gir den kommandoen, klar til å limes inn i en egen
+terminal. Kommandoen har den absolutte stien til skriptet, slik sjekken over og trappa skriver den ut:
 
 ```bash
 node "/<stien til pluginen>/scripts/nokler.mjs" fyll
@@ -39,12 +40,13 @@ nøkkelfil (PEM) gis som en sti. Den legges i hvelvet under det faste navnet. `s
 byttes. Når en plugin kommer til senere, kjøres `fyll` igjen.
 
 Når et system viser hemmeligheten i et skjermbilde (Fiks, Entra ID, SCIM-tokenet i Neo), gjelder regelen i
-`${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet»: personen gjør steget, og agenten
-ser ikke på skjermen før personen sier at den er lagret.
+`${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet»: agenten forbereder steget,
+personen gjør det, og agenten ser verken på skjermen eller i terminalen før personen sier at den er lagret.
 
 ## Regler
 
-- **Agenten henter eller legger aldri inn en verdi selv,** med `az keyvault secret` eller på annen måte. Vakten i
+- **Agenten henter eller legger aldri inn en verdi selv,** med `az keyvault secret` eller på annen måte. Den kan
+  starte kommandoen som venter på verdien; verdien limer personen inn. Vakten i
   pluginen stopper de vanlige formene, men den er en dytt, ikke en sperre: med personens innlogging når et skript
   agenten skriver selv, også hvelvet. Det er personen som ser over agenten, som er sperren.
 - **Aldri en verdi** i chatten, en fil, et notat, `settings.local.json` eller en commit. Står en verdi i repoet, ta den

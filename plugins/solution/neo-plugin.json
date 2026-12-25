@@ -13,7 +13,7 @@
   "hemmeligheter": [
     {
       "navn": "neo--<miljø>-klient",
-      "doc": "Hemmeligheten til maskinklienten i sandkassen (Neo → API-klienter → Ny API-klient, slaget «Maskin»). Neo viser den én gang"
+      "doc": "Hemmeligheten til maskinklienten i sandkassen (API-klienter i Neo, typen «System»). Neo viser den én gang"
     }
   ]
 }

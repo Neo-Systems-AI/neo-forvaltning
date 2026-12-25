@@ -64,7 +64,7 @@ test("systemene regnes ut av pekerne, mappene og pluginene, og utstederen av kli
   assert.match(fiks.neste, /hos-kunden\.md, med tilgangen først/);
   assert.ok(fiks.rader.some((x) => x.status === "mangler" && /Integrasjonen «Fiks» \(KS_FIKS\)/.test(x.hva) && /navnet «Fiks» nøyaktig/.test(x.neste)));
   const doc = r.systems.find((s) => s.system === "documaster");
-  assert.match(doc.rader[0].neste, /"documaster@neo-forvaltning": true/);
+  assert.match(doc.rader[0].neste, /^claude plugin install documaster@neo-forvaltning --scope project/);
   assert.ok(doc.rader.some((x) => x.status === "ok" && /«Arkiv»/.test(x.hva)));
   assert.ok(doc.rader.some((x) => x.status === "mangler" && x.hva === "documaster.apiUrl"));
 });
@@ -199,7 +199,7 @@ test("Documaster: manifestet lister de tillatte utstederne, og kunderepoet sier 
   const entra = dm({ ...verdier, utsteder: "entra" });
   assert.deepEqual(entra.systems.map((s) => [s.system, s.navn, s.rolle]), [["entra", "Entra ID", "utsteder"], ["documaster", "Documaster", "system"]], "utstederen står først, med utstederens navn");
   assert.equal(tittel(part(entra, "entra")), "Entra ID (entra): utsteder");
-  assert.match(part(entra, "entra").rader[0].neste, /"entra@neo-forvaltning": true/, "pluginen til utstederen må være på");
+  assert.match(part(entra, "entra").rader[0].neste, /^claude plugin install entra@neo-forvaltning --scope project/, "pluginen til utstederen må være på");
   assert.equal(rad(entra, "documaster", /^documaster\.tokenUrl$/), undefined, "med Entra ID følger token-adressen av tenanten");
   assert.equal(rad(entra, "entra", /^entra\.tenantId$/).status, "mangler", "og tenanten er påkrevd hos utstederen");
   assert.equal(rad(dm({ ...verdier, utsteder: "entra" }, { entra: { tenantId: "t" } }), "entra", /^entra\.tenantId$/), undefined);
@@ -252,8 +252,8 @@ test("en type ingen plugin kjenner, i en peker, i neo.iBruk eller i sandkassen: 
 
 test("flyten peker på et system kunden ikke har installert: raden sier hvilken plugin som mangler", () => {
   const r = kjor({ refs: [ref("ref:integration:KS_FIKS/Fiks")], plugins: ["forvaltning", "solution"] });
-  assert.equal(part(r, "fiks").neste, 'Legg "fiks@neo-forvaltning": true under enabledPlugins i .claude/settings.json, og start Claude Code på nytt');
-  assert.match(part(r, "maskinporten").neste, /"maskinporten@neo-forvaltning": true/, "og utstederen av klienten");
+  assert.equal(part(r, "fiks").neste, "claude plugin install fiks@neo-forvaltning --scope project (installerer pluginen og slår den på i .claude/settings.json)", "ingen omstart for å gå videre");
+  assert.match(part(r, "maskinporten").neste, /^claude plugin install maskinporten@neo-forvaltning --scope project/, "og utstederen av klienten");
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

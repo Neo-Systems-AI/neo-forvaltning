@@ -19,7 +19,7 @@ export function decide(input) {
   }
   if (tool === "Bash") {
     const cmd = String(ti.command ?? "");
-    if (FILL.test(cmd)) return "Nøklene legges inn av et menneske, med sin egen innlogging: be personen kjøre nokler.mjs fyll i en terminal. Agenten kjører bare sjekk.";
+    if (FILL.test(cmd)) return "Verdien limes inn av et menneske, med sin egen innlogging. Start kommandoen i en terminal personen ser, så den står og venter på verdien, eller gi personen kommandoen. Herfra kjøres bare sjekk.";
     if (FETCH.test(cmd) && !/attributes\.enabled/.test(cmd)) return "Agenten henter eller legger aldri inn en verdi i hvelvet selv. Skriptene som trenger den, henter den for kjøringen. Bruk /forvaltning:nokler for å se hva som trengs og om det står i hvelvet (bare navn).";
     if (SECRET_PATH.test(cmd) && SHOWS.test(cmd)) return "Kommandoen ville vist en fil med hemmeligheter. Hemmelighetene ligger i hvelvet, og skriptene henter dem selv.";
     if (/(^|[;&|]\s*)(printenv|env|set)\s*($|[;&|])/.test(cmd)) return "Et bart printenv/env/set skriver ut hele miljøet, med hemmelighetene. Spør etter navnet i stedet.";

@@ -16,15 +16,15 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) og `az` |
 | 2 | Innloggingene | `gh` mot verten der repoets `origin` ligger |
 | 3 | Repoet og pluginene | Git-repoet, `origin`, `kunde.yaml` fylt ut, config-fila, `forvaltning` og `solution` på, pluginene som er på, installert, og versjonene: pluginene mot markedsplassen på maskinen, og malen og sjekken repoet er på mot dem pluginen er laget for |
-| 4 | Maskinklienten og nøklene | Hvelvet, adressen til sandkassen, maskinklienten, `az` i tenanten til hvelvet (når hvelvet er kjent), nøklene i hvelvet (bare navnene), og et token fra Neo |
+| 4 | Maskinklienten og nøklene | Hvelvet, adressene til sandkassen (API-et, og Neo i nettleseren), maskinklienten, `az` i tenanten til hvelvet (når hvelvet er kjent), nøklene i hvelvet (bare navnene), og et token fra Neo. Avslår Neo tokenet, sier raden om klienten ikke finnes i sandkassen, er stengt, eller har en annen hemmelighet enn den i hvelvet |
 | 5 | MCP-koblingen | MCP-serverne i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` har kilder |
 | 7 | Systemene og utstederne | Én rad per system integrasjonene kobles til, og per utsteder av klientene deres, regnet ut av det som er i bruk (pekerne i `oppsett/` og `neo.iBruk` i config-fila), mappene i `integrasjoner/`, pluginene som er på, og manifestene deres: pluginen, oppgavene hos kunden og beviset, utstederen av klientene, verdiene og scopene i config-fila, nøklene i hvelvet og integrasjonene i sandkassen. En type ingen plugin kjenner, og en kilde til manifestene som er bak, er gule rader. Neste steg kommer fra `integrasjoner.mjs` |
 
 - **❌** er et rødt trinn eller en rød rad. Et rødt trinn har én neste handling: den på den første røde raden.
 - **⚠️** er noe som er bak eller ikke stemmer: en plugin som er på, men ikke står i installasjonslista, en plugin bak
-  markedsplassen, ulike versjoner i flere scopes, eller malen eller sjekken. Trinnet står grønt, og raden sier hva som
-  retter det.
+  markedsplassen, ulike versjoner i flere scopes, malen eller sjekken, adressen til Neo i nettleseren som mangler, eller
+  to miljøer med samme adresse. Trinnet står grønt, og raden sier hva som retter det.
 - **◻️ sjekkes av start** er det skriptet ikke kan se: innloggingen i Neo i nettleseren, innloggingen med `/mcp`, og
   koblingene til kildene. `/forvaltning:start` sjekker dem.
 
@@ -37,7 +37,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 
 Exit 0 når alt er grønt, 1 når et trinn eller en rad er rød. `--json` gir det samme som JSON. Rett det første røde
 trinnet, og kjør på nytt til den gir exit 0. Om nøklene står i hvelvet, og hvordan de legges inn, viser
-`/forvaltning:nokler`.
+`/forvaltning:nokler`. Hvor mye av trappa som vises til personen, står i `/forvaltning:start`, under «Slik snakker du
+med personen».
 
 ## Regler
 
