@@ -1,10 +1,15 @@
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { analyse, main, parseRef, refsIn, render } from "./integrasjoner.mjs";
+import { analyse, main, parseRef, refsIn, render, tittel } from "./integrasjoner.mjs";
+import { iBruk, iMappa, les } from "./manifester.mjs";
+
+// Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
+process.env.NEO_FORVALTNING_MANIFESTER = fileURLToPath(new URL("../..", import.meta.url));
 
 const write = (root, path, text) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -21,12 +26,18 @@ const DATA = {
   fiks: { miljo: "test", klient: "fiks" },
 };
 
+const ALLE = iMappa(process.env.NEO_FORVALTNING_MANIFESTER);
+const ref = (token, manifester = ALLE) => ({ ...parseRef(token, manifester), files: ["oppsett/workflows/a.yaml"] });
+const part = (r, system) => r.systems.find((s) => s.system === system);
+const rad = (r, system, re) => part(r, system)?.rader.find((x) => re.test(x.hva));
+
 const task = (system, id, fields, title = id) => ({ system, id, title, ref: `${system}/${id}`, file: `integrasjoner/${system}/hos-kunden.md`, fields, etter: (fields.etter ?? []).map((e) => (e.includes("/") ? e : `${system}/${e}`)) });
 
 test("en peker leses slik Neo skriver den, med / og % kodet i navnet", () => {
-  assert.deepEqual(parseRef("ref:integration:KS_FIKS/Fiks%2FSvarUt 100%25"), { kind: "integration", ref: "ref:integration:KS_FIKS/Fiks%2FSvarUt 100%25", app: "KS_FIKS", name: "Fiks/SvarUt 100%", system: "fiks" });
+  assert.deepEqual(parseRef("ref:integration:KS_FIKS/Fiks%2FSvarUt 100%25"), { kind: "integration", ref: "ref:integration:KS_FIKS/Fiks%2FSvarUt 100%25", slag: "integrasjoner", type: "KS_FIKS", app: "KS_FIKS", name: "Fiks/SvarUt 100%", system: "fiks" });
   assert.equal(parseRef("ref:mailbox:MICROSOFT/a@b.example").system, "entra");
-  assert.equal(parseRef("ref:integration:SALESFORCE/X").system, null);
+  assert.equal(parseRef("ref:integration:SVARINN/Mottak").system, "fiks", "et system kan ha flere typer");
+  assert.equal(parseRef("ref:integration:SALESFORCE/X").system, null, "en type ingen plugin kjenner");
   assert.equal(parseRef("org"), null);
 });
 
@@ -43,10 +54,12 @@ test("pekerne i oppsettet samles, hver én gang, med filene", () => {
   rmSync(root, { recursive: true });
 });
 
-test("systemene regnes ut av pekerne, mappene og pluginene, med Maskinporten først", () => {
+test("systemene regnes ut av pekerne, mappene og pluginene, og utstederen av klientene står først", () => {
   const refs = [parseRef("ref:integration:KS_FIKS/Fiks"), parseRef("ref:integration:DOCUMASTER/Arkiv")].map((r) => ({ ...r, files: ["oppsett/workflows/a.yaml"] }));
   const r = analyse({ data: DATA, refs, environment: { integrations: [{ ref: "ref:integration:DOCUMASTER/Arkiv" }], mailboxes: [] }, keyNames: new Set(), plugins: ["forvaltning", "solution", "fiks", "maskinporten"], systemDirs: ["altinn"], tasks: [] });
   assert.deepEqual(r.systems.map((s) => s.system), ["maskinporten", "altinn", "documaster", "fiks"]);
+  assert.match(rad(r, "altinn", /Ingen type er i bruk/).hva, /ALTINN_APPS under integrasjoner.*neo\.iBruk/, "mappa alene gjør ikke typen til i bruk");
+  assert.deepEqual(part(r, "altinn").rader.filter((x) => x.status !== "info").map((x) => x.hva), ["Pluginen altinn"], "det som ikke er i bruk, krever bare pluginen til mappa");
   const fiks = r.systems.find((s) => s.system === "fiks");
   assert.match(fiks.neste, /hos-kunden\.md, med tilgangen først/);
   assert.ok(fiks.rader.some((x) => x.status === "mangler" && /Integrasjonen «Fiks» \(KS_FIKS\)/.test(x.hva) && /navnet «Fiks» nøyaktig/.test(x.neste)));
@@ -64,7 +77,8 @@ test("oppgavene hos kunden: et ferdig steg uten bevis er gult og neste steg, så
     task("fiks", "rolle", { status: "ikke-startet", hvem: "Administratoren", etter: ["avtale"] }, "Rollen"),
     task("fiks", "avtale", { status: "i-gang", hvem: "Arkivlederen" }, "Avtalen"),
   ];
-  const r = analyse({ data: DATA, refs: [], environment: null, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: ["fiks", "maskinporten"], tasks });
+  const refs = [ref("ref:integration:KS_FIKS/Fiks")];
+  const r = analyse({ data: DATA, refs, environment: null, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: ["fiks", "maskinporten"], tasks });
   const mp = r.systems.find((s) => s.system === "maskinporten");
   assert.match(mp.neste, /^Verifiser «Lag klienten»/);
   assert.ok(mp.rader.some((x) => x.status === "bevis" && /ferdig uten bevis/.test(x.hva)));
@@ -74,15 +88,18 @@ test("oppgavene hos kunden: et ferdig steg uten bevis er gult og neste steg, så
   assert.ok(fiks.rader.some((x) => x.status === "venter" && x.neste === "Venter på fiks/avtale"));
   assert.ok(mp.rader.some((x) => x.status === "mangler" && x.hva === "maskinporten.klienter"), "klient-id-en er en plassholder");
   assert.ok(fiks.rader.some((x) => x.status === "ok" && x.hva === "nøkkel fiks--integrasjon-passord"));
-  assert.ok(fiks.rader.some((x) => x.status === "mangler" && x.hva === "nøkkel fiks--svarinn-passord"), "en hemmelighet systemet trenger, er rød når den mangler");
-  assert.match(render(r), /## ❌ fiks\n\n- ✅ Pluginen fiks/);
+  assert.equal(rad(r, "fiks", /fiks--svarinn-passord/).hva, "nøkkel fiks--svarinn-passord står ikke i hvelvet (hører til SVARINN, som ikke er i bruk)", "en hemmelighet på en type kunden ikke bruker, mangler ikke, og raden sier hvilken type");
+  const utenPassord = analyse({ data: DATA, refs, environment: null, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["fiks", "maskinporten"], tasks });
+  assert.ok(utenPassord.systems.find((s) => s.system === "fiks").rader.some((x) => x.status === "mangler" && x.hva === "nøkkel fiks--integrasjon-passord"), "en hemmelighet integrasjonen i bruk (KS_FIKS) trenger, er rød når den mangler");
+  assert.match(render(r), /## ❌ KS Fiks \(fiks\): system og utsteder\n\n- ✅ Pluginen fiks/);
+  assert.match(render(r), /## ❌ Maskinporten \(maskinporten\): utsteder/);
   assert.match(render(r), /- ⚠️ maskinporten\/klient er ferdig uten bevis/);
   const info = mp.rader.find((x) => /maskinporten--fiks-nokkel/.test(x.hva));
   assert.equal(info?.status, "info", "feilsøkingsnøkkelen er informasjon, ikke noe som mangler");
 });
 
 test("alt på plass: neste steg er «Verifiser» i Neo, og et hvelv som ikke kan leses, er ukjent", () => {
-  const data = { ...DATA, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc" } } }, fiks: { miljo: "test", klient: "fiks" } };
+  const data = { ...DATA, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc", scopes: ["ks:fiks"] } } }, fiks: { miljo: "test", klient: "fiks" } };
   const tasks = [task("fiks", "tilgang", { status: "ferdig", hvem: "Agenten", bevis: { dato: "2027-01-02", hvordan: "ui", hva: "rollen gir familierelasjoner" } })];
   const refs = [{ ...parseRef("ref:integration:KS_FIKS/Fiks"), files: ["a.yaml"] }];
   const env = { integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] };
@@ -110,12 +127,13 @@ test("CLI: leser repoet og sandkassen, og gir exit 1 når noe mangler", async ()
     const lines = [];
     const api = { get: async (path) => (assert.equal(path, "/api/config/environment"), { integrations: [{ appName: "KRR", name: "Kontaktregisteret", ref: "ref:integration:KRR/Kontaktregisteret" }], mailboxes: [] }) };
     const code = await main([], { log: (l) => lines.push(l), probe: { api } });
+    assert.match(lines.join("\n"), /Manifestene er lest fra mappa /);
     const out = lines.join("\n");
     assert.equal(code, 1);
     assert.match(out, /Sandkassen er lest: 1 integrasjoner og 0 postbokser/);
     assert.match(out, /✅ Integrasjonen «Kontaktregisteret» \(KRR\) i sandkassen/);
     assert.match(out, /Postboksen postmottak@kommune.example \(MICROSOFT\) i sandkassen/);
-    assert.match(out, /## ❌ entra/);
+    assert.match(out, /## ❌ Microsoft 365 \(entra\)/);
     assert.match(out, /→ Neste: Gjør «Sjekk tilgangen» \(Agenten\)/);
     const json = [];
     await main(["--json", "--uten-neo"], { log: (l) => json.push(l), probe: {} });
@@ -124,4 +142,190 @@ test("CLI: leser repoet og sandkassen, og gir exit 1 når noe mangler", async ()
     process.chdir(cwd);
     rmSync(root, { recursive: true });
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Modellen prøvd på typiske tilfeller, med manifestene i repoet. Tilfellene som legger til noe nytt (en type, en
+// utsteder), går gjennom sjekken av manifestene og lesingen fra mappa, og står i scripts/modell.test.mjs.
+
+const kjor = (o) => analyse({ data: DATA, refs: [], keyNames: new Set(), plugins: [], tasks: [], manifester: ALLE, ...o });
+
+test("i bruk: bare en peker i oppsettet eller neo.iBruk i config-fila, og sandkassen sier bare hva som finnes", () => {
+  const fiks = ALLE.fiks;
+  assert.deepEqual([...iBruk(fiks, { data: DATA })], [], "en verdi som er satt, gjør ikke typen til i bruk");
+  assert.deepEqual([...iBruk(fiks, { data: DATA, refs: [ref("ref:integration:KS_FIKS/Fiks")] })], ["integrasjoner:KS_FIKS"]);
+  assert.deepEqual([...iBruk(fiks, { data: { neo: { iBruk: { integrasjoner: ["SVARINN"] } } } })], ["integrasjoner:SVARINN"]);
+  assert.deepEqual([...iBruk(fiks, { data: { neo: { iBruk: { postbokser: ["SVARINN"] } } } })].sort(), ["integrasjoner:SVARINN", "postbokser:SVARINN"], "postboksen trenger integrasjonen den kobles til gjennom");
+  assert.deepEqual([...iBruk(ALLE.esignering, { data: {} })], [], "et system med én type er ikke i bruk av den grunn");
+  // SvarInn finnes i sandkassen, men ingen peker viser til den, og kunderepoet sier det ikke: til informasjon.
+  const environment = { integrations: [{ appName: "SVARINN", name: "Mottak", ref: "ref:integration:SVARINN/Mottak" }], mailboxes: [] };
+  const r = kjor({ refs: [ref("ref:integration:KS_FIKS/Fiks")], environment, plugins: ["fiks", "maskinporten"] });
+  assert.equal(rad(r, "fiks", /SVARINN \(integrasjoner\) finnes i sandkassen, men er ikke i bruk/).status, "info");
+  assert.equal(rad(r, "fiks", /fiks--svarinn-passord/).status, "info");
+  // Sagt i config-fila: da kreves klientene, verdiene og hemmelighetene, uten en peker.
+  const sagt = kjor({ data: { ...DATA, neo: { ...DATA.neo, iBruk: { integrasjoner: ["SVARINN"] } } }, plugins: ["fiks"] });
+  assert.equal(rad(sagt, "fiks", /nøkkel fiks--svarinn-passord$/).status, "mangler");
+  // En plugin som er på uten at noe er i bruk, krever ingenting.
+  const paa = kjor({ plugins: ["krr", "maskinporten"] });
+  assert.deepEqual(paa.systems.map((s) => [s.system, s.status, s.neste]), [["krr", "ok", "Ingenting å gjøre: ikke i bruk"], ["maskinporten", "ok", "Ingenting å gjøre: ikke i bruk"]]);
+  assert.match(rad(paa, "maskinporten", /Ingen klient i bruk/).hva, /utstedt her/);
+});
+
+test("en ny Fiks-integrasjon hos en kunde: bare kunderepoet endres, med en peker til", () => {
+  const refs = [ref("ref:integration:KS_FIKS/Fiks"), ref("ref:integration:KS_FIKS/Fiks barnehage")];
+  const r = kjor({ refs, environment: { integrations: [{ appName: "KS_FIKS", name: "Fiks", ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, plugins: ["fiks", "maskinporten"] });
+  assert.equal(rad(r, "fiks", /«Fiks» \(KS_FIKS\)/).status, "ok");
+  assert.match(rad(r, "fiks", /«Fiks barnehage» \(KS_FIKS\)/).neste, /med typen KS_FIKS og navnet «Fiks barnehage» nøyaktig slik/);
+});
+
+test("KS Fiks har to klienter: tjenesteklienten fra Maskinporten med scopet, og integrasjonens egen, som KS Fiks utsteder", () => {
+  assert.deepEqual(ALLE.fiks.integrasjoner.find((o) => o.type === "KS_FIKS").klienter.map((k) => [k.rolle, k.auth, k.utstedere]), [["service", "PRIVATE_KEY_JWT", ["maskinporten"]], ["supplementary", "CLIENT_SECRET", ["fiks"]]]);
+  const r = kjor({ refs: [ref("ref:integration:KS_FIKS/Fiks")], plugins: ["fiks", "maskinporten"] });
+  assert.deepEqual(r.systems.map((s) => [s.system, s.navn, s.rolle]), [["maskinporten", "Maskinporten", "utsteder"], ["fiks", "KS Fiks", "system og utsteder"]]);
+  // Scopet manifestet krever, står ikke på klienten i config-fila: en rad som sier hvilket.
+  assert.match(rad(r, "fiks", /^maskinporten\.klienter\.fiks\.scopes$/).neste, /Klienten mangler scopet ks:fiks, som KS_FIKS krever/);
+  const med = kjor({ data: { ...DATA, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc", scopes: ["ks:fiks", "annet"] } } } }, refs: [ref("ref:integration:KS_FIKS/Fiks")], plugins: ["fiks", "maskinporten"] });
+  assert.equal(rad(med, "fiks", /scopes$/), undefined);
+  assert.equal(rad(med, "fiks", /nøkkel fiks--integrasjon-passord$/).status, "mangler", "passordet til integrasjonens egen klient");
+});
+
+test("Documaster: manifestet lister de tillatte utstederne, og kunderepoet sier hvilken", () => {
+  const dm = (documaster, mer = {}) => kjor({ data: { ...DATA, documaster, ...mer }, refs: [ref("ref:integration:DOCUMASTER/Arkiv")], keyNames: new Set(["documaster--client-secret"]), plugins: ["documaster"] });
+  const verdier = { apiUrl: "https://a.example", clientId: "c", scope: "openid" };
+  const usagt = dm(verdier);
+  assert.match(rad(usagt, "documaster", /Klientene til DOCUMASTER: utstederen er ikke sagt/).neste, /Sett documaster\.utsteder .* entra eller documaster/);
+  assert.equal(usagt.systems.length, 1, "valget sies én gang, og ingen utsteder kommer med før det er gjort");
+  assert.equal(rad(usagt, "documaster", /^documaster\.tokenUrl$/), undefined, "token-adressen kreves ikke før utstederen er sagt");
+  const entra = dm({ ...verdier, utsteder: "entra" });
+  assert.deepEqual(entra.systems.map((s) => [s.system, s.navn, s.rolle]), [["entra", "Entra ID", "utsteder"], ["documaster", "Documaster", "system"]], "utstederen står først, med utstederens navn");
+  assert.equal(tittel(part(entra, "entra")), "Entra ID (entra): utsteder");
+  assert.match(part(entra, "entra").rader[0].neste, /"entra@neo-forvaltning": true/, "pluginen til utstederen må være på");
+  assert.equal(rad(entra, "documaster", /^documaster\.tokenUrl$/), undefined, "med Entra ID følger token-adressen av tenanten");
+  assert.equal(rad(entra, "entra", /^entra\.tenantId$/).status, "mangler", "og tenanten er påkrevd hos utstederen");
+  assert.equal(rad(dm({ ...verdier, utsteder: "entra" }, { entra: { tenantId: "t" } }), "entra", /^entra\.tenantId$/), undefined);
+  const egen = dm({ ...verdier, utsteder: "documaster" });
+  assert.deepEqual(egen.systems.map((s) => tittel(s)), ["Documaster (documaster): system, og utstederen Documasters egen pålogging"], "Documasters egen pålogging trenger ingen annen plugin");
+  assert.equal(rad(egen, "documaster", /^documaster\.tokenUrl$/).status, "mangler", "hos Documasters egen pålogging står token-adressen i config-fila");
+  assert.match(rad(dm({ ...verdier, utsteder: "maskinporten" }), "documaster", /er ikke en utsteder DOCUMASTER kan bruke/).neste, /entra eller documaster/);
+});
+
+test("eSignering og SvarInn: klienten er et sertifikat kunden har med seg, eller utstedt av systemet selv", () => {
+  const r = kjor({ data: { ...DATA, fiks: { miljo: "test", svarinnMottakersystem: "m" } }, refs: [ref("ref:integration:ESIGNERING/Signering"), ref("ref:integration:SVARINN/Mottak")], plugins: ["fiks", "esignering"] });
+  assert.deepEqual(r.systems.map((s) => [s.system, s.rolle]), [["esignering", "system"], ["fiks", "system og utsteder"]], "ingen annen utsteder kommer med");
+  assert.match(rad(r, "esignering", /Tjenesteklienten til ESIGNERING/).hva, /kunden har den med\. En utsteder av virksomhetssertifikater/);
+  assert.equal(rad(r, "esignering", /Tjenesteklienten/).status, "info");
+  assert.deepEqual(ALLE.fiks.integrasjoner.find((o) => o.type === "SVARINN").klienter.map((k) => [k.rolle, k.auth, k.utstedere]), [["service", "PRIVATE_KEY_JWT", ["fiks"]], ["supplementary", "CLIENT_SECRET", ["fiks"]]]);
+  assert.equal(rad(r, "fiks", /nøkkel fiks--svarinn-passord$/).status, "mangler", "passordet til mottakersystemet trengs når SVARINN er i bruk");
+  assert.match(rad(r, "fiks", /fiks--integrasjon-passord/).hva, /hører til KS_FIKS, som ikke er i bruk/);
+  assert.equal(rad(r, "fiks", /^fiks\.klient$/), undefined);
+});
+
+test("Microsoft: postboksen, innloggingen og provisjoneringen er hvert sitt slag, og innloggingen sies i neo.iBruk", () => {
+  assert.deepEqual(["integrasjoner", "postbokser", "innlogging", "provisjonering"].map((slag) => ALLE.entra[slag].map((o) => o.type)), [["MICROSOFT"], ["MICROSOFT"], ["ENTRA_ID"], ["SCIM"]]);
+  // Postboksen flyten sender fra: integrasjonen den kobles til gjennom, er i bruk, med klienten hos Entra ID.
+  const post = kjor({ refs: [ref("ref:mailbox:MICROSOFT/postmottak@kommune.example")], plugins: ["entra"] });
+  assert.equal(tittel(part(post, "entra")), "Microsoft 365 (entra): system, og utstederen Entra ID");
+  assert.equal(rad(post, "entra", /nøkkel exchange--client-secret$/).status, "mangler");
+  assert.match(rad(post, "entra", /entra--sso-client-secret/).hva, /hører til ENTRA_ID, som ikke er i bruk/);
+  assert.match(rad(post, "entra", /entra--scim-token/).hva, /hører til SCIM, som ikke er i bruk/);
+  // Innloggingen har ingen peker: en verdi som er satt, er ikke nok. Kunderepoet sier det.
+  const verdi = kjor({ data: { ...DATA, entra: { sso: { clientId: "s" } } }, plugins: ["entra"] });
+  assert.equal(rad(verdi, "entra", /entra--sso-client-secret/).status, "info");
+  const sso = kjor({ data: { ...DATA, neo: { ...DATA.neo, iBruk: { innlogging: ["ENTRA_ID"], provisjonering: ["SCIM"] } } }, plugins: ["entra"] });
+  assert.equal(rad(sso, "entra", /nøkkel entra--sso-client-secret$/).status, "mangler");
+  assert.equal(rad(sso, "entra", /nøkkel entra--scim-token$/).status, "mangler");
+  assert.equal(rad(sso, "entra", /exchange--client-secret/).status, "info");
+});
+
+test("en type ingen plugin kjenner, i en peker, i neo.iBruk eller i sandkassen: en gul rad med /forvaltning:oppdater", () => {
+  const environment = { integrations: [{ appName: "PUBLIC_360", name: "Arkiv", ref: "ref:integration:PUBLIC_360/Arkiv" }], mailboxes: [{ provider: "GOOGLE", email: "a@b.example", ref: "ref:mailbox:GOOGLE/a@b.example" }] };
+  const r = kjor({ data: { ...DATA, neo: { ...DATA.neo, iBruk: { integrasjoner: ["ALTINN"] } } }, refs: [ref("ref:integration:SALESFORCE/CRM")], environment });
+  assert.deepEqual(r.ukjente.map((u) => [u.hva, u.hvor]), [
+    ["SALESFORCE (integrasjoner)", "oppsett/workflows/a.yaml"],
+    ["ALTINN (integrasjoner)", "neo.iBruk.integrasjoner i .claude/neo.config.json"],
+    ["PUBLIC_360 (integrasjoner)", "i sandkassen"],
+    ["GOOGLE (postbokser)", "i sandkassen"],
+  ]);
+  assert.equal(r.systems.length, 0, "Altinn som mottaker er udekket: ingen blir bedt om å sette den opp");
+  assert.match(render(r), /⚠️ PUBLIC_360 \(integrasjoner\), i sandkassen: ingen plugin kjenner typen\. Kjør \/forvaltning:oppdater/);
+});
+
+test("flyten peker på et system kunden ikke har installert: raden sier hvilken plugin som mangler", () => {
+  const r = kjor({ refs: [ref("ref:integration:KS_FIKS/Fiks")], plugins: ["forvaltning", "solution"] });
+  assert.equal(part(r, "fiks").neste, 'Legg "fiks@neo-forvaltning": true under enabledPlugins i .claude/settings.json, og start Claude Code på nytt');
+  assert.match(part(r, "maskinporten").neste, /"maskinporten@neo-forvaltning": true/, "og utstederen av klienten");
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Hvor manifestene leses.
+
+const manifest = (dir, p, m = {}) => write(dir, `${p}/neo-plugin.json`, JSON.stringify({ format: 1, plugin: p, ...m }));
+const NYTT = { system: "Et nytt system", integrasjoner: [{ type: "NYTT", klienter: [], oppskrift: "docs/nytt.md#oppgavene" }] };
+
+test("manifestet leses der pluginen er installert, og fra markedsplassen for dem som ikke er det", () => {
+  const dir = mkdtempSync(join(tmpdir(), "claude-"));
+  const marked = join(dir, "marketplaces", "neo-forvaltning");
+  const egen = join(dir, "egen");
+  manifest(dir, "egen", { plugin: "forvaltning" });
+  write(dir, "egen/neo-plugin.json", JSON.stringify({ format: 1, plugin: "forvaltning" }));
+  const kjent = () => write(dir, "plugins/known_marketplaces.json", JSON.stringify({ "neo-forvaltning": { installLocation: marked } }));
+  const lesHer = () => les({ configDir: dir, roots: ["/repo"], mappe: "", egen });
+
+  // Markedsplassen er ikke lagt til: bare forvaltning selv er kjent, og merknaden sier kommandoen.
+  let r = lesHer();
+  assert.deepEqual([Object.keys(r.manifester), r.kilder], [["forvaltning"], { forvaltning: "egen" }]);
+  assert.deepEqual(r.merknader, [{ tekst: "Markedsplassen neo-forvaltning er ikke lagt til på maskinen, så pluginene som ikke er installert, er ukjente", handling: "claude plugin marketplace add Neo-Systems-AI/neo-forvaltning" }]);
+
+  // Markedsplassen er fra før manifestene: en annen melding, med oppdateringen.
+  kjent();
+  write(marked, "plugins/fiks/README.md", "# fiks");
+  r = lesHer();
+  assert.match(r.merknader[0].tekst, /er eldre enn manifestene/);
+  assert.match(r.merknader[0].handling, /^claude plugin marketplace update neo-forvaltning/);
+
+  // Markedsplassen har et system forvaltning aldri har hørt om: det er med, uten en ny versjon av forvaltning.
+  manifest(join(marked, "plugins"), "forvaltning");
+  manifest(join(marked, "plugins"), "nytt", NYTT);
+  manifest(join(marked, "plugins"), "fiks", { system: "KS Fiks (markedsplassen)" });
+  r = lesHer();
+  assert.deepEqual(r.kilder, { forvaltning: "egen", fiks: "markedsplassen", nytt: "markedsplassen" });
+  assert.deepEqual(r.merknader, []);
+  assert.equal(parseRef("ref:integration:NYTT/X", r.manifester).system, "nytt");
+
+  // En installert plugin leses der den er installert, så manifestet og oppskriften er samme versjon. Det som er
+  // installert for repoet, går foran det som er installert for personen, og et annet repo sin installasjon gjelder ikke.
+  const inst = (v) => join(dir, "cache", "fiks", v);
+  for (const v of ["1.0.0", "2.0.0", "3.0.0"]) manifest(join(dir, "cache", "fiks"), v, { plugin: "fiks", system: `KS Fiks ${v}` });
+  const installert = (liste) => write(dir, "plugins/installed_plugins.json", JSON.stringify({ version: 2, plugins: { "fiks@neo-forvaltning": liste } }));
+  installert([{ scope: "user", installPath: inst("1.0.0") }, { scope: "project", projectPath: "/repo", installPath: inst("2.0.0") }, { scope: "project", projectPath: "/et-annet", installPath: inst("3.0.0") }]);
+  r = lesHer();
+  assert.deepEqual([r.kilder.fiks, r.manifester.fiks.system], ["installert", "KS Fiks 2.0.0"]);
+
+  // Installert i en versjon fra før manifestene: manifestet leses fra markedsplassen, og raden sier oppdater.
+  write(dir, "cache/fiks/0.8.0/README.md", "# fiks");
+  installert([{ scope: "user", installPath: inst("0.8.0") }]);
+  r = lesHer();
+  assert.equal(r.kilder.fiks, "markedsplassen");
+  assert.deepEqual(r.merknader, [{ tekst: "fiks er installert i en versjon fra før manifestene, så manifestet er lest fra markedsplassen", handling: "/forvaltning:oppdater" }]);
+
+  // Et manifest med et nyere format enn forvaltning forstår, leses ikke: en gul rad, ikke en krasj.
+  write(marked, "plugins/nytt/neo-plugin.json", JSON.stringify({ format: 2, plugin: "nytt", system: { navn: "En form vi ikke kjenner" } }));
+  installert([]);
+  r = lesHer();
+  assert.equal(r.manifester.nytt, undefined);
+  assert.deepEqual(r.merknader, [{ tekst: "Manifestet til nytt har et nyere format enn forvaltning forstår (1), og er ikke lest", handling: "/forvaltning:oppdater" }]);
+  const analysert = analyse({ data: DATA, refs: [parseRef("ref:integration:NYTT/X", r.manifester)].map((x) => ({ ...x, files: ["a.yaml"] })), plugins: [], tasks: [], manifester: r.manifester });
+  assert.match(render({ ...analysert, merknader: r.merknader }), /⚠️ NYTT \(integrasjoner\), a\.yaml: ingen plugin kjenner typen[\s\S]*⚠️ Manifestet til nytt har et nyere format enn forvaltning forstår \(1\), og er ikke lest\. Kjør \/forvaltning:oppdater/);
+  rmSync(dir, { recursive: true });
+});
+
+test("NEO_FORVALTNING_MANIFESTER: en mappe med plugins leses i stedet, og en mappe som ikke finnes, er en forståelig feil", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mappe-"));
+  manifest(dir, "nytt", NYTT);
+  manifest(dir, "senere", { format: 9 });
+  const r = les({ mappe: dir });
+  assert.deepEqual([r.kilder, r.sti], [{ nytt: "mappa" }, dir]);
+  assert.match(r.merknader[0].tekst, /Manifestet til senere har et nyere format/);
+  assert.throws(() => les({ mappe: join(dir, "finnes-ikke") }), /NEO_FORVALTNING_MANIFESTER peker på .*finnes-ikke, som ikke finnes\. Sett den til en mappe med plugins/);
+  rmSync(dir, { recursive: true });
 });

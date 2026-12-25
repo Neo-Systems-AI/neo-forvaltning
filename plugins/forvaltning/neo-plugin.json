@@ -1,8 +1,9 @@
 {
+  "format": 1,
   "plugin": "forvaltning",
   "neo": true,
   "neoApi": true,
-  "keys": [
+  "verdier": [
     {
       "path": "oppsettDir",
       "fallback": "oppsett",
@@ -19,7 +20,7 @@
       "doc": "Planer og rapporter"
     }
   ],
-  "nokler": [
+  "hemmeligheter": [
     {
       "navn": "neo--<miljø>-klient",
       "doc": "Hemmeligheten til maskinklienten i sandkassen (Neo → API-klienter → Ny API-klient, slaget «Maskin»). Neo viser den én gang"

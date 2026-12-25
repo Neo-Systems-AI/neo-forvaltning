@@ -1,0 +1,53 @@
+{
+  "om": "Det Neo har, kopiert fra Neo: typene per slag, rollene og autentiseringen en klient kan ha, og utstederne Neo fører klientene under. scripts/check.mjs holder manifestene (plugins/<plugin>/neo-plugin.json) mot lista: hver type og hver utsteder har en plugin, står som bevisst udekket med en grunn, eller er ikke en kobling til et system.",
+  "kilde": "Neo, greina development. Typene: enumene AppName, EmailProvider og SsoProviderKind i packages/db/prisma/schema.prisma; provisjoneringen har ingen enum, Neo har én protokoll, SCIM 2.0. Klientene: IntegrationClientAuth i samme fil, og rollene service, user og supplementary i klientene en integrasjon lagrer (packages/api-core/src/integrations). Utstederne: første ledd i IntegrationClient.issuer, slik funksjonene som lager den skriver det (maskinportenIssuer, entraIssuer, documasterIssuer, ksFiksIssuer, svarInnIssuer og esigneringIssuer i packages/utils/src, og «google» i kommentaren på feltet i schema.prisma).",
+  "lest": "2026-12-25",
+  "oppdateres": "Når Neo får en ny type, en ny utsteder eller en ny måte en klient logger inn på: legg den inn her, i samme rekkefølge som i Neo. scripts/check.mjs er rød til typen eller utstederen har en plugin eller står under udekket. Se «Et nytt system, en ny utsteder, en ny type» i README.md.",
+  "slag": {
+    "integrasjoner": {
+      "neo": "AppName",
+      "typer": ["SALESFORCE", "DOCUMASTER", "PUBLIC_360", "MICROSOFT", "GOOGLE", "ALTINN", "ALTINN_APPS", "KS_FIKS", "KRR", "SVARINN", "ESIGNERING"],
+      "udekket": {
+        "SALESFORCE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+        "PUBLIC_360": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+        "GOOGLE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+        "ALTINN": "Mock i Neo; dekkes når adapteren er bygget (neo R-INT-2)."
+      }
+    },
+    "postbokser": {
+      "neo": "EmailProvider",
+      "typer": ["MICROSOFT", "GOOGLE", "ALTINN", "MANUAL", "SVARINN", "FLOW"],
+      "udekket": {
+        "GOOGLE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+        "ALTINN": "Kobles til gjennom integrasjonen ALTINN, som er en mock i Neo; dekkes når adapteren er bygget (neo R-INT-2)."
+      },
+      "utenSystem": {
+        "MANUAL": "Henvendelser lagt inn for hånd i Neo. Ingen kobling til et system.",
+        "FLOW": "Henvendelser en flyt har opprettet. Ingen kobling til et system."
+      }
+    },
+    "innlogging": {
+      "neo": "SsoProviderKind",
+      "typer": ["ENTRA_ID"]
+    },
+    "provisjonering": {
+      "neo": "SCIM 2.0, uten enum",
+      "typer": ["SCIM"]
+    }
+  },
+  "klienter": {
+    "neo": "IntegrationClient",
+    "roller": ["service", "user", "supplementary"],
+    "auth": ["CLIENT_SECRET", "PRIVATE_KEY_JWT", "NONE", "CLIENT_CERTIFICATE"]
+  },
+  "utstedere": {
+    "neo": "IntegrationClient.issuer, første ledd",
+    "typer": ["maskinporten", "entra", "documaster-idp", "google", "ks-fiks", "svarinn", "esignering"],
+    "udekket": {
+      "google": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den."
+    },
+    "utenfor": {
+      "esignering": "Klienten er kundens virksomhetssertifikat. Neo fører den under esignering:<miljø>, men sertifikatet er utstedt av en utsteder av virksomhetssertifikater, som er utenfor modellen (utstederUtenfor i manifestet)."
+    }
+  }
+}

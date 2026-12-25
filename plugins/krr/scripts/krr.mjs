@@ -12,14 +12,15 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./lib/argumenter.mjs";
-import { load, miljo, need } from "./lib/neo-config.mjs";
+import { load, miljo, need, pluginManifest, scopene } from "./lib/neo-config.mjs";
 import { gyldigFnr, maskFnr } from "./lib/fnr.mjs";
 import { nokkel } from "./lib/nokler.mjs";
 import { call, redact, report } from "./lib/http.mjs";
 import { tokenFor } from "./lib/maskinporten.mjs";
 
 export const HOSTS = { test: "https://test.kontaktregisteret.no", produksjon: "https://kontaktregisteret.no" };
-export const SCOPE = "krr:global/kontaktinformasjon.read";
+// Scopene Maskinporten-klienten skal ha, slik manifestet til pluginen sier det for typen KRR.
+export const SCOPES = scopene(pluginManifest(), "KRR");
 export const MAX_PER_CALL = 1000;
 
 const BRUK = "Bruk: krr.mjs person <fødselsnummer> [<fødselsnummer> …] [--v2]";
@@ -52,7 +53,7 @@ export async function main(argv, { fetchImpl = fetch, config, hemmelighet = nokk
     for (const id of ids.filter((id) => !gyldigFnr(id))) say(err, `MERK: ${id} har ugyldige kontrollsifre (sendes likevel; v1 svarer IKKE_REGISTRERT, v2 svarer 400)`);
 
     const t = await tokenFor({ data, navn, miljo: env, scopes: undefined, fetchImpl, hemmelighet, secrets }).catch((e) => {
-      if (/Ingen scopes/.test(e.message)) throw new Error(`${e.message}. KRR trenger ${SCOPE}`);
+      if (/Ingen scopes/.test(e.message)) throw new Error(`${e.message}. KRR trenger ${SCOPES.join(" og ")}`);
       throw e;
     });
     const url = `${HOSTS[env]}/rest/${args.v2 ? "v2" : "v1"}/personer`;

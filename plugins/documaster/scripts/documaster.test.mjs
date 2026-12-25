@@ -25,6 +25,11 @@ const capture = () => {
 test("innstillingene: en manglende nøkkel sies med sti, og hemmeligheten står ikke i config-fila", () => {
   assert.equal(settings(data).apiUrl, "https://arkiv.test.example:8083");
   assert.throws(() => settings({ documaster: { ...data.documaster, apiUrl: undefined } }), /documaster\.apiUrl mangler i \.claude\/neo\.config\.json/);
+  // Token-adressen: hos Documasters egen pålogging står den i config-fila; hos Entra ID følger den av tenanten.
+  assert.throws(() => settings({ documaster: { ...data.documaster, tokenUrl: undefined } }), /documaster\.tokenUrl mangler/);
+  const entra = { documaster: { ...data.documaster, tokenUrl: undefined, utsteder: "entra" }, entra: { tenantId: "tenant-test" } };
+  assert.equal(settings(entra).tokenUrl, "https://login.microsoftonline.com/tenant-test/oauth2/v2.0/token");
+  assert.throws(() => settings({ documaster: entra.documaster }), /entra\.tenantId mangler/);
 });
 
 test("spørringene har formen produktet bruker", () => {

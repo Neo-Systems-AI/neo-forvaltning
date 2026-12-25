@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "plugin": "esignering",
+  "system": "eSignering",
+  "integrasjoner": [
+    {
+      "type": "ESIGNERING",
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "CLIENT_CERTIFICATE",
+          "utstederUtenfor": "En utsteder av virksomhetssertifikater (Buypass eller Commfides). Kunden har sertifikatet med seg, og laster det opp i Neo"
+        }
+      ],
+      "verdier": [
+        {
+          "path": "miljo",
+          "doc": "Miljøet hos Posten signering: test eller produksjon"
+        }
+      ],
+      "oppskrift": "docs/esignering.md#oppgavene"
+    }
+  ]
+}

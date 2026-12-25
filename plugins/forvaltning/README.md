@@ -28,8 +28,12 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 - `skriv-eksport.mjs` legger eksporten ut som filer, fjerner det Neo ikke lenger har, og skriver `ikke-med.md`.
 - `planrapport.mjs` setter sammen planen av Neo sine svar, og sjekker før gjennomføringen at planen er den som ble
   godkjent.
-- `integrasjoner.mjs` regner ut hva integrasjonene trenger, og hva som mangler per system: pekerne i `oppsett/`,
-  integrasjonene og postboksene i sandkassen (`GET /api/config/environment`), systemenes del av config-fila,
+- `manifester.mjs` leser manifestene til pluginene (`neo-plugin.json`): der pluginen er installert, og i markedsplassen
+  på maskinen for dem som ikke er det. De sier hvilke systemer og utstedere som finnes, typene de har, og klientene,
+  verdiene og hemmelighetene per type. `forvaltning` kjenner bare begrepene, som står i
+  [`docs/modellen.md`](./docs/modellen.md), så et nytt system eller en ny type kommer med oppdateringen av pluginene.
+- `integrasjoner.mjs` regner ut hva integrasjonene trenger, og hva som mangler per system og utsteder: pekerne i
+  `oppsett/`, integrasjonene og postboksene i sandkassen (`GET /api/config/environment`), manifestene, config-fila,
   navnene i hvelvet og oppgavene i `integrasjoner/<system>/hos-kunden.md` med beviset. Bare lesing; trappa bruker den
   i trinn 7.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som

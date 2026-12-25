@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "plugin": "krr",
+  "system": "Kontakt- og reservasjonsregisteret",
+  "verdier": [
+    {
+      "path": "miljo",
+      "required": true,
+      "doc": "Miljøet i KRR: test eller produksjon"
+    }
+  ],
+  "integrasjoner": [
+    {
+      "type": "KRR",
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "PRIVATE_KEY_JWT",
+          "utstedere": [
+            "maskinporten"
+          ],
+          "scopes": [
+            "krr:global/kontaktinformasjon.read",
+            "krr:global/digitalpost.read"
+          ],
+          "verdier": [
+            {
+              "path": "klient",
+              "required": true,
+              "klient": true,
+              "doc": "Maskinporten-klienten med scopene til KRR (et navn under maskinporten.klienter)"
+            }
+          ]
+        }
+      ],
+      "oppskrift": "docs/krr.md#oppgavene"
+    }
+  ]
+}

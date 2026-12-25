@@ -21,7 +21,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./lib/argumenter.mjs";
-import { get, load, miljo, need } from "./lib/neo-config.mjs";
+import { get, load, miljo, need, pluginManifest, scopene } from "./lib/neo-config.mjs";
 import { nokkel } from "./lib/nokler.mjs";
 import { call, redact, report } from "./lib/http.mjs";
 import { tokenFor } from "./lib/maskinporten.mjs";
@@ -57,7 +57,7 @@ const claims = (jwt) => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").t
 // Maskinporten-tokenet gjelder ikke mot Altinn 3 direkte; det veksles med en GET (POST gir 411).
 export async function altinnToken(s, { data, fetchImpl = fetch, hemmelighet = nokkel, secrets = [] } = {}) {
   const mp = await tokenFor({ data, navn: s.klient, miljo: s.hosts.maskinporten, fetchImpl, hemmelighet, secrets }).catch((e) => {
-    throw /Ingen scopes/.test(e.message) ? new Error(`${e.message}. Tjenesteeier-scopes er for eksempel altinn:serviceowner/instances.read, altinn:serviceowner/events og altinn:events.subscribe; sett bare dem klienten har, for Maskinporten avviser hele kallet om ett mangler`) : e;
+    throw /Ingen scopes/.test(e.message) ? new Error(`${e.message}. Tjenesteeier-scopene Neo bruker, er ${scopene(pluginManifest(), "ALTINN_APPS").join(", ")}; sett bare dem klienten har, for Maskinporten avviser hele kallet om ett mangler`) : e;
   });
   const url = `${s.hosts.platform}${EXCHANGE_PATH}`;
   const res = await call(url, { headers: { authorization: `Bearer ${mp.accessToken}` }, fetchImpl });

@@ -19,7 +19,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs"
 | 4 | Maskinklienten og nøklene | Hvelvet, adressen til sandkassen, maskinklienten, `az` i tenanten til hvelvet (når hvelvet er kjent), nøklene i hvelvet (bare navnene), og et token fra Neo |
 | 5 | MCP-koblingen | MCP-serverne i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` har kilder |
-| 7 | Systemene | Én rad per system integrasjonene trenger, regnet ut av pekerne i `oppsett/`, mappene i `integrasjoner/` og pluginene som er på: pluginen, oppgavene hos kunden og beviset, verdiene i config-fila, nøklene i hvelvet og integrasjonene i sandkassen. Neste steg kommer fra `integrasjoner.mjs` |
+| 7 | Systemene og utstederne | Én rad per system integrasjonene kobles til, og per utsteder av klientene deres, regnet ut av det som er i bruk (pekerne i `oppsett/` og `neo.iBruk` i config-fila), mappene i `integrasjoner/`, pluginene som er på, og manifestene deres: pluginen, oppgavene hos kunden og beviset, utstederen av klientene, verdiene og scopene i config-fila, nøklene i hvelvet og integrasjonene i sandkassen. En type ingen plugin kjenner, og en kilde til manifestene som er bak, er gule rader. Neste steg kommer fra `integrasjoner.mjs` |
 
 - **❌** er et rødt trinn eller en rød rad. Et rødt trinn har én neste handling: den på den første røde raden.
 - **⚠️** er noe som er bak eller ikke stemmer: en plugin som er på, men ikke står i installasjonslista, en plugin bak

@@ -6,7 +6,11 @@ alt i Altinn Studio er kundens. Forvalteren bistår.
 Neo henter selv appene i organisasjonen, abonnerer på hendelsene og leser innsendingene. Det kunden gjør, er å bli
 tjenesteeier, gi Altinn-klienten scopene og ha appene i sin egen organisasjon.
 
-Altinn bruker kundens Altinn-klient i [Maskinporten](../../maskinporten/docs/maskinporten.md). Lag den først.
+Integrasjonen har typen `ALTINN_APPS` i Neo: kunden som tjenesteeier, med innsendingene til kundens egne skjemaer, og
+vedtak og meldinger ut. Den logger inn med tjenesteklienten, kundens Altinn-klient, som
+[Maskinporten](../../maskinporten/docs/maskinporten.md) utsteder, med tjenesteeier-scopene.
+
+Klienten lages først, slik [Maskinporten](../../maskinporten/docs/maskinporten.md#oppgavene) sier.
 
 ## Hvem gjør hva
 
@@ -31,7 +35,9 @@ Sjekkes før en app bygges eller flyttes, med svaret fra Altinn og Maskinporten 
 | Altinn-klienten får tjenesteeier-scopene | `/maskinporten:api token altinn` innvilger scopene under. `invalid_scope` betyr at tilgangen ikke er gitt | [Legg scopene på](#legg-scopene-på-altinn-klienten), eller be Digdir om tilgangen |
 | Det appen henter fra registrene (for eksempel Folkeregisteret i forhåndsutfyllingen) | Agenten åpner innstillingen i Altinn Studio med innloggingen i personaen, og ser at tilgangen er gitt organisasjonen, ikke bare listet. «Tilgang mangler» betyr at den ikke er gitt | Be eieren av registeret om tilgangen før appen bygges med den |
 
-## Oppgavene
+## Altinn som tjenesteeier
+
+Stegene for integrasjonen av typen `ALTINN_APPS`.
 
 ### Bli tjenesteeier i Altinn
 
@@ -120,7 +126,7 @@ Publiser hver app i tt02, og i produksjon før produksjonsstart.
 Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonene godtar ikke maskinklienten.
 
 1. Registrerer Altinn-klienten i Neo, se [Maskinporten](../../maskinporten/docs/maskinporten.md#i-neo).
-2. Lager integrasjonen med typen og navnet pekeren i `oppsett/` har.
+2. Lager integrasjonen av typen `ALTINN_APPS` med navnet pekeren i `oppsett/` har, og velger klienten.
 3. Peker det som viste til appene i forvalterens organisasjon, om til appene i kundens organisasjon.
 4. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
 

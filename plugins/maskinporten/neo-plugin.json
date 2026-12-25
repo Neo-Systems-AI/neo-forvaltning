@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "plugin": "maskinporten",
+  "utsteder": {
+    "navn": "Maskinporten",
+    "neo": [
+      "maskinporten"
+    ],
+    "oppskrift": "docs/maskinporten.md#oppgavene",
+    "klienter": "klienter",
+    "verdier": [
+      {
+        "path": "miljo",
+        "required": true,
+        "doc": "Miljøet klientene er registrert i: test eller produksjon"
+      },
+      {
+        "path": "klienter",
+        "required": true,
+        "doc": "Klientene med navn: { <navn>: { clientId, scopes } }. En integrasjon viser til klienten sin med navnet. Tilgangen sjekkes med «Hent status» på klientregistreringen i Neo"
+      }
+    ],
+    "hemmeligheter": [
+      {
+        "navn": "maskinporten--<klient>-nokkel",
+        "fil": true,
+        "valgfri": true,
+        "formal": "feilsoking",
+        "doc": "Kundens egen private nøkkel (PEM) på klienten, bare til feilsøking med systemenes eget svar (/maskinporten:api, /altinn:api, /fiks:api, /krr:api). Neo bruker sin egen nøkkel, som aldri forlater Neo"
+      }
+    ]
+  }
+}

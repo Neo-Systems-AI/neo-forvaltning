@@ -10,33 +10,49 @@ beslutningstabellene. Det som kan sjekkes maskinelt, sjekker `scripts/rules.mjs`
 
 ## Integrasjonene
 
-Slik settes hvert system opp for Neo. Oppskriften er lik for alle kunder. Hver av dem sier hvordan tilgangen sjekkes før
+Slik settes hvert system opp for Neo, og hver utsteder av klientene integrasjonene logger inn med. Begrepene (system,
+integrasjon, klient, utsteder) står i [modellen](../plugins/forvaltning/docs/modellen.md). Oppskriften er lik for alle
+kunder. Hver av dem sier hvordan tilgangen sjekkes før
 noe bygges, og per steg hvem som gjør det (agenten i nettleseren med brukerens innlogging, agenten med API, eller et
 menneske og hvorfor), siden i test og produksjon, hva som fylles ut og leses tilbake, når det er ferdig, og hvordan det
 verifiseres. Så verdiene (de som ikke er hemmelige, i config-fila, og hemmelighetene i hvelvet), det som gjøres i Neo,
 og hvordan det prøves. Skillen `forvaltning:integrasjoner` går gjennom stegene. Hvor langt én kunde er kommet, står i
 kundens eget repo (`integrasjoner/<system>/hos-kunden.md`, med beviset per steg), ikke her.
 
-| System | Hva det er | Hva Neo bruker det til | Må kunden gjøre noe? |
+Først av alt: [hvelvet](../plugins/forvaltning/docs/hvelvet.md) (Azure Key Vault), kanalen for hemmelighetene mellom
+kunden og forvalteren.
+
+Systemene:
+
+| System | Hva det er | Hva Neo bruker det til | Klientene er utstedt av |
 |---|---|---|---|
-| [Hvelvet](../plugins/forvaltning/docs/hvelvet.md) | Azure Key Vault | Kanalen for hemmelighetene mellom kunden og forvalteren | Ja, først av alt |
-| [Entra ID](../plugins/entra/docs/entra.md) | Microsofts katalog for brukere og grupper | Innlogging (SSO) og brukerne, rollene og tilgangsgruppene (SCIM) | Ja |
-| [Exchange Online](../plugins/entra/docs/exchange.md) | Microsofts e-post | Felles postbokser inn i innboksen, og sending fra dem | Ja, når Neo skal lese e-post |
-| [Documaster](../plugins/documaster/docs/documaster.md) | Arkivsystem (Noark 5) | Arkivering i bakgrunnen og søk, visning og arkivering for saksbehandlerne | Ja, når kunden arkiverer i Documaster |
-| [Maskinporten](../plugins/maskinporten/docs/maskinporten.md) | Digdirs tjeneste for maskin-til-maskin-tilgang | Tilgangen til Altinn, KS Fiks og Kontakt- og reservasjonsregisteret | Ja, for hver av dem |
-| [Altinn](../plugins/altinn/docs/altinn.md) | Digdirs plattform for skjemaer og meldinger | Innsendingene fra skjemaene, og vedtak og meldinger til innbyggere og virksomheter | Ja, når kunden har skjemaer i Altinn |
-| [KS Fiks](../plugins/fiks/docs/fiks.md) | KS sine fellestjenester: SvarUt, SvarInn og Fiks folkeregister | Sende og motta brev, digital post til innbyggere, og oppslag i Folkeregisteret | Ja |
-| [Kontakt- og reservasjonsregisteret](../plugins/krr/docs/krr.md) | Digdirs register over kontaktinformasjon og reservasjoner | Varsling til innbyggere | Ja |
-| [eSignering](../plugins/solution/docs/esignering.md) | Digdirs tjeneste for elektronisk signering | Signering av dokumenter | Ja |
-| Enhetsregisteret | Brønnøysundregistrenes register over virksomheter, åpne data | Oppslag på organisasjonsnumre | Nei, API-et er åpent |
+| [KS Fiks](../plugins/fiks/docs/fiks.md) | KS sine fellestjenester: SvarUt, SvarInn og Fiks folkeregister | Sende og motta brev, digital post til innbyggere, og oppslag i Folkeregisteret | Maskinporten og KS Fiks for SvarUt og Folkeregisteret. KS Fiks for SvarInn |
+| [Altinn](../plugins/altinn/docs/altinn.md) | Digdirs plattform for skjemaer og meldinger | Innsendingene fra skjemaene, og vedtak og meldinger til innbyggere og virksomheter | Maskinporten |
+| [Kontakt- og reservasjonsregisteret](../plugins/krr/docs/krr.md) | Digdirs register over kontaktinformasjon og reservasjoner | Varsling til innbyggere | Maskinporten |
+| [Documaster](../plugins/documaster/docs/documaster.md) | Arkivsystem (Noark 5) | Arkivering i bakgrunnen og søk, visning og arkivering for saksbehandlerne | Kundens Entra ID, eller Documasters egen pålogging |
+| [eSignering](../plugins/esignering/docs/esignering.md) | Digdirs tjeneste for elektronisk signering | Signering av dokumenter | Kundens virksomhetssertifikat, som kunden har med seg |
+| Microsoft 365: [Exchange Online](../plugins/entra/docs/exchange.md) | Microsofts e-post | Felles postbokser inn i innboksen, og sending fra dem | Kundens Entra ID |
+| Microsoft 365: [innlogging og brukere](../plugins/entra/docs/entra.md) | Microsofts katalog for brukere og grupper | Innlogging (SSO) og brukerne, rollene og tilgangsgruppene (SCIM) | Kundens Entra ID |
+
+Utstederne:
+
+| Utsteder | Hva det er | Utsteder klienten til |
+|---|---|---|
+| [Maskinporten](../plugins/maskinporten/docs/maskinporten.md) | Digdirs tjeneste for maskin-til-maskin-tilgang | KS Fiks, Altinn og Kontakt- og reservasjonsregisteret |
+| [Kundens Entra ID](../plugins/entra/docs/app-registrering.md) | App-registreringer i kundens tenant | Microsoft 365, og Documaster når kunden velger det |
+| [KS Fiks](../plugins/fiks/docs/fiks.md) | Integrasjonens egen klient og mottakersystemet for SvarInn, laget i Fiks forvaltning | KS Fiks |
+| [Documasters egen pålogging](../plugins/documaster/docs/documaster.md#klienten-hos-documaster) | Klienter Documaster lager | Documaster, når kunden velger det |
+
+Enhetsregisteret trenger ikke noe oppsett: API-et er åpent, og Neo har ingen integrasjon mot det.
 
 ### Rekkefølgen
 
 - **Hvelvet først.** Alle de andre oppgavene legger verdiene sine der.
 - **Avtalene først.** Avtalene med KS, Digdir og Skatteetaten har egen behandlingstid. Start dem med en gang; fristene
   regnes fra signeringen.
-- **Maskinporten før Altinn, KS Fiks og Kontakt- og reservasjonsregisteret.** De tre bruker hver sin
-  Maskinporten-klient.
+- **Klienten før integrasjonen.** Integrasjonen trenger klientene sine: Maskinporten-klienten lages før
+  integrasjonen for Altinn, KS Fiks og Kontakt- og reservasjonsregisteret, og app-registreringen i Entra ID før
+  integrasjonen som bruker den.
 - **Tilgangen før bygget.** Hver oppskrift sier hvordan tilgangen sjekkes med systemets eget svar. Et scope som står i
   en liste, er ikke gitt.
 - **Prøv ett ledd før det neste slås på,** for eksempel innloggingen før brukerprovisjoneringen. Hvert steg

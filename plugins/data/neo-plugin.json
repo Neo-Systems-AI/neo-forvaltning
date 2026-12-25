@@ -1,7 +1,8 @@
 {
+  "format": 1,
   "plugin": "data",
   "neo": true,
-  "keys": [
+  "verdier": [
     {
       "path": "maxRows",
       "fallback": 50,

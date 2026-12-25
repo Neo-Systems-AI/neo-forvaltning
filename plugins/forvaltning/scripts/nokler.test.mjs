@@ -1,9 +1,13 @@
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { status, write } from "./nokler.mjs";
 import { needed, rows } from "./check-setup.mjs";
 import { decide } from "./vakt.mjs";
+
+// Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
+process.env.NEO_FORVALTNING_MANIFESTER = fileURLToPath(new URL("../..", import.meta.url));
 
 const data = {
   version: 1,
@@ -13,22 +17,27 @@ const data = {
   fiks: { miljo: "test", klient: "fiks" },
 };
 
-test("nøklene som trengs, følger av pluginene som er på og klientene, med de faste navnene, hver én gang", () => {
-  assert.deepEqual(needed(data, ["forvaltning", "solution", "fiks", "maskinporten"]).map((n) => [n.navn, !!n.valgfri, !!n.fil]), [
+test("nøklene som trengs, følger av pluginene som er på, integrasjonene kunden bruker, og klientene, med de faste navnene, hver én gang", () => {
+  // KS_FIKS er i bruk (en peker i oppsettet viser til den), så passordet til integrasjonens egen klient trengs. SVARINN
+  // er ikke i bruk, så passordet til mottakersystemet er valgfritt til kunden tar typen i bruk.
+  const refs = [{ slag: "integrasjoner", type: "KS_FIKS" }];
+  assert.deepEqual(needed(data, ["fiks"]).map((n) => [n.navn, !!n.valgfri]), [["fiks--integrasjon-passord", true], ["fiks--svarinn-passord", true]], "en verdi som er satt, gjør ikke typen til i bruk");
+  assert.deepEqual(needed({ ...data, neo: { ...data.neo, iBruk: { integrasjoner: ["SVARINN"] } } }, ["fiks"]).map((n) => [n.navn, !!n.valgfri]), [["fiks--integrasjon-passord", true], ["fiks--svarinn-passord", false]], "kunderepoet sier at SVARINN er i bruk");
+  assert.deepEqual(needed(data, ["forvaltning", "solution", "fiks", "maskinporten"], undefined, { refs }).map((n) => [n.navn, !!n.valgfri, !!n.fil]), [
     ["neo--sandkasse-klient", false, false],
-    ["fiks--integrasjon-passord", true, false],
+    ["fiks--integrasjon-passord", false, false],
     ["fiks--svarinn-passord", true, false],
     ["maskinporten--fiks-nokkel", true, true],
     ["maskinporten--krr-nokkel", true, true],
   ]);
-  assert.deepEqual(needed(data, ["maskinporten"]).map((n) => n.formal), ["feilsoking", "feilsoking"], "Maskinporten-nøkkelen er bare til feilsøking, og det står i nøkkelfila");
+  assert.deepEqual(needed(data, ["maskinporten"]).map((n) => n.formal), ["feilsoking", "feilsoking"], "Maskinporten-nøkkelen er bare til feilsøking, og det står i manifestet");
   assert.deepEqual(needed(data, ["monitoring", "data"]), [], "pluginene som går gjennom MCP, trenger ingen");
-  const uten = rows({ ...data, hvelv: undefined }, "documaster").find((r) => r.nokkel === "documaster--client-secret");
+  const uten = rows({ ...data, hvelv: undefined, neo: { ...data.neo, iBruk: { integrasjoner: ["DOCUMASTER"] } } }, "documaster").find((r) => r.nokkel === "documaster--client-secret");
   assert.deepEqual([uten.ok, uten.source], [false, "usatt"], "uten hvelv kan nøkkelen ikke finnes");
 });
 
 test("sjekken sier om hver nøkkel står i hvelvet, bare med navn", () => {
-  const list = needed(data, ["fiks"]);
+  const list = needed(data, ["fiks"], undefined, { refs: [{ slag: "integrasjoner", type: "KS_FIKS" }] });
   assert.deepEqual(status(list, new Set(["fiks--integrasjon-passord"])).map((r) => [r.navn, r.finnes]), [
     ["fiks--integrasjon-passord", true],
     ["fiks--svarinn-passord", false],

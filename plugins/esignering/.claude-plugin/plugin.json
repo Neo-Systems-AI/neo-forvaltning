@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "esignering",
+  "version": "0.1.0",
+  "description": "eSignering hos Digdir (Posten signering) som system for Neo: oppskriften for oppsettet hos kunden, med tilgangen, virksomhetssertifikatet og integrasjonen i Neo, steg for steg med verifisering. Integrasjonen har ingen klient hos en utsteder: Neo logger inn med kundens virksomhetssertifikat.",
+  "author": {
+    "name": "Neo Systems AS",
+    "url": "https://github.com/Neo-Systems-AI"
+  },
+  "repository": "https://github.com/Neo-Systems-AI/neo-forvaltning",
+  "license": "MIT",
+  "keywords": [
+    "neo",
+    "esignering",
+    "signering",
+    "digdir",
+    "posten"
+  ]
+}

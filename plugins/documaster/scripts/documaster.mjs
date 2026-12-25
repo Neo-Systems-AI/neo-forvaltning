@@ -12,13 +12,14 @@
 //   node documaster.mjs dokumenter --registrering <id> [--limit n]
 //   node documaster.mjs sok --type <Noark-type> [--query "felt = @p"] [--param @p=verdi …] [--limit n]
 //
-// Config: `documaster` i .claude/neo.config.json (apiUrl, tokenUrl, clientId, scope): instansen repoet arbeider mot.
+// Config: `documaster` i .claude/neo.config.json (apiUrl, utsteder, tokenUrl, clientId, scope): instansen repoet
+// arbeider mot. Med Entra ID som utsteder følger token-adressen av `entra.tenantId`.
 // Hemmeligheten er nøkkelen documaster--client-secret, hentet fra hvelvet for kjøringen.
 // Exit: 0 svar 2xx · 1 feil eller ikke-2xx · 2 feil bruk.
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./lib/argumenter.mjs";
-import { load, need } from "./lib/neo-config.mjs";
+import { get, load, need } from "./lib/neo-config.mjs";
 import { nokkel } from "./lib/nokler.mjs";
 import { call, redact, report } from "./lib/http.mjs";
 
@@ -26,7 +27,6 @@ export const QUERY_PATH = "/rms/api/public/noark5/v1/query";
 export const MAX_LIMIT = 50;
 const KEYS = [
   ["apiUrl", "adressen til API-et på instansen, for eksempel https://<instans>:8083"],
-  ["tokenUrl", "token-adressen til innloggingen"],
   ["clientId", "klient-ID-en kunden har fått av Documaster eller registrert i Entra ID"],
   ["scope", "scopet i token-kallet"],
 ];
@@ -35,6 +35,9 @@ const KEYS = [
 export function settings(data) {
   const out = {};
   for (const [k, what] of KEYS) out[k] = String(need(data, `documaster.${k}`, what));
+  // Token-adressen: hos Entra ID følger den av tenanten; hos Documasters egen pålogging står den i config-fila.
+  const egen = get(data, "documaster.tokenUrl");
+  out.tokenUrl = get(data, "documaster.utsteder") === "entra" && !egen ? `https://login.microsoftonline.com/${need(data, "entra.tenantId", "tenanten klienten er registrert i, når utstederen er Entra ID")}/oauth2/v2.0/token` : String(need(data, "documaster.tokenUrl", "token-adressen til Documasters egen pålogging (med Entra ID som utsteder: sett documaster.utsteder til entra, og entra.tenantId)"));
   out.apiUrl = out.apiUrl.replace(/\/+$/, "");
   return out;
 }

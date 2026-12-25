@@ -10,67 +10,73 @@
     {
       "name": "forvaltning",
       "source": "./plugins/forvaltning",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "category": "forvaltning"
     },
     {
       "name": "solution",
       "source": "./plugins/solution",
-      "version": "0.13.0",
+      "version": "0.13.1",
       "category": "forvaltning"
     },
     {
       "name": "monitoring",
       "source": "./plugins/monitoring",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "category": "forvaltning"
     },
     {
       "name": "data",
       "source": "./plugins/data",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "category": "forvaltning"
     },
     {
       "name": "maskinporten",
       "source": "./plugins/maskinporten",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "category": "system"
     },
     {
       "name": "fiks",
       "source": "./plugins/fiks",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "category": "system"
     },
     {
       "name": "documaster",
       "source": "./plugins/documaster",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "category": "system"
     },
     {
       "name": "altinn",
       "source": "./plugins/altinn",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "category": "system"
     },
     {
       "name": "entra",
       "source": "./plugins/entra",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "category": "system"
     },
     {
       "name": "krr",
       "source": "./plugins/krr",
-      "version": "0.8.0",
+      "version": "0.9.0",
+      "category": "system"
+    },
+    {
+      "name": "esignering",
+      "source": "./plugins/esignering",
+      "version": "0.1.0",
       "category": "system"
     },
     {
       "name": "enhetsregisteret",
       "source": "./plugins/enhetsregisteret",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "category": "system"
     }
   ]

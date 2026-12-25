@@ -1,0 +1,98 @@
+{
+  "format": 1,
+  "plugin": "entra",
+  "system": "Microsoft 365",
+  "utsteder": {
+    "navn": "Entra ID",
+    "neo": [
+      "entra"
+    ],
+    "oppskrift": "docs/app-registrering.md#oppgavene",
+    "verdier": [
+      {
+        "path": "tenantId",
+        "required": true,
+        "doc": "Directory (tenant) ID til kundens Entra ID. Gjelder alle klientene Entra ID utsteder"
+      }
+    ]
+  },
+  "integrasjoner": [
+    {
+      "type": "MICROSOFT",
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "CLIENT_SECRET",
+          "utstedere": [
+            "entra"
+          ],
+          "verdier": [
+            {
+              "path": "exchange.clientId",
+              "doc": "Application (client) ID til appen som leser de felles postboksene"
+            }
+          ],
+          "hemmeligheter": [
+            {
+              "navn": "exchange--client-secret",
+              "doc": "Client secret til appen for de felles postboksene, med utløpsdato. Personen limer den inn i Neo"
+            }
+          ]
+        }
+      ],
+      "oppskrift": "docs/exchange.md#oppgavene"
+    }
+  ],
+  "postbokser": [
+    {
+      "type": "MICROSOFT",
+      "integrasjon": "MICROSOFT",
+      "oppskrift": "docs/exchange.md#lag-de-felles-postboksene"
+    }
+  ],
+  "innlogging": [
+    {
+      "type": "ENTRA_ID",
+      "klienter": [
+        {
+          "rolle": "service",
+          "auth": "CLIENT_SECRET",
+          "utstedere": [
+            "entra"
+          ],
+          "verdier": [
+            {
+              "path": "sso.clientId",
+              "doc": "Application (client) ID til appen for innloggingen (SSO og SCIM)"
+            }
+          ],
+          "hemmeligheter": [
+            {
+              "navn": "entra--sso-client-secret",
+              "doc": "Client secret til appen for innloggingen, med utløpsdato. Personen limer den inn i Neo"
+            }
+          ]
+        }
+      ],
+      "verdier": [
+        {
+          "path": "domene",
+          "doc": "Domenet de ansatte logger inn med"
+        }
+      ],
+      "oppskrift": "docs/entra.md#innloggingen"
+    }
+  ],
+  "provisjonering": [
+    {
+      "type": "SCIM",
+      "hemmeligheter": [
+        {
+          "navn": "entra--scim-token",
+          "doc": "Tokenet for provisjoneringen, fra Neo. Personen limer det inn i Entra"
+        }
+      ],
+      "oppskrift": "docs/entra.md#provisjoneringen"
+    }
+  ]
+}

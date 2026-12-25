@@ -13,26 +13,47 @@ sitt i [Neo](https://neosystems.ai), og for den som lager Altinn-skjemaer.
 | [`monitoring`](./plugins/monitoring) | Flytene og kjøringene i et tidsvindu, og feilsøk av én kjøring |
 | [`data`](./plugins/data) | Spørsmål om sakene, bare lesing, med personopplysninger maskert |
 
-**Mot de eksterne systemene**, rå lese-kall til feilsøk: hva sier systemet selv, mot hva Neo gjorde:
+**Systemene**: de eksterne partene Neo kobles til. En systemplugin har oppskriften for oppsettet hos kunden, og sier
+i manifestet hvilke typer integrasjon Neo har mot systemet. De fleste har også rå lese-kall til feilsøk: hva sier
+systemet selv, mot hva Neo gjorde.
 
-| Plugin | Hva |
-|---|---|
-| [`maskinporten`](./plugins/maskinporten) | Token for kundens klienter: hva ble innvilget, og hvorfor ikke |
-| [`fiks`](./plugins/fiks) | KS Fiks: SvarUt, SvarInn og Folkeregisteret |
-| [`documaster`](./plugins/documaster) | Arkivet: arkivdeler, mapper, registreringer og dokumenter |
-| [`altinn`](./plugins/altinn) | Altinn Studio-apper: Digdirs skills, publiseringen, og instanser, prosess og hendelser |
-| [`krr`](./plugins/krr) | Kontakt- og reservasjonsregisteret |
-| [`enhetsregisteret`](./plugins/enhetsregisteret) | Enheter og underenheter |
+| Plugin | Systemet | Typene i Neo | Lese-kall |
+|---|---|---|---|
+| [`fiks`](./plugins/fiks) | KS Fiks: SvarUt, SvarInn og Folkeregisteret | `KS_FIKS`, `SVARINN` | ja |
+| [`altinn`](./plugins/altinn) | Altinn: skjemaene (med Digdirs skills og publiseringen), instanser, prosess og hendelser | `ALTINN_APPS` | ja |
+| [`documaster`](./plugins/documaster) | Documaster, arkivet: arkivdeler, mapper, registreringer og dokumenter | `DOCUMASTER` | ja |
+| [`krr`](./plugins/krr) | Kontakt- og reservasjonsregisteret | `KRR` | ja |
+| [`esignering`](./plugins/esignering) | eSignering hos Digdir | `ESIGNERING` | nei |
+| [`entra`](./plugins/entra) | Microsoft 365: felles postbokser fra Exchange Online, innlogging (SSO) og provisjonering (SCIM) med Entra ID | `MICROSOFT`, og innloggingen `ENTRA_ID` med SCIM | nei, kommandoene kjører et menneske |
 
-**Oppsett i kundens egne systemer**, med kommandoene et menneske kjører selv:
+**Utstederne**: de som utsteder klientene en integrasjon logger inn med. En utstederplugin har oppskriften for å lage
+en klient der. Et system som utsteder klienter selv, er også utsteder, i sin egen plugin.
 
-| Plugin | Hva |
-|---|---|
-| [`entra`](./plugins/entra) | Microsoft-tenanten: SSO og SCIM med Entra ID, og en felles postboks fra Exchange Online |
+| Plugin | Utstederen | Utsteder klienter til |
+|---|---|---|
+| [`maskinporten`](./plugins/maskinporten) | Maskinporten, med token for kundens klienter til feilsøk: hva ble innvilget, og hvorfor ikke | KS Fiks, Altinn og Kontakt- og reservasjonsregisteret |
+| [`entra`](./plugins/entra) | Kundens Entra ID | Microsoft 365, innloggingen, og Documaster når kunden velger det |
+| [`fiks`](./plugins/fiks) | KS Fiks: integrasjonens egen klient og mottakersystemet for SvarInn, laget i Fiks forvaltning | KS Fiks |
+| [`documaster`](./plugins/documaster) | Documasters egen pålogging | Documaster, når kunden velger det |
+
+**Oppslag uten oppsett**: [`enhetsregisteret`](./plugins/enhetsregisteret) slår opp enheter og underenheter i
+Brønnøysundregistrenes åpne API. Neo har ingen integrasjon mot det, så pluginen er verken system eller utsteder.
+
+### Modellen
+
+Begrepene er Neos egne: systemet er den eksterne parten, integrasjonen er Neos kobling til det, klienten er identiteten
+integrasjonen logger inn med, og utstederen er den som utsteder klienten. De står ett sted, i
+[`plugins/forvaltning/docs/modellen.md`](./plugins/forvaltning/docs/modellen.md), sammen med hva som gjør en type til
+«i bruk» hos en kunde. `forvaltning` kjenner bare begrepene, og leser resten av manifestene (`neo-plugin.json` i hver
+plugin).
+
+Det Neo har (typene per slag, rollene og autentiseringen til en klient, og utstederne), står i
+[`neo-typer.json`](./neo-typer.json), kopiert fra Neo. `scripts/check.mjs` er rød når en type eller en utsteder ikke
+har en plugin, med mindre den står der som bevisst udekket med en grunn.
 
 De som kaller Neo eller et eksternt system, leser én config-fil i kunderepoet, `.claude/neo.config.json`: miljøene i Neo
 (sandkassen og produksjonen, med adressen for hvert, maskinklienten i sandkassen og MCP-serveren for `monitoring` og
-`data`) og én del per plugin. Fila har ingen hemmeligheter: den sier bare hvilket hvelv
+`data`) og én del per plugin. Hva hver plugin leser derfra, og hva den trenger i hvelvet, står i manifestet. Fila har ingen hemmeligheter: den sier bare hvilket hvelv
 nøklene ligger i (`hvelv`). Nøklene har faste navn som pluginene bestemmer (`fiks--integrasjon-passord`), legges inn med
 `forvaltning:nokler`, og skriptene henter dem for kjøringen med personens egen innlogging. Ingen kopi lagres lokalt; i
 CI har jobbens hemmeligheter de samme navnene. Fila er JSON, så ingen plugin trenger en YAML-leser for å kalle et system.
@@ -121,6 +142,50 @@ Pluginen `forvaltning` sier i `plugins/forvaltning/malen.json` hvilken versjon a
 Hooken ved starten av økta og trappa holder et kunderepo mot dem. `scripts/check.mjs` stopper når de er eldre enn det
 malen har på `main`, og når versjonen på `main` ikke er tagget. Rekkefølgen er derfor: merge malen, tag den, og merge
 så PR-en her med `malen.json` og `forvaltning` bumpet.
+
+## Et nytt system, en ny utsteder, en ny type
+
+Dette følger med når Neo får en ny integrasjon, på linje med release notes og integrasjonsdokumentasjonen. `forvaltning`
+endres ikke: den leser manifestet til hver plugin der pluginen ligger på maskinen, så kunden får det nye når pluginene
+oppdateres.
+
+**En ny type mot et system som har en plugin** (for eksempel en tredje type hos KS Fiks):
+
+1. Legg typen inn i [`neo-typer.json`](./neo-typer.json), under slaget, med navnet Neo har.
+2. Legg en oppføring i manifestet til systemet (`plugins/<system>/neo-plugin.json`): `type`, `klienter` (hver med
+   `rolle`, `auth`, `utstedere` og scopene, verdiene og hemmelighetene den bærer), `verdier`, `hemmeligheter` og
+   `oppskrift`.
+3. Skriv stegene i oppskriften (`plugins/<system>/docs/`), under overskriften `oppskrift` viser til.
+4. Bump pluginen.
+
+**Et nytt system:**
+
+1. `plugins/<system>/.claude-plugin/plugin.json`, og oppføringen i `.claude-plugin/marketplace.json`.
+2. `plugins/<system>/neo-plugin.json`: `format`, `plugin`, `system` (navnet på den eksterne parten), og typene som over.
+   Utsteder systemet klienter selv, har manifestet også `utsteder`.
+3. `plugins/<system>/docs/<system>.md`, med formen oppskriftene har: «Hvem gjør hva», «Tilgangen» med tabellen
+   (Tilgangen, Sjekken, Mangler den), stegene som `###` med **Hvem**, **Leser tilbake**, **Ferdig når** og
+   **Verifiseres** med kanalen, så «Verdiene», «I Neo» og «Slik prøves det».
+   [`esignering`](./plugins/esignering) er den minste som er hel.
+4. `plugins/<system>/README.md`, raden i tabellen øverst her, og raden i [`docs/README.md`](./docs/README.md).
+5. Valgfritt: et lese-skript og en skill (`/<system>:api`), slik [`krr`](./plugins/krr) har. Skriptet leser scopene
+   fra manifestet (`scopene` i `shared/neo-config.mjs`), og har ingen kopi av dem.
+
+**En ny utsteder:** legg utstederen inn i `neo-typer.json`, under `utstedere`, slik Neo fører den på klienten. Lag så
+en plugin som over, med `utsteder` i manifestet i stedet for `system`: `navn`, `neo` (navnet fra `neo-typer.json`),
+`oppskrift` (stegene for å lage en klient der), verdiene og hemmelighetene for klientene, og `klienter` når klientene
+står med navn i utstederens del av config-fila. Systemene som kan bruke den, nevner den i `utstedere` på klienten.
+Ingen annen plugin endres.
+
+**Sjekken fanger det som mangler.** `node scripts/check.mjs` er rød når en type eller en utsteder i `neo-typer.json`
+ikke har en plugin, når et manifest har en type, en rolle, en autentisering eller en utsteder Neo ikke har, når en
+utsteder som nevnes, ikke har en utstederplugin, når `oppskrift` viser til en overskrift som ikke finnes eller ikke har
+steg, når et steg mangler hvem, ferdig når eller verifiseringen, og når en verdi eller en hemmelighet i manifestet ikke
+står i oppskriften. Den som prøver et nytt system før det er ute, peker `forvaltning` på mappa:
+`NEO_FORVALTNING_MANIFESTER=<repoet>/plugins`.
+
+**En type som bevisst ikke dekkes,** står under `udekket` i `neo-typer.json`, med grunnen. Hos kunden gir en type ingen
+plugin kjenner, en gul rad i trinn 7 i trappa.
 
 ## Hva som ligger her, og hva som ikke gjør det
 
