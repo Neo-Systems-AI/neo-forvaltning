@@ -74,7 +74,8 @@ etterfulgt av `/.default`.
   innloggingen til en som kan lage apper.
   Client secret lager personen, slik [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `documaster--client-secret`, og limer den inn i
   integrasjonen i Neo i samme øyeblikk.
-- **Leser tilbake:** klient-ID-en til `documaster.clientId`, og `entra` til `documaster.utsteder`. Tenant-ID-en står
+- **Leser tilbake:** klient-ID-en til `documaster.clientId`, klient-ID-en til brukerklienten til
+  `documaster.brukerClientId` når den er en egen registrering, og `entra` til `documaster.utsteder`. Tenant-ID-en står
   i `entra.tenantId`, og token-adressen følger av den.
 - **Ferdig når** klient-ID-en og utstederen står i config-fila, hemmeligheten står i hvelvet, og redirect-adressen er
   lagt inn.

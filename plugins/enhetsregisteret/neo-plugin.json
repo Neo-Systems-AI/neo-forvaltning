@@ -9,6 +9,7 @@
     },
     {
       "path": "orgnr",
+      "valg": true,
       "doc": "Organisasjonsnummeret som slås opp når ingen er sagt, for eksempel kommunens eget. Ikke hemmelig"
     }
   ]

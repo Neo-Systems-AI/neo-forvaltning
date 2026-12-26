@@ -386,6 +386,9 @@ export function checkOppskrifter(root, manifester = manifestene(root)) {
     const path = rest.join(".");
     return alle.some((a) => path === a || path.startsWith(`${a}.`));
   };
+  // Stiene oppskriftene leser tilbake til, på tvers av filene: en klient hos en utsteder leses tilbake i utstederens
+  // oppskrift.
+  const lest = [];
   for (const rel of [...filer].sort()) {
     if (!existsSync(join(root, rel))) continue;
     const lines = readFileSync(join(root, rel), "utf8").split("\n");
@@ -408,8 +411,22 @@ export function checkOppskrifter(root, manifester = manifestene(root)) {
       const v = /- \*\*Verifiseres:\*\*([\s\S]*?)(?=\n- \*\*|\n\n|$)/.exec(steg);
       if (v && !KANAL.test(v[1])) feil(i + 1, `Steget «${tittel}»: «Verifiseres» sier kanalen beviset føres med: (\`api\`), (\`ui\`), (\`bruker\`) eller (\`kan-ikke\`)`);
       const t = /- \*\*Leser tilbake:\*\*([\s\S]*?)(?=\n- \*\*|\n\n|$)/.exec(steg);
+      for (const [, sti] of t ? t[1].matchAll(/`([a-z][a-z0-9-]*\.[A-Za-z][\w.<>-]*)`/g) : []) lest.push(sti);
       for (const [, sti] of t ? t[1].matchAll(/`([a-z][a-z0-9-]*\.[A-Za-z][\w.<>-]*)`/g) : []) if (manifester[sti.split(".")[0]] && !kjent(sti)) feil(i + 1, `Steget «${tittel}» leser tilbake til ${sti}, som ikke er en verdi i manifestet til ${sti.split(".")[0]}`);
     });
+  }
+  // Hver verdi til et system eller en utsteder er enten et valg kunden tar (`valg`, eller merket `utsteder` eller
+  // `klient`), eller lest tilbake fra systemet i et steg («Leser tilbake» nevner stien). Ellers ville den stått som
+  // ikke verifisert hos kunden for alltid.
+  const dekker = (a, b) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+  for (const [p, m] of Object.entries(manifester)) {
+    const oppskrifter = [m.utsteder?.oppskrift, ...oppforinger(m).map((x) => x.oppskrift)].filter((o) => OPPSKRIFT.test(String(o ?? "")) && existsSync(join(root, `plugins/${p}/${o.split("#")[0]}`)));
+    if (!oppskrifter.length) continue;
+    const verdier = [m, m.utsteder ?? {}, ...oppforinger(m), ...oppforinger(m).flatMap((o) => klientene(o))].flatMap((x) => (Array.isArray(x.verdier) ? x.verdier : []));
+    for (const v of verdier) {
+      if (!v?.path || v.valg === true || v.utsteder || v.klient) continue;
+      if (!lest.some((sti) => dekker(sti, `${p}.${v.path}`))) f.push({ check: "oppskrifter", file: `plugins/${p}/${MANIFEST}`, message: `Verdien ${p}.${v.path} er verken et valg kunden tar ("valg": true) eller lest tilbake i et steg («- **Leser tilbake:**» med stien \`${p}.${v.path}\`). Uten det står den som ikke verifisert hos kunden for alltid` });
+    }
   }
   return f;
 }

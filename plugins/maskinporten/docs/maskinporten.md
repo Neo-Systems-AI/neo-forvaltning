@@ -30,7 +30,7 @@ personaen (`samarbeidsportalen` i `test/personaer/`), slik
 
 **En klient hører til en organisasjon.** Den står på klienten, i `maskinporten.klienter.<klient>.organisasjon`, og er
 kundens egen når den ikke står der. To klienter kan ha hver sin: eieren av et API gir scopet til én organisasjon, så
-en pilot kan ha KS Fiks-klienten i en testorganisasjon fra KS og Altinn-klienten i en annen. Agenten logger inn som
+en pilot kan ha klientene i hver sin organisasjon. Agenten logger inn som
 personaen som handler for klientens organisasjon, og velger den virksomheten etter innloggingen.
 
 | Siden | Test | Produksjon |
@@ -43,23 +43,22 @@ personaen som handler for klientens organisasjon, og velger den virksomheten ett
 Selvbetjeningen er sikret med Ansattporten, i test og i produksjon, og tilgangen delegeres i Altinn av en som er
 bemyndiget i virksomheten.
 
-- **I test, med en syntetisk virksomhet** (`innlogging: testid`): agenten velger «Med TestID og syntetisk virksomhet»,
-  så TestID, skriver fødselsnummeret fra personaen, velger virksomheten i `handler-for`, og trykker «Neste».
-- **Med en ekte virksomhet** (`innlogging: egen`), i test og i produksjon: personen logger inn selv, og agenten velger
-  virksomheten etterpå.
+Agenten velger innloggingen personaen sier, blant valgene siden viser når den står der:
+
+- **`innlogging: testid`,** en syntetisk person i test: agenten velger TestID, skriver fødselsnummeret fra personaen,
+  og velger virksomheten i `handler-for`.
+- **`innlogging: egen`,** i test og i produksjon: personen logger inn selv, og agenten velger virksomheten etterpå.
 
 Etter innloggingen leser agenten organisasjonsnummeret selvbetjeningen viser, og holder det mot klientens
 organisasjon.
 
-**Mangler testidentiteten.** Mangler en persona for en syntetisk virksomhet i test, skaffes den slik. Agenten spør ikke forvalteren om et
-fødselsnummer.
+**Mangler testidentiteten.** Agenten spør ikke forvalteren om et fødselsnummer.
 
-- **Testorganisasjonen er gitt av eieren av API-et** (for eksempel KS, for `ks:fiks`): den som fikk den, fikk
-  testbrukerne med. Agenten spør hvem hos kunden som fikk den, og hvor testbrukerne står.
-- **Ellers finnes en syntetisk person i Tenor testdata-søk** hos Skatteetaten, som Digdir anbefaler for testbrukere.
-  Tenor har testvirksomheter med syntetiske organisasjonsnumre, der rollene er dekket av syntetiske personer. Tenor
-  krever innlogging med ID-porten, så et menneske gjør søket: agenten åpner <https://www.skatteetaten.no/testdata/> og
-  sier hva som skal finnes, en person med rolle i virksomheten i `handler-for`.
+- **Finnes virksomheten fra før,** spør agenten hvem hos kunden som har rettigheten i den, og hvor identiteten står.
+- **En syntetisk person finnes i Tenor testdata-søk** hos Skatteetaten, som Digdir anbefaler for testbrukere. Tenor
+  har testvirksomheter med syntetiske organisasjonsnumre, der rollene er dekket av syntetiske personer. Tenor krever
+  innlogging med ID-porten, så et menneske gjør søket: agenten åpner <https://www.skatteetaten.no/testdata/> og sier
+  hva som skal finnes, en person med rolle i virksomheten i `handler-for`.
 
 Personen skriver identiteten i personaen, eller gir den til agenten, som skriver den. En syntetisk identitet er ikke en
 hemmelighet, og står i `test/personaer/`.

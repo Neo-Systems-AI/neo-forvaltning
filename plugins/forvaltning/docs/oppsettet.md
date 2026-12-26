@@ -12,7 +12,7 @@ Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øv
 - **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget.
 - **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite»). Trappa og oversiktene er til deg.
   Gjengi bare raden svaret handler om.
-- **Si tilstanden rett ut,** med ordene personen bruker: «sandkassen er tom, og repoet har løsningen», ikke en liste
+- **Si rett ut hva du fant,** med ordene personen bruker: «sandkassen har ikke løsningen, og repoet har den», ikke en liste
   over det som er grønt.
 - **Ett spørsmål om gangen:** det som stopper neste steg.
 - **Spør bare om det personen kan svare på.** En id, et nummer eller en adresse leter du opp selv, der den står. Finner
@@ -22,8 +22,8 @@ Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øv
 
 Et godt svar:
 
-> Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen er tom, mens repoet har løsningen parkering med
-> 31 filer, så sandkassen må bygges opp igjen.
+> Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen har bare standardoppsettet, mens repoet har
+> løsningen parkering med 31 filer, så sandkassen må bygges opp igjen.
 >
 > Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før planen kan gjennomføres. Jeg begynner med
 > klienten i Maskinporten. Skal jeg sette i gang?
@@ -38,10 +38,13 @@ Hvem som logger inn, følger identiteten, ikke systemet. Identitetene står i pe
 system, og `innlogging` på identiteten sier hvilken regel som gjelder. Oppskriftene viser hit.
 
 - **`innlogging: testid`** er en syntetisk identitet i et testmiljø. Agenten logger inn selv når personen har bedt den
-  sette opp integrasjonene: den velger TestID, skriver fødselsnummeret fra personaen, og går videre. TestID har ikke
+  sette opp integrasjonene: den velger TestID blant valgene siden viser, skriver fødselsnummeret fra personaen, og går
+  videre. TestID har ikke
   passord, og feltet husker ikke personen, så fødselsnummeret skrives hver gang.
 - **`innlogging: egen`** er en ekte identitet: BankID, MinID, Ansattporten i produksjon, eller en konto i Entra.
   Personen logger alltid inn selv. Agenten åpner siden og ber om innloggingen som et menneskesteg.
+- **Agenten skriver aldri et passord eller en engangskode.** En testbruker som logger inn med passord, for eksempel
+  MinID i test, føres som `egen`: personen logger inn.
 - **Valget av virksomhet kommer etter innloggingen,** uansett hvem som logget inn. Agenten velger virksomheten i
   `handler-for` på identiteten.
 - **Agenten leser hvem siden sier at den er logget inn for,** og holder organisasjonsnummeret mot `handler-for`. Det er

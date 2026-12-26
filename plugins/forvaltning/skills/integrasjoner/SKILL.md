@@ -20,7 +20,7 @@ Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øv
 - **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget.
 - **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite»). Trappa og oversiktene er til deg.
   Gjengi bare raden svaret handler om.
-- **Si tilstanden rett ut,** med ordene personen bruker: «sandkassen er tom, og repoet har løsningen», ikke en liste
+- **Si rett ut hva du fant,** med ordene personen bruker: «sandkassen har ikke løsningen, og repoet har den», ikke en liste
   over det som er grønt.
 - **Ett spørsmål om gangen:** det som stopper neste steg.
 - **Spør bare om det personen kan svare på.** En id, et nummer eller en adresse leter du opp selv, der den står. Finner
@@ -30,8 +30,8 @@ Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øv
 
 Et godt svar:
 
-> Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen er tom, mens repoet har løsningen parkering med
-> 31 filer, så sandkassen må bygges opp igjen.
+> Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen har bare standardoppsettet, mens repoet har
+> løsningen parkering med 31 filer, så sandkassen må bygges opp igjen.
 >
 > Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før planen kan gjennomføres. Jeg begynner med
 > klienten i Maskinporten. Skal jeg sette i gang?
@@ -61,7 +61,7 @@ bygget. Slagene er `integrasjoner`, `postbokser`, `innlogging` og `provisjonerin
 "neo": { "iBruk": { "innlogging": ["ENTRA_ID"], "provisjonering": ["SCIM"] } }
 ```
 
-## Tilstanden
+## Oversikten over integrasjonene
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/integrasjoner.mjs"
@@ -79,7 +79,7 @@ her. Produksjonen får sine egne, med de samme stegene, når kunden går i drift
 integrasjonen, det `neo.iBruk` sier, eller klienten en utsteder utsteder til et system i bruk. Bruk den linja når
 personen spør hvorfor et system settes opp nå. Peker ingenting på et system, settes det ikke opp.
 
-- ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet en integrasjon kunden bruker, trenger, mangler
+- ❌ mangler: neste steg. En hemmelighet en integrasjon kunden bruker, trenger, mangler
   til den står i hvelvet. Det gjelder også pluginen for et system oppsettet peker på, når den ikke er på (raden har
   kommandoen som installerer den, og agenten kjører den selv), og utstederen av en klient, når kunderepoet ikke har
   sagt hvilken.
@@ -89,7 +89,10 @@ personen spør hvorfor et system settes opp nå. Peker ingenting på et system, 
   fra systemet, rett den om den ikke stemmer, og før stien i beviset. Til da brukes den ikke, heller ikke i Neo.
 - ✅ Klienten «<navn>»: organisasjonen som eier klienten hos utstederen, og personaen som handler for den. Det er den
   agenten logger inn som. ❌ når organisasjonen ikke er sagt, eller ikke er et organisasjonsnummer.
-- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
+- ⚠️ Klienten «<navn>» uten persona: ingen persona handler for organisasjonen. Det er neste steg, foran stegene hos
+  kunden: raden viser personaene som finnes for andre organisasjoner, og hvor organisasjonen settes. Avklar den før et
+  menneske får et steg som kanskje ikke gjelder.
+- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet).
 - ℹ️ til informasjon: en hemmelighet som bare er til feilsøking (`formal: feilsoking` i manifestet), eller som hører
   til en type som ikke er i bruk (raden sier hvilken), og som ikke står i hvelvet. Den mangler ikke. Det samme gjelder
   en type som finnes i sandkassen uten å være i bruk, og et system der ingen type er i bruk: sandkassen sier hva som
@@ -104,7 +107,7 @@ personen spør hvorfor et system settes opp nå. Peker ingenting på et system, 
 
 ## Det Neo skal ha
 
-Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, står tre steder:
+Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, regnes ut av det som står:
 
 - **Integrasjonene og postboksene sandkassen trenger,** regnes ut av pekerne i `oppsett/`
   (`ref:integration:<type>/<navn>` og `ref:mailbox:<leverandør>/<adresse>`). Skriptet holder dem mot det sandkassen

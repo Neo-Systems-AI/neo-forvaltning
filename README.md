@@ -193,7 +193,7 @@ står i oppskriften. Den som prøver et nytt system før det er ute, peker `forv
 `NEO_FORVALTNING_MANIFESTER=<repoet>/plugins`.
 
 **En type som bevisst ikke dekkes,** står under `udekket` i `neo-typer.json`, med grunnen. Hos kunden gir en type ingen
-plugin kjenner, en gul rad i trinn 3 i trappa.
+plugin kjenner, en gul rad i oversikten over integrasjonene (`integrasjoner.mjs`).
 
 ## Hva som ligger her, og hva som ikke gjør det
 

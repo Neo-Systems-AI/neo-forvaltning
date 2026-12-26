@@ -133,6 +133,16 @@ export function handlerFor(personaer, org) {
   return ut;
 }
 
+// Identitetene som handler for en annen organisasjon: «oppsett (samarbeidsportalen) for 363086381».
+export function handlerForAndre(personaer, org) {
+  const ut = [];
+  for (const p of personaer) for (const [sys, v] of Object.entries(p.data?.identiteter ?? {})) {
+    const annen = v && typeof v === "object" ? String(v["handler-for"] ?? "").replace(/\s/g, "") : "";
+    if (annen && annen !== org) ut.push(`${p.id} (${sys}) for ${annen}`);
+  }
+  return ut;
+}
+
 /**
  * Hva som mangler per system og utsteder, og neste steg. Ren: alt den trenger, kommer inn.
  *
@@ -166,7 +176,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   const out = [];
   for (const system of systems) {
     const rader = [];
-    const add = (hva, st, neste) => rader.push({ hva, status: st, ...(neste ? { neste } : {}) });
+    const add = (hva, st, neste, mer = {}) => rader.push({ hva, status: st, ...(neste ? { neste } : {}), ...mer });
     const spec = manifester[system];
     const brukt = bruk.get(system) ?? new Set();
     const iBrukHer = spec ? oppforinger(spec).filter((o) => brukt.has(`${o.slag}:${o.type}`)) : [];
@@ -251,7 +261,11 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       else if (plassholder(org) || !gyldigOrgnr(org)) add(`${hva}: «${org}» er ikke et organisasjonsnummer`, MANGLER, `Sett ${sagtOrg ? `${sti}.organisasjon i .claude/neo.config.json` : "kunde.organisasjonsnummer i kunde.yaml"} til organisasjonsnummeret som eier klienten: 9 sifre`);
       else {
         const hvem = handlerFor(personaer, org);
-        add(`${hva}: organisasjonen ${org}${sagtOrg ? "" : " (kunden, fra kunde.yaml)"}. ${hvem.length ? `Logg inn som ${hvem.join(" eller ")}` : `Ingen persona i test/personaer/ handler for den (handler-for: "${org}")`}`, hvem.length ? OK : INFO);
+        const andre = handlerForAndre(personaer, org);
+        const om = `${hva}: organisasjonen ${org}${sagtOrg ? "" : " (kunden, fra kunde.yaml)"}`;
+        if (hvem.length) add(`${om}. Logg inn som ${hvem.join(" eller ")}`, OK);
+        // Uten en persona for organisasjonen kan ingen logge inn for klienten, så dette kommer før stegene hos kunden.
+        else add(`${om}. Ingen persona i test/personaer/ handler for den (handler-for: "${org}")${andre.length ? `. Personaene som finnes: ${andre.join(", ")}` : ""}`, BEVIS, `Avklar organisasjonen klienten «${navn.navn}» hører til, før noe steg gjøres. ${andre.length ? `Hører den til en organisasjon en persona alt handler for (${andre.join(", ")}), sett ${sti}.organisasjon i .claude/neo.config.json til den` : `Hører den til en annen organisasjon enn ${org}, sett ${sti}.organisasjon i .claude/neo.config.json`}. Er ${org} riktig, finn identiteten slik «Innloggingen i et system» i docs/oppsettet.md i pluginen forvaltning sier, og skriv personaen med handler-for: "${org}"`, { forst: true });
       }
       if (klient.clientId && !plassholder(klient.clientId) && !verifisert(sti) && !verifisert(`${sti}.clientId`)) ikkeVerifisert(`${sti}.clientId`);
     }
@@ -286,9 +300,10 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     // informasjon.
     for (const o of spec ? oppforinger(spec).filter((o) => !brukt.has(`${o.slag}:${o.type}`) && finnes.some((x) => x.slag === o.slag && x.type === o.type)) : []) add(`${o.type} (${o.slag}) finnes i sandkassen, men er ikke i bruk: ingen peker i oppsettet viser til den, og ${I_BRUK}.${o.slag} sier det ikke`, INFO);
 
-    // Neste steg er det første som mangler eller mangler beviset, i rekkefølgen over; så det som ikke kunne leses, så det
+    // Neste steg er først det som må avklares før noe annet (en klient uten persona for organisasjonen), så det første
+    // som mangler eller mangler beviset, i rekkefølgen over; så det som ikke kunne leses, så det
     // som venter. Statusen er det verste: mangler, bevis, ukjent, venter.
-    const forste = rader.find((r) => r.status === MANGLER || r.status === BEVIS) ?? rader.find((r) => r.status === UKJENT) ?? rader.find((r) => r.status === VENTER);
+    const forste = rader.find((r) => r.forst) ?? rader.find((r) => r.status === MANGLER || r.status === BEVIS) ?? rader.find((r) => r.status === UKJENT) ?? rader.find((r) => r.status === VENTER);
     const verst = [MANGLER, BEVIS, UKJENT, VENTER].find((st) => rader.some((r) => r.status === st)) ?? OK;
     const ferdig = ikkeIBruk ? "Ingenting å gjøre: ikke i bruk" : rolle !== "utsteder" ? "Alt over er på plass: kjør «Verifiser» på integrasjonen i Neo, og før beviset" : spec.utsteder.klienter ? "Alt over er på plass: «Hent status» på hver klientregistrering i Neo, og før beviset" : "Alt over er på plass: klienten prøves med «Verifiser» på integrasjonen som bruker den";
     const utstederNavn = somUtsteder ? spec.utsteder.navn : null;

@@ -102,7 +102,7 @@ kunden tar dem i bruk fra katalogen.
   verifisering før neste steg. Agenten verifiserer selv der den kan: med et API eller en kommando i pluginen for
   systemet, eller ved å lese siden i nettleseren. Går ikke det, sier agenten nøyaktig hva brukeren skal se på, og hvor,
   og fører svaret. Beviset (hva som ble sjekket, når og hvordan) står der statusen står, for eksempel i
-  `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken, i trappa og i
+  `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken og i
   integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
   (`hvordan: kan-ikke`).
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som

@@ -203,7 +203,7 @@ test("utstederne: hver utsteder Neo har, har en utstederplugin eller en grunn, o
   assert.match(funn(modell({ brev: to })).join("\n"), /klienten kan ha flere utstedere \(porten, brev\), så kunderepoet må si hvilken/);
   to.integrasjoner[0].verdier.push({ path: "utsteder", utsteder: true, required: true, doc: "Utstederen" });
   to.integrasjoner[0].klienter[0].verdier.push({ path: "tokenUrl", required: true, bareFor: ["brev"], doc: "Token-adressen hos brevtjenesten" });
-  assert.deepEqual(funn(modell({ brev: to, oppskrift: OPPSKRIFT("\nUtstederen står i `brev.utsteder`, token-adressen i `brev.tokenUrl`.\n") })).filter((m) => !/har ingen klienter med navn/.test(m)), []);
+  assert.deepEqual(funn(modell({ brev: to, oppskrift: OPPSKRIFT("\nUtstederen står i `brev.utsteder`.\n\n### Les token-adressen\n\n- **Hvem:** agenten.\n- **Leser tilbake:** token-adressen til `brev.tokenUrl`.\n- **Ferdig når** adressen står i config-fila.\n- **Verifiseres:** agenten leser siden (`ui`).\n") })).filter((m) => !/har ingen klienter med navn/.test(m)), []);
 });
 
 test("formen på manifestet: klientene på hver integrasjon med rolle, auth og utsteder, system bare med typer, og hver verdi ett sted", () => {
@@ -242,9 +242,14 @@ test("oppskriften: ankeret finnes og har steg, tilgangen står, hvert steg har h
     "Steget «Signer» mangler «- **Ferdig når**»: når steget er ferdig",
     "Steget «Signer»: «Verifiseres» sier kanalen beviset føres med: (`api`), (`ui`), (`bruker`) eller (`kan-ikke`)",
     "Steget «Signer» leser tilbake til brev.finnesIkke, som ikke er en verdi i manifestet til brev",
+    'Verdien brev.konto er verken et valg kunden tar ("valg": true) eller lest tilbake i et steg («- **Leser tilbake:**» med stien `brev.konto`). Uten det står den som ikke verifisert hos kunden for alltid',
   ]);
   const uten = "# Brev\n\n## Tilgangen\n\n| Tilgangen | Sjekken | Mangler den |\n|---|---|---|\n| A | B | C |\n\n## Oppgavene\n\n### Signer\n\n- **Hvem:** et menneske.\n- **Ferdig når** signert.\n- **Verifiseres:** agenten ser tjenesten (`ui`).\n";
-  assert.deepEqual(funn(modell({ oppskrift: uten })).map((x) => x.slice(0, 40)), ["Verdien brev.konto står ikke i en oppskr", "Verdien brev.klient står ikke i en oppsk", "Hemmeligheten brev--passord står ikke i "]);
+  assert.deepEqual(funn(modell({ oppskrift: uten })).map((x) => x.slice(0, 40)), ["Verdien brev.konto står ikke i en oppskr", "Verdien brev.klient står ikke i en oppsk", "Hemmeligheten brev--passord står ikke i ", "Verdien brev.konto er verken et valg kun"]);
+  // Et valg kunden tar, leses ikke tilbake: merket valg trenger ingen «Leser tilbake».
+  const valgt = "# Brev\n\n## Tilgangen\n\n| Tilgangen | Sjekken | Mangler den |\n|---|---|---|\n| A | B | C |\n\n## Oppgavene\n\n### Signer\n\nKontoen står i `brev.konto`, klienten i `brev.klient`, passordet er `brev--passord`.\n\n- **Hvem:** et menneske.\n- **Ferdig når** signert.\n- **Verifiseres:** agenten ser tjenesten (`ui`).\n";
+  assert.match(funn(modell({ oppskrift: valgt })).join("\n"), /^Verdien brev\.konto er verken et valg kunden tar/);
+  assert.deepEqual(funn(modell({ oppskrift: valgt, brev: endret((m) => (m.integrasjoner[0].verdier[0].valg = true)) })), []);
 });
 
 test("malen.json er ikke eldre enn malen på main, og sjekken finnes i check/", async () => {

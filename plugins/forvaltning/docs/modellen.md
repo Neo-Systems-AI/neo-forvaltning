@@ -67,8 +67,19 @@ Integrasjonene og klientene er per miljø i Neo: sandkassen har sine, og produks
   `fiks.byEnv.sandkasse.integrasjon`. Det som står rett under `<plugin>`, gjelder alle miljøene. Skriptene leser fila
   slik den gjelder for miljøet de arbeider i, som er sandkassen (`neo.defaultEnv`).
 - **Stegene** hos kunden står én gang, med statusen og beviset per miljø (`miljo` på steget).
-- **En verdi er verifisert i et miljø** når et bevis i det miljøet lister stien (`bevis.verdier`). Verdiene som er
-  kundens valg (`valg` i manifestet), og navnet på en klient eller en utsteder, leses ikke tilbake.
+- **En verdi er verifisert i et miljø** når et bevis i det miljøet lister stien (`bevis.verdier`).
+
+## Valg og verdier som leses tilbake
+
+Hver verdi i manifestet til et system eller en utsteder er ett av to:
+
+- **Et valg** kunden tar: miljøet hos systemet, hvilken utsteder en klient har, og navnet på klienten. Manifestet
+  merker det med `valg`, `utsteder` eller `klient`. Et valg finnes ikke i systemet, så det leses ikke tilbake og
+  trenger ikke bevis.
+- **En verdi som leses tilbake** fra systemet: en klient-ID, en integrasjons-ID, et scope. Oppskriften har et steg
+  der «Leser tilbake» nevner stien, og beviset på steget lister den.
+
+`scripts/check.mjs` stopper en verdi som er ingen av delene, så ingen verdi kan stå som ikke verifisert for alltid.
 
 Oversiktene måler ett miljø, og sier hvilket.
 

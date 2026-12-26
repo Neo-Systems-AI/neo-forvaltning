@@ -5,7 +5,7 @@ Oppsettet i Neo som filer i et repo, endret med PR, og godkjent av kunden når k
 
 | Skill | Hva | Endrer Neo |
 |---|---|---|
-| `forvaltning:start` | Den ene inngangen: fra null til et repo som virker, guidet. Fortsetter der personen slapp, med trappa som tilstand, intervjuer, forbereder menneskestegene, kobler til kildene, og ender med et snapshot forklart og veivalget. Det skillene har felles under oppsettet, står i [`docs/oppsettet.md`](./docs/oppsettet.md) | nei |
+| `forvaltning:start` | Den ene inngangen: fra null til et repo som virker, guidet. Fortsetter der personen slapp, med trappa, intervjuer, forbereder menneskestegene, kobler til kildene, og tar så et snapshot, leser tilstanden (repoet mot sandkassen) og sier veien: en ny kunde, en gjenoppbygging, eller arbeid som fortsetter. Det skillene har felles under oppsettet, står i [`docs/oppsettet.md`](./docs/oppsettet.md) | nei |
 | `forvaltning:snapshot` | Henter sandkassens oppsett som filer Neo skriver | nei |
 | `forvaltning:plan` | Neo prøver alle filene samlet i sandkassen uten å lagre, og sier hva hver vil gjøre, til PR-en | nei |
 | `forvaltning:gjennomfor` | Gjennomfører den committede planen i sandkassen, fil for fil | ja, i sandkassen |

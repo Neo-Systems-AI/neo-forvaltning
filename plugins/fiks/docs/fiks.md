@@ -25,10 +25,11 @@ forvaltning, følger identiteten i personaen (`fiks-forvaltning` i `test/persona
 [Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier. Organisasjonen er den KS
 Fiks-klienten hører til, og agenten leser organisasjonen Fiks forvaltning viser etter innloggingen.
 
-**I test** gir KS en testorganisasjon i Fiks forvaltning, og testbrukere til den: be om dem på fiks@ksdigital.no.
-Testbrukerne fra KS logger inn med MinID i ID-porten. KS gir `ks:fiks` i Maskinportens testmiljø til
-organisasjonsnummeret de får tilsendt. Mangler personaen, spør agenten hvem hos kunden som fikk testorganisasjonen fra
-KS, ikke om et nummer.
+**I test** sier KS dette: organisasjonsnummeret i Maskinporten-tokenet er virksomhetens eget, fra Enhetsregisteret, og
+det samme nummeret er autorisert organisasjon på integrasjonen. Tilgangen til testmiljøet, og en testorganisasjon i
+Fiks forvaltning når kunden ikke har en, ber kunden KS om på fiks@ksdigital.no. Har kunden testbrukere i ID-porten,
+sendes de med. Testbrukere KS gir, logger inn med MinID i ID-porten, så de føres som `egen`. Mangler personaen, spør
+agenten hvem hos kunden som har tilgangen til Fiks forvaltning i test, ikke om et nummer.
 
 | Siden | Test | Produksjon |
 |---|---|---|

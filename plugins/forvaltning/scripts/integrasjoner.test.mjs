@@ -345,24 +345,27 @@ const BRUK = { ...DATA, maskinporten: { miljo: "test", klienter: { fiks: { clien
 const FIKS = [ref("ref:integration:KS_FIKS/Fiks")];
 const bevis = (verdier) => ({ dato: "2027-01-02", hvordan: "ui", hva: "lest av siden", ...(verdier ? { verdier } : {}) });
 
+// En persona som handler for kunden, så klientene har en å logge inn som.
+const PERS = [{ id: "oppsett", data: { identiteter: { samarbeidsportalen: { miljo: "test", innlogging: "testid", "handler-for": ORG } } } }];
+
 test("et steg står én gang, og bare miljøet som måles, teller: ferdig i produksjonen er ikke ferdig i sandkassen, og et steg som ikke gjelder her, holder ikke noe tilbake", () => {
   const tasks = [
     task("maskinporten", "portalen", { hvem: "En som kan forplikte kunden", gjor: "menneske", miljo: { sandkasse: { status: "gjelder-ikke", hvorfor: "Piloten bruker en testorganisasjon" } } }, "Bli med i Samarbeidsportalen"),
     task("maskinporten", "klient", { hvem: "Administratoren", gjor: "agent", etter: ["portalen"], miljo: { produksjon: { status: "ferdig", bevis: bevis() } } }, "Lag klienten"),
   ];
-  const r = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["maskinporten"], tasks, kundeOrg: ORG });
+  const r = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["maskinporten"], tasks, kundeOrg: ORG, personaer: PERS });
   assert.equal(r.miljo, "sandkasse");
   const mp = part(r, "maskinporten");
   assert.equal(mp.neste, "Gjør «Lag klienten» i sandkasse (Administratoren), og verifiser det rett etterpå");
-  assert.ok(!mp.rader.some((x) => /portalen/.test(x.hva)), "steget som ikke gjelder i sandkassen, er ikke en rad");
-  const prod = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["maskinporten"], tasks, kundeOrg: ORG, miljo: "produksjon" });
+  assert.ok(!mp.rader.some((x) => /^maskinporten\/portalen/.test(x.hva)), "steget som ikke gjelder i sandkassen, er ikke en rad, og aldri neste steg");
+  const prod = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["maskinporten"], tasks, kundeOrg: ORG, personaer: PERS, miljo: "produksjon" });
   assert.equal(part(prod, "maskinporten").rader.find((x) => /portalen/.test(x.hva)).status, "mangler", "i produksjonen er det første steget ikke startet");
-  const ferdig = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["maskinporten"], kundeOrg: ORG, tasks: [tasks[0], task("maskinporten", "klient", { hvem: "A", gjor: "agent", etter: ["portalen"], miljo: { sandkasse: { status: "ferdig", bevis: bevis(["maskinporten.klienter.fiks.clientId"]) } } })] });
+  const ferdig = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], systemDirs: ["maskinporten"], kundeOrg: ORG, personaer: PERS, tasks: [tasks[0], task("maskinporten", "klient", { hvem: "A", gjor: "agent", etter: ["portalen"], miljo: { sandkasse: { status: "ferdig", bevis: bevis(["maskinporten.klienter.fiks.clientId"]) } } })] });
   assert.equal(rad(ferdig, "maskinporten", /Oppgavene hos kunden/).hva, "Oppgavene hos kunden i sandkasse (1 av 1; 1 gjelder ikke her)");
 });
 
 test("en verdi i config-fila uten bevis i miljøet er ikke verifisert der, og er neste steg; kundens valg leses ikke tilbake", () => {
-  const kjorMed = (tasks, data = BRUK) => analyse({ data, refs: FIKS, environment: { integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: [], tasks, kundeOrg: ORG });
+  const kjorMed = (tasks, data = BRUK) => analyse({ data, refs: FIKS, environment: { integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: [], tasks, kundeOrg: ORG, personaer: PERS });
   const uten = kjorMed([task("fiks", "integrasjon", { hvem: "A", gjor: "agent", miljo: { produksjon: { status: "ferdig", bevis: bevis(["fiks.integrasjon"]) } } })]);
   const r1 = rad(uten, "fiks", /fiks\.integrasjon/);
   assert.deepEqual([r1.hva, r1.status], ["fiks.integrasjon (står uten miljø) er ikke verifisert i sandkasse", "bevis"], "et bevis i produksjonen verifiserer ikke verdien i sandkassen");
@@ -388,7 +391,14 @@ test("organisasjonen hører til klienten: den som står på klienten, ellers kun
   assert.equal(rad(kjorMed({}), "maskinporten", /^Klienten «fiks»/).hva, `Klienten «fiks» (til KS_FIKS): organisasjonen ${ORG} (kunden, fra kunde.yaml). Logg inn som oppsett (samarbeidsportalen, testid)`);
   assert.equal(rad(kjorMed({ organisasjon: ANNEN }), "maskinporten", /^Klienten «fiks»/).hva, `Klienten «fiks» (til KS_FIKS): organisasjonen ${ANNEN}. Logg inn som oppsett-fiks (samarbeidsportalen, testid)`, "en annen organisasjon enn kundens eier denne klienten");
   assert.match(rad(kjorMed({ organisasjon: ANNEN }, { personaer: [] }), "maskinporten", /^Klienten «fiks»/).hva, /Ingen persona i test\/personaer\/ handler for den \(handler-for: "372962917"\)$/);
-  assert.equal(rad(kjorMed({ organisasjon: ANNEN }, { personaer: [] }), "maskinporten", /^Klienten «fiks»/).status, "info", "agenten finner identiteten slik oppsettet sier; raden stopper ikke");
+  const utenPersona = kjorMed({ organisasjon: ANNEN }, { personaer: [] });
+  assert.equal(rad(utenPersona, "maskinporten", /^Klienten «fiks»/).status, "bevis", "gul: ingen kan logge inn for klienten");
+  const steg = [task("maskinporten", "portalen", { hvem: "En som kan forplikte kunden", gjor: "menneske" }, "Bli med i Samarbeidsportalen")];
+  const medSteg = kjorMed({}, { personaer: [personaer[1]], tasks: steg });
+  assert.match(rad(medSteg, "maskinporten", /^Klienten «fiks»/).hva, /Ingen persona i test\/personaer\/ handler for den \(handler-for: "363086381"\)\. Personaene som finnes: oppsett-fiks \(samarbeidsportalen\) for 372962917$/);
+  assert.match(part(medSteg, "maskinporten").neste, /^Avklar organisasjonen klienten «fiks» hører til, før noe steg gjøres\. Hører den til en organisasjon en persona alt handler for \(oppsett-fiks \(samarbeidsportalen\) for 372962917\), sett maskinporten\.klienter\.fiks\.organisasjon/, "foran menneskesteget, som kanskje ikke gjelder");
+  assert.doesNotMatch(part(medSteg, "maskinporten").neste, /Samarbeidsportalen»/);
+  assert.match(part(utenPersona, "maskinporten").neste, /^Avklar organisasjonen klienten «fiks» hører til, før noe steg gjøres\. Hører den til en annen organisasjon enn 372962917, sett maskinporten\.klienter\.fiks\.organisasjon/, "raden styrer neste steg, foran stegene hos kunden");
   const uten = rad(kjorMed({}, { kundeOrg: null }), "maskinporten", /^Klienten «fiks»/);
   assert.deepEqual([uten.status, uten.neste], ["mangler", "Sett maskinporten.klienter.fiks.organisasjon i .claude/neo.config.json til organisasjonsnummeret som eier klienten hos Maskinporten, eller fyll ut kunde.organisasjonsnummer i kunde.yaml når det er kundens"]);
   assert.equal(rad(kjorMed({ organisasjon: "123456789" }), "maskinporten", /^Klienten «fiks»/).status, "mangler", "kontrollsifferet stemmer ikke");
