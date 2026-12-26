@@ -30,6 +30,11 @@ KS Fiks har for eksempel to klienter på typen `KS_FIKS`: tjenesteklienten fra M
 integrasjonens egen klient (ID og passord), som KS Fiks utsteder. Lista over klienter er tom bare når Neo ikke har en
 klient for typen.
 
+**En klient hører til en organisasjon hos utstederen.** Den er kundens egen (`kunde.yaml`) når ikke klienten sier noe
+annet, med `organisasjon` på klienten i utstederens del av config-fila
+(`maskinporten.klienter.<navn>.organisasjon`). To klienter kan ha hver sin organisasjon. Personaen som logger inn for å
+sette opp klienten, er den som handler for organisasjonen (`handler-for`).
+
 Et system som utsteder klienter selv, er også utsteder, i sin egen plugin. **Klienten lages før integrasjonen,** fordi
 integrasjonen trenger den. Rekkefølgen følger av det, og står ikke som et eget felt.
 
@@ -53,6 +58,30 @@ Ingenting annet gjør en type til i bruk. En postboks i bruk trenger integrasjon
 også i bruk. Sandkassen sier hva som finnes, ikke hva kunden bruker: en type som finnes der uten å være i bruk, er til
 informasjon. Bare typer i bruk krever noe: klientene, verdiene og hemmelighetene deres, og utstederen når en klient i
 bruk er utstedt der.
+
+## Per miljø i Neo
+
+Integrasjonene og klientene er per miljø i Neo: sandkassen har sine, og produksjonen sine.
+
+- **Verdiene** i config-fila som er ulike i miljøene, står under `<plugin>.byEnv.<miljø>`, på samme sti som ellers:
+  `fiks.byEnv.sandkasse.integrasjon`. Det som står rett under `<plugin>`, gjelder alle miljøene. Skriptene leser fila
+  slik den gjelder for miljøet de arbeider i, som er sandkassen (`neo.defaultEnv`).
+- **Stegene** hos kunden står én gang, med statusen og beviset per miljø (`miljo` på steget).
+- **En verdi er verifisert i et miljø** når et bevis i det miljøet lister stien (`bevis.verdier`).
+
+## Valg og verdier som leses tilbake
+
+Hver verdi i manifestet til et system eller en utsteder er ett av to:
+
+- **Et valg** kunden tar: miljøet hos systemet, hvilken utsteder en klient har, og navnet på klienten. Manifestet
+  merker det med `valg`, `utsteder` eller `klient`. Et valg finnes ikke i systemet, så det leses ikke tilbake og
+  trenger ikke bevis.
+- **En verdi som leses tilbake** fra systemet: en klient-ID, en integrasjons-ID, et scope. Oppskriften har et steg
+  der «Leser tilbake» nevner stien, og beviset på steget lister den.
+
+`scripts/check.mjs` stopper en verdi som er ingen av delene, så ingen verdi kan stå som ikke verifisert for alltid.
+
+Oversiktene måler ett miljø, og sier hvilket.
 
 ## Hvor manifestene leses
 

@@ -11,13 +11,14 @@
     "verdier": [
       {
         "path": "miljo",
+        "valg": true,
         "required": true,
         "doc": "Miljøet klientene er registrert i: test eller produksjon"
       },
       {
         "path": "klienter",
         "required": true,
-        "doc": "Klientene med navn: { <navn>: { clientId, scopes } }. En integrasjon viser til klienten sin med navnet. Tilgangen sjekkes med «Hent status» på klientregistreringen i Neo"
+        "doc": "Klientene med navn: { <navn>: { clientId, scopes, organisasjon } }. organisasjon er organisasjonsnummeret klienten hører til hos Maskinporten, når det ikke er kundens eget. En integrasjon viser til klienten sin med navnet. Tilgangen sjekkes med «Hent status» på klientregistreringen i Neo"
       }
     ],
     "hemmeligheter": [

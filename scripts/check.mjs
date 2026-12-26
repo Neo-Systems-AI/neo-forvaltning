@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, st
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
 import { sammenlign } from "../plugins/forvaltning/scripts/versjoner.mjs";
-import { plan } from "./sync-shared.mjs";
+import { blokker, plan } from "./sync-shared.mjs";
 
 export const CHECKS = [
   { name: "manifests", about: "Markedsplassen og hver plugin har et gyldig manifest med lisens, og beskrivelsen står ett sted: i plugin.json" },
@@ -120,7 +120,8 @@ export function checkSkillRefs(root, plugins, files) {
 //                   systemet, per slag: integrasjoner, postbokser, innlogging og provisjonering, med Neos typenavn
 //   utsteder        står den, er pluginen en utstederplugin: { navn, neo, oppskrift, klienter, verdier, hemmeligheter }.
 //                   `neo` er utstederne i Neo pluginen dekker (neo-typer.json)
-//   verdier         det pluginen leser fra sin del av config-fila: { path, doc, required, fallback }
+//   verdier         det pluginen leser fra sin del av config-fila: { path, doc, required, fallback, valg }. `valg` er
+//                   true når verdien er kundens valg (miljøet hos systemet), og ikke leses tilbake fra systemet
 //   hemmeligheter   det pluginen trenger i hvelvet, med de faste navnene: { navn, doc, valgfri, fil, formal }
 //
 // En oppføring i et slag: { type, klienter, verdier, hemmeligheter, oppskrift }. `klienter` er klientene integrasjonen
@@ -159,8 +160,8 @@ export function checkManifest(root, p, m) {
     if (x.hemmeligheter !== undefined && !Array.isArray(x.hemmeligheter)) feil(`${hvor}: hemmeligheter er en liste`);
     for (const k of Array.isArray(x.verdier) ? x.verdier : []) {
       if (!k?.path || !k.doc) feil(`${hvor}: hver verdi har path og doc: ${JSON.stringify(k)}`);
-      const ukjent = bare(k, ["path", "doc", "required", "fallback", ...merker]);
-      if (ukjent.length) feil(`${hvor}: verdien ${k?.path} har ${ukjent.join(", ")}. En verdi har path, doc, required og fallback${merker.length ? `, og her ${merker.join(", ")}` : ""}. utsteder står på en verdi under en oppføring eller en klient, klient og bareFor bare under en klient`);
+      const ukjent = bare(k, ["path", "doc", "required", "fallback", "valg", ...merker]);
+      if (ukjent.length) feil(`${hvor}: verdien ${k?.path} har ${ukjent.join(", ")}. En verdi har path, doc, required, fallback og valg${merker.length ? `, og her ${merker.join(", ")}` : ""}. utsteder står på en verdi under en oppføring eller en klient, klient og bareFor bare under en klient`);
       if (k?.path && stier.has(k.path)) feil(`${hvor}: verdien ${k.path} står også under ${stier.get(k.path)}. En verdi står ett sted`);
       else if (k?.path) stier.set(k.path, hvor);
     }
@@ -385,6 +386,9 @@ export function checkOppskrifter(root, manifester = manifestene(root)) {
     const path = rest.join(".");
     return alle.some((a) => path === a || path.startsWith(`${a}.`));
   };
+  // Stiene oppskriftene leser tilbake til, på tvers av filene: en klient hos en utsteder leses tilbake i utstederens
+  // oppskrift.
+  const lest = [];
   for (const rel of [...filer].sort()) {
     if (!existsSync(join(root, rel))) continue;
     const lines = readFileSync(join(root, rel), "utf8").split("\n");
@@ -407,8 +411,22 @@ export function checkOppskrifter(root, manifester = manifestene(root)) {
       const v = /- \*\*Verifiseres:\*\*([\s\S]*?)(?=\n- \*\*|\n\n|$)/.exec(steg);
       if (v && !KANAL.test(v[1])) feil(i + 1, `Steget «${tittel}»: «Verifiseres» sier kanalen beviset føres med: (\`api\`), (\`ui\`), (\`bruker\`) eller (\`kan-ikke\`)`);
       const t = /- \*\*Leser tilbake:\*\*([\s\S]*?)(?=\n- \*\*|\n\n|$)/.exec(steg);
+      for (const [, sti] of t ? t[1].matchAll(/`([a-z][a-z0-9-]*\.[A-Za-z][\w.<>-]*)`/g) : []) lest.push(sti);
       for (const [, sti] of t ? t[1].matchAll(/`([a-z][a-z0-9-]*\.[A-Za-z][\w.<>-]*)`/g) : []) if (manifester[sti.split(".")[0]] && !kjent(sti)) feil(i + 1, `Steget «${tittel}» leser tilbake til ${sti}, som ikke er en verdi i manifestet til ${sti.split(".")[0]}`);
     });
+  }
+  // Hver verdi til et system eller en utsteder er enten et valg kunden tar (`valg`, eller merket `utsteder` eller
+  // `klient`), eller lest tilbake fra systemet i et steg («Leser tilbake» nevner stien). Ellers ville den stått som
+  // ikke verifisert hos kunden for alltid.
+  const dekker = (a, b) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+  for (const [p, m] of Object.entries(manifester)) {
+    const oppskrifter = [m.utsteder?.oppskrift, ...oppforinger(m).map((x) => x.oppskrift)].filter((o) => OPPSKRIFT.test(String(o ?? "")) && existsSync(join(root, `plugins/${p}/${o.split("#")[0]}`)));
+    if (!oppskrifter.length) continue;
+    const verdier = [m, m.utsteder ?? {}, ...oppforinger(m), ...oppforinger(m).flatMap((o) => klientene(o))].flatMap((x) => (Array.isArray(x.verdier) ? x.verdier : []));
+    for (const v of verdier) {
+      if (!v?.path || v.valg === true || v.utsteder || v.klient) continue;
+      if (!lest.some((sti) => dekker(sti, `${p}.${v.path}`))) f.push({ check: "oppskrifter", file: `plugins/${p}/${MANIFEST}`, message: `Verdien ${p}.${v.path} er verken et valg kunden tar ("valg": true) eller lest tilbake i et steg («- **Leser tilbake:**» med stien \`${p}.${v.path}\`). Uten det står den som ikke verifisert hos kunden for alltid` });
+    }
   }
   return f;
 }
@@ -558,6 +576,11 @@ export function run(root) {
   }
   f.push(...checkModell(root));
   f.push(...checkOppskrifter(root));
+  for (const b of blokker(root)) {
+    const at = relative(root, b.file);
+    if (b.missing) f.push({ check: "skills", file: at, message: `Kopierer ${b.doc}#${b.id}, som ikke finnes i plugins/${b.plugin}. Rett stien eller overskriften i blokken` });
+    else if (!b.same) f.push({ check: "skills", file: at, message: `Blokken fra ${b.doc}#${b.id} er ikke lik avsnittet i dokumentet. Dokumentet er kilden: endre det der, og kjør node scripts/sync-shared.mjs` });
+  }
   if (existsSync(join(root, "shared"))) {
     for (const i of plan(root)) {
       const at = `plugins/${i.plugin}/scripts/lib/${i.mod}`;

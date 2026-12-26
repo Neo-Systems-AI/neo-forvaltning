@@ -4,10 +4,12 @@
   "verdier": [
     {
       "path": "miljo",
+      "valg": true,
       "doc": "produksjon eller test. Uten den må --miljo sies"
     },
     {
       "path": "orgnr",
+      "valg": true,
       "doc": "Organisasjonsnummeret som slås opp når ingen er sagt, for eksempel kommunens eget. Ikke hemmelig"
     }
   ]

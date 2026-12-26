@@ -10,8 +10,14 @@
 //       "defaultEnv": "sandkasse",
 //       "byEnv": { "sandkasse": { "mcpServer": "neo-sandkasse", "url": "https://…", "webUrl": "https://…" }, "produksjon": { … } },
 //       "iBruk": { "innlogging": ["ENTRA_ID"] }
-//     }
+//     },
+//     "fiks": { "byEnv": { "sandkasse": { "miljo": "test", "integrasjon": "…" }, "produksjon": { "miljo": "produksjon" } } }
 //   }
+//
+// Det et system eller en utsteder har per miljø i Neo (klientene, id-ene, miljøet hos systemet), står under
+// `<plugin>.byEnv.<miljø>`. Det som står rett under `<plugin>`, gjelder alle miljøene. `load` gir fila slik den gjelder
+// for ett miljø (standard: neo.defaultEnv): det under byEnv for miljøet er lagt over resten, så en verdi leses på den
+// samme stien uansett (`fiks.integrasjon`).
 //
 // `neo.iBruk` sier hva kunden bruker i Neo uten at en peker i oppsettet viser til det, per slag, med typen Neo har.
 //
@@ -43,6 +49,29 @@ export const SHARED = [
 export const get = (o, path) => path.split(".").reduce((x, k) => (x && typeof x === "object" ? x[k] : undefined), o);
 const blank = (v) => v === undefined || v === null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length);
 
+const kart = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const flett = (a, b) => {
+  if (!kart(a) || !kart(b)) return b;
+  const ut = { ...a };
+  for (const [k, v] of Object.entries(b)) ut[k] = k in a ? flett(a[k], v) : v;
+  return ut;
+};
+
+// Fila slik den gjelder for ett miljø i Neo: for hver del utenom `neo` er det som står under `<del>.byEnv.<miljø>`,
+// lagt over det som står rett under delen. `byEnv` står igjen, så `iMiljoet` kan si hvor en verdi kom fra.
+export function forMiljo(data, env) {
+  const ut = {};
+  for (const [del, v] of Object.entries(data ?? {})) ut[del] = del !== "neo" && kart(v) && kart(v.byEnv) && kart(v.byEnv[env]) ? { ...flett(Object.fromEntries(Object.entries(v).filter(([k]) => k !== "byEnv")), v.byEnv[env]), byEnv: v.byEnv } : v;
+  return ut;
+}
+
+// Står verdien på stien (`fiks.integrasjon`) under miljøet (`fiks.byEnv.<miljø>.integrasjon`)? Ellers gjelder den alle
+// miljøene.
+export function iMiljoet(data, path, env) {
+  const [del, ...rest] = path.split(".");
+  return get(data, `${del}.byEnv.${env}.${rest.join(".")}`) !== undefined;
+}
+
 // Roten av repoet: der git sier. Utenfor et git-repo er det ingen config-fil å finne.
 export function repoRoot(cwd = process.cwd()) {
   try {
@@ -61,6 +90,11 @@ export function validate(data) {
   const envs = neo.environments;
   if (!Array.isArray(envs) || !envs.length) return [...errors, "neo.environments mangler: miljøene i Neo, sandkasse og produksjon"];
   for (const env of Object.keys(neo.byEnv ?? {})) if (!envs.includes(env)) errors.push(`neo.byEnv.${env} er ikke et miljø i neo.environments`);
+  for (const [del, v] of Object.entries(data ?? {})) {
+    if (del === "neo" || !kart(v) || v.byEnv === undefined) continue;
+    if (!kart(v.byEnv)) errors.push(`${del}.byEnv er et kart per miljø i Neo: { "sandkasse": { … } }`);
+    else for (const env of Object.keys(v.byEnv)) if (!envs.includes(env)) errors.push(`${del}.byEnv.${env} er ikke et miljø i neo.environments`);
+  }
   if (neo.defaultEnv && !envs.includes(neo.defaultEnv)) errors.push(`neo.defaultEnv «${neo.defaultEnv}» er ikke et miljø i neo.environments`);
   if (neo.iBruk !== undefined) {
     const kart = neo.iBruk && typeof neo.iBruk === "object" && !Array.isArray(neo.iBruk);
@@ -73,8 +107,9 @@ export function validate(data) {
   return errors;
 }
 
-// Fila, lest og sjekket. Feiler med det som er galt, og hva som retter det.
-export function load(cwd = process.cwd()) {
+// Fila, lest og sjekket, slik den gjelder for miljøet (standard: neo.defaultEnv). `raw` er fila slik den står. Feiler
+// med det som er galt, og hva som retter det.
+export function load(cwd = process.cwd(), { miljo: wanted } = {}) {
   const root = repoRoot(cwd);
   const path = join(root, CONFIG);
   if (!existsSync(path)) throw new Error(`Fant ikke ${CONFIG} i ${root}. /forvaltning:start lager den`);
@@ -86,7 +121,8 @@ export function load(cwd = process.cwd()) {
   }
   const errors = validate(data);
   if (errors.length) throw new Error(`${CONFIG}: ${errors.join("; ")}. Se /forvaltning:start`);
-  return { root, path, data };
+  const miljo = environment(data, wanted);
+  return { root, path, data: forMiljo(data, miljo), raw: data, miljo };
 }
 
 // En verdi som må være satt. Feilen sier stien, og hva den er til.

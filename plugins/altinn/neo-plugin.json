@@ -5,6 +5,7 @@
   "verdier": [
     {
       "path": "miljo",
+      "valg": true,
       "doc": "Miljøet lese-kallene går mot: tt02 eller produksjon. Trengs bare til api, ikke til publiseringen"
     }
   ],

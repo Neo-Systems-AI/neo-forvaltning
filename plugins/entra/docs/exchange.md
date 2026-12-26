@@ -18,9 +18,10 @@ hver klient der, står i [App-registrering i Entra ID](app-registrering.md).
 
 ## Hvem gjør hva
 
-Agenten gjør stegene i Entra og i Exchange admin center i nettleseren, med innloggingen til en som har rettighetene
-over, og stegene i Neo med brukerens innlogging. Et menneske logger inn, lager client secret, og sender e-postene i
-kontrollen. Identiteten for Entra står i personaene i `test/personaer/` (`entra`).
+Agenten gjør stegene i Entra og i Exchange admin center i nettleseren, og stegene i Neo med brukerens innlogging. Et
+menneske lager client secret, og sender e-postene i kontrollen. En konto i Entra er en ekte identitet (`entra` i
+`test/personaer/`), så en som har rettighetene over, logger inn selv, slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier.
 
 | Siden | Adressen |
 |---|---|
@@ -35,7 +36,7 @@ Sjekkes før appen lages, med svaret fra Entra og Exchange selv.
 | Tilgangen | Sjekken | Mangler den |
 |---|---|---|
 | Exchange Online i tenanten | Agenten åpner Exchange admin center og ser postboksene i tenanten | Kunden skaffer Exchange Online. Uten det kan Neo ikke kobles til en felles postboks |
-| Rettighetene til å lage appen | Agenten logger inn i Entra med identiteten i personaen, og ser rollen under «My roles» | En global administrator gir rollen Application Administrator |
+| Rettighetene til å lage appen | Agenten ser rollen under «My roles» i Entra, etter innloggingen | En global administrator gir rollen Application Administrator |
 | Rettighetene i Exchange | Agenten ser rollen Exchange Administrator under «My roles» | En global administrator gir rollen Exchange Administrator |
 
 ## Oppgavene

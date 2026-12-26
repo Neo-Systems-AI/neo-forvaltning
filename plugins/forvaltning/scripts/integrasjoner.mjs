@@ -19,16 +19,21 @@
 //
 //   --uten-neo   les ikke sandkassen (uten maskinklient ennå, eller uten nett)
 //
+// Integrasjonene er per miljø i Neo. Skriptet måler ett miljø, det skriptene arbeider i (neo.defaultEnv, sandkassen):
+// statusen og beviset til hvert steg i det miljøet, og verdiene i config-fila slik de gjelder der. En verdi uten et
+// bevis som sier at den er lest tilbake fra systemet i miljøet (`bevis.verdier`), står som ikke verifisert.
+//
 // Exit: 0 ingenting mangler · 1 noe mangler eller venter · 2 feil bruk eller config.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { load, resolve } from "./lib/neo-config.mjs";
+import { get, iMiljoet, load, resolve } from "./lib/neo-config.mjs";
+import { gyldigOrgnr } from "./lib/fnr.mjs";
 import { iHvelvet, names } from "./lib/nokler.mjs";
 import { apiSettings, neoApi } from "./lib/neo-api.mjs";
 import { enabled, MARKET, rows } from "./check-setup.mjs";
 import { bruken, erklart, erSystem, erUtsteder, finn, I_BRUK, iSandkassen, kilden, klienteneIBruk, manifestene, navnet, oppforinger } from "./manifester.mjs";
-import { parseYaml, tasks as readTasks } from "./sjekk.mjs";
+import { iMiljo, lesPersonaer, parseYaml, readKunde, tasks as readTasks, unnagjort } from "./sjekk.mjs";
 
 export class Usage extends Error {}
 
@@ -86,7 +91,7 @@ export function refsIn(root, dir, manifester = manifestene()) {
       const r = parseRef(t, manifester);
       if (!r) continue;
       const rel = relative(root, file).split(sep).join("/");
-      if (seen.has(t)) seen.get(t).files.push(rel);
+      if (seen.has(t)) seen.get(t).files.includes(rel) || seen.get(t).files.push(rel);
       else seen.set(t, { ...r, files: [rel] });
     }
   }
@@ -104,14 +109,39 @@ const BEVIS = "bevis";
 // mangler ikke, og teller ikke i statusen.
 const INFO = "info";
 
-// Neste oppgave i hos-kunden.md: den første som ikke er ferdig, og som ikke venter på noe annet.
+// Neste oppgave i hos-kunden.md: den første som ikke er ferdig i miljøet (eller ikke gjelder der), og som ikke venter
+// på noe annet.
 function nesteOppgave(mine, status) {
-  const open = mine.filter((t) => t.fields.status !== "ferdig");
-  const venter = (t) => t.etter.filter((e) => status.get(e) !== "ferdig");
+  const open = mine.filter((t) => !unnagjort(t.m.status));
+  const venter = (t) => t.etter.filter((e) => !unnagjort(status.get(e)));
   return { open, klar: open.find((t) => !venter(t).length), venter: open.map((t) => ({ t, paa: venter(t) })).filter((x) => x.paa.length) };
 }
 
 const ROLLE = { service: "Tjenesteklienten", user: "Brukerklienten", supplementary: "Tilleggsklienten" };
+
+// Filene som peker på noe, kort: de tre første, og hvor mange til.
+const filene = (files) => (files.length > 3 ? `${files.slice(0, 3).join(", ")} og ${files.length - 3} til` : files.join(", "));
+
+// Dekker et bevis en verdi? Stien i beviset er verdien selv, noe under den, eller noe over den
+// (`maskinporten.klienter.fiks.clientId` dekker klienten `maskinporten.klienter.fiks`).
+const dekker = (bevist, sti) => bevist === sti || bevist.startsWith(`${sti}.`) || sti.startsWith(`${bevist}.`);
+
+// Personaene som handler for en organisasjon, med systemet og innloggingen: «oppsett (samarbeidsportalen, testid)».
+export function handlerFor(personaer, org) {
+  const ut = [];
+  for (const p of personaer) for (const [sys, v] of Object.entries(p.data?.identiteter ?? {})) if (v && typeof v === "object" && String(v["handler-for"] ?? "").replace(/\s/g, "") === org) ut.push(`${p.id} (${sys}${v.innlogging ? `, ${v.innlogging}` : ""})`);
+  return ut;
+}
+
+// Identitetene som handler for en annen organisasjon: «oppsett (samarbeidsportalen) for 363086381».
+export function handlerForAndre(personaer, org) {
+  const ut = [];
+  for (const p of personaer) for (const [sys, v] of Object.entries(p.data?.identiteter ?? {})) {
+    const annen = v && typeof v === "object" ? String(v["handler-for"] ?? "").replace(/\s/g, "") : "";
+    if (annen && annen !== org) ut.push(`${p.id} (${sys}) for ${annen}`);
+  }
+  return ut;
+}
 
 /**
  * Hva som mangler per system og utsteder, og neste steg. Ren: alt den trenger, kommer inn.
@@ -120,9 +150,15 @@ const ROLLE = { service: "Tjenesteklienten", user: "Brukerklienten", supplementa
  * - `environment`: svaret fra Neo ({ integrations, mailboxes }), eller `{ feil }` når det ikke kunne leses;
  * - `keyNames`: navnene i hvelvet som et sett, eller `{ feil }`;
  * - `plugins`: pluginene som er på; `systemDirs`: mappene i integrasjoner/; `tasks`: oppgavene hos kunden;
- * - `manifester`: manifestene til pluginene (manifester.mjs).
+ * - `manifester`: manifestene til pluginene (manifester.mjs);
+ * - `miljo`: miljøet i Neo som måles (standard: neo.defaultEnv). `data` er config-fila slik den gjelder der;
+ * - `kundeOrg`: kundens organisasjonsnummer (kunde.yaml); `personaer`: personaene (lesPersonaer).
  */
-export function analyse({ data, refs = [], environment = null, keyNames = null, plugins = [], systemDirs = [], tasks = [], manifester = manifestene() }) {
+export function analyse({ data, refs = [], environment = null, keyNames = null, plugins = [], systemDirs = [], tasks: alleSteg = [], manifester = manifestene(), miljo = get(data, "neo.defaultEnv") ?? "sandkasse", kundeOrg = null, personaer = [] }) {
+  // Hvert steg med statusen og beviset i miljøet som måles.
+  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo) }));
+  const bevist = tasks.filter((t) => !t.error).flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map(String) : []));
+  const verifisert = (sti) => bevist.some((b) => dekker(b, sti));
   const part = (p) => manifester[p] && (erSystem(manifester[p]) || erUtsteder(manifester[p]));
   // Det kunden bruker: typene oppsettet peker på eller kunderepoet sier (neo.iBruk), og klientene deres med utstederen.
   // En utsteder kommer med fordi en integrasjon i bruk trenger en klient derfra, og står før systemet av samme grunn.
@@ -133,14 +169,14 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   const forAndre = new Set(klienter.filter((k) => k.utsteder && k.utsteder !== k.plugin).map((k) => k.utsteder));
   const order = (s) => (forAndre.has(s) ? 0 : 1);
   const systems = [...set].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
-  const status = new Map(tasks.filter((t) => !t.error).map((t) => [t.ref, t.fields.status]));
+  const status = new Map(tasks.filter((t) => !t.error).map((t) => [t.ref, t.m.status]));
   const envRefs = environment && !environment.feil ? new Set([...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].map((x) => x.ref)) : null;
   const finnes = iSandkassen(environment);
 
   const out = [];
   for (const system of systems) {
     const rader = [];
-    const add = (hva, st, neste) => rader.push({ hva, status: st, ...(neste ? { neste } : {}) });
+    const add = (hva, st, neste, mer = {}) => rader.push({ hva, status: st, ...(neste ? { neste } : {}), ...mer });
     const spec = manifester[system];
     const brukt = bruk.get(system) ?? new Set();
     const iBrukHer = spec ? oppforinger(spec).filter((o) => brukt.has(`${o.slag}:${o.type}`)) : [];
@@ -152,6 +188,13 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     const oppskrifter = [...new Set([...(somUtsteder ? [spec.utsteder.oppskrift] : []), ...iBrukHer.map((o) => o.oppskrift)].filter(Boolean))];
     const mine = tasks.filter((t) => t.system === system);
     const ikkeIBruk = spec && !iBrukHer.length && !somUtsteder;
+
+    // Hvorfor parten er med: flytene og filene i oppsettet som peker hit, det kunderepoet sier, og klientene den utsteder.
+    const hvorfor = [
+      ...refs.filter((r) => r.system === system).map((r) => `${r.kind === "integration" ? `${r.app} «${r.name}»` : `postboksen ${r.email} (${r.provider})`}: ${filene(r.files)} peker på den`),
+      ...sagt.filter((x) => finn(manifester, x.slag, x.type)?.plugin === system).map((x) => `${x.type}: ${I_BRUK}.${x.slag} i .claude/neo.config.json sier det`),
+      ...(somUtsteder ? [...new Set(klienter.filter((k) => k.utsteder === system && k.plugin !== system).map((k) => `utsteder ${(ROLLE[k.k.rolle] ?? "klienten").toLowerCase()} til ${k.o.type} (${k.plugin})`))] : []),
+    ];
 
     // Pluginen. En mappe i integrasjoner/ som ingen plugin kjenner, er kundens eget system: bare oppgavene følges.
     if (!spec) add(`Ingen plugin i ${MARKET} kjenner «${system}»: bare oppgavene hos kunden følges`, INFO);
@@ -167,12 +210,15 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       if (!ikkeIBruk) add(`integrasjoner/${system}/hos-kunden.md`, MANGLER, spec ? `Skriv stegene fra oppskriften i pluginen ${system}${oppskrifter.length ? ` (${oppskrifter.join(", ")})` : ""} inn i integrasjoner/${system}/hos-kunden.md, med tilgangen først` : `Skriv stegene hos kunden inn i integrasjoner/${system}/hos-kunden.md, med tilgangen først`);
     } else {
       for (const t of mine.filter((x) => x.error)) add(`${t.ref}`, MANGLER, `Rett yaml-blokken i ${t.file}: ${t.error}`);
-      for (const t of mine.filter((x) => !x.error && x.fields.status === "ferdig" && !x.fields.bevis)) add(`${t.ref} er ferdig uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis: { dato, hvordan, hva }`);
+      const uten = [...new Set(mine.filter((x) => !x.error && x.m.utenMiljo).map((x) => x.file))];
+      if (uten.length) add(`${uten.join(", ")} sier ikke hvilket miljø statusen gjelder: den er lest som den står. Flytt status og bevis på hvert steg under miljo.${miljo}, eller under miljøet de gjelder`, INFO);
+      for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && !x.m.bevis)) add(`${t.ref} er ferdig i ${miljo} uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis under miljo.${miljo}: { dato, hvordan, hva }`);
       const n = nesteOppgave(mine.filter((x) => !x.error), status);
-      if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
+      if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» i ${miljo} (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
       for (const { t, paa } of n.venter) add(`${t.ref} ${t.title}`.trim(), VENTER, `Venter på ${paa.join(", ")}`);
-      const ferdig = mine.filter((t) => t.fields.status === "ferdig").length;
-      if (!n.open.length) add(`Oppgavene hos kunden (${ferdig} av ${mine.length})`, OK);
+      const gjelder = mine.filter((t) => !t.error && t.m.status !== "gjelder-ikke");
+      const ferdig = gjelder.filter((t) => t.m.status === "ferdig").length;
+      if (!n.open.length) add(`Oppgavene hos kunden i ${miljo} (${ferdig} av ${gjelder.length}${gjelder.length < mine.length ? `; ${mine.length - gjelder.length} gjelder ikke her` : ""})`, OK);
     }
 
     // Klientene til hver type kunden bruker: utstederen må være sagt, og ha en plugin med oppskriften. Kan flere
@@ -191,9 +237,37 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
 
     // Verdiene i config-fila som ikke er hemmelige, og scopene klienten skal ha. Det som ikke er i bruk, krever ingenting.
     const alle = spec ? rows(data, system, manifester, { bruk: brukt }) : [];
+    // En verdi som er satt, men som ingen bevis i miljøet sier er lest tilbake fra systemet, er ikke verifisert der: den
+    // kan komme fra et tidligere oppsett eller et annet miljø, og brukes ikke før den er lest tilbake. Kundens valg
+    // (miljøet hos systemet, utstederen, navnet på klienten) leses ikke tilbake.
+    const register = spec?.utsteder?.klienter ? `${system}.${spec.utsteder.klienter}` : null;
+    const ikkeVerifisert = (sti) => add(`${sti}${iMiljoet(data, sti, miljo) ? "" : " (står uten miljø)"} er ikke verifisert i ${miljo}`, BEVIS, `Les ${sti} tilbake fra systemet slik oppskriften sier, rett den i .claude/neo.config.json om den ikke stemmer, og før stien i beviset på steget (bevis.verdier under miljo.${miljo}). Verdien brukes ikke før den er lest tilbake`);
     for (const r of ikkeIBruk ? [] : alle.filter((x) => !x.nokkel && !x.path.startsWith("neo.") && !valg.has(x.path))) {
       if (r.scopes) add(r.path, MANGLER, r.doc);
-      else if (!r.ok || plassholder(r.value)) add(r.path, MANGLER, `Les verdien av i systemet, og skriv den i .claude/neo.config.json: ${r.doc}`);
+      else if (!r.ok || plassholder(r.value)) add(r.path, MANGLER, `Les verdien av i systemet, og skriv den i .claude/neo.config.json${r.klientRad || r.path === register ? "" : `, under ${system}.byEnv.${miljo} når den er ulik i miljøene`}: ${r.doc}`);
+      else if (r.source === "config" && !r.valg && !r.klientRad && r.path !== register && !verifisert(r.path)) ikkeVerifisert(r.path);
+    }
+
+    // Klientene i bruk som er utstedt her, og står med navn i utstederens del av config-fila: organisasjonen som eier
+    // hver klient, og personaen som handler for den. Står ingen organisasjon på klienten, er det kundens.
+    for (const navn of register ? [...new Set(klienter.filter((k) => k.utsteder === system).flatMap((k) => (k.k.verdier ?? []).filter((v) => v.klient).map((v) => ({ navn: get(data, `${k.plugin}.${v.path}`), type: k.o.type }))).filter((x) => typeof x.navn === "string" && x.navn).map((x) => JSON.stringify(x)))].map((x) => JSON.parse(x)) : []) {
+      const sti = `${register}.${navn.navn}`;
+      const klient = get(data, sti);
+      if (!klient || typeof klient !== "object") continue;
+      const sagtOrg = klient.organisasjon === undefined ? null : String(klient.organisasjon).replace(/\s/g, "");
+      const org = sagtOrg ?? kundeOrg;
+      const hva = `Klienten «${navn.navn}» (til ${navn.type})`;
+      if (!org) add(`${hva}: organisasjonen som eier den, er ikke sagt`, MANGLER, `Sett ${sti}.organisasjon i .claude/neo.config.json til organisasjonsnummeret som eier klienten hos ${spec.utsteder.navn}, eller fyll ut kunde.organisasjonsnummer i kunde.yaml når det er kundens`);
+      else if (plassholder(org) || !gyldigOrgnr(org)) add(`${hva}: «${org}» er ikke et organisasjonsnummer`, MANGLER, `Sett ${sagtOrg ? `${sti}.organisasjon i .claude/neo.config.json` : "kunde.organisasjonsnummer i kunde.yaml"} til organisasjonsnummeret som eier klienten: 9 sifre`);
+      else {
+        const hvem = handlerFor(personaer, org);
+        const andre = handlerForAndre(personaer, org);
+        const om = `${hva}: organisasjonen ${org}${sagtOrg ? "" : " (kunden, fra kunde.yaml)"}`;
+        if (hvem.length) add(`${om}. Logg inn som ${hvem.join(" eller ")}`, OK);
+        // Uten en persona for organisasjonen kan ingen logge inn for klienten, så dette kommer før stegene hos kunden.
+        else add(`${om}. Ingen persona i test/personaer/ handler for den (handler-for: "${org}")${andre.length ? `. Personaene som finnes: ${andre.join(", ")}` : ""}`, BEVIS, `Avklar organisasjonen klienten «${navn.navn}» hører til, før noe steg gjøres. ${andre.length ? `Hører den til en organisasjon en persona alt handler for (${andre.join(", ")}), sett ${sti}.organisasjon i .claude/neo.config.json til den` : `Hører den til en annen organisasjon enn ${org}, sett ${sti}.organisasjon i .claude/neo.config.json`}. Er ${org} riktig, finn identiteten slik «Innloggingen i et system» i docs/oppsettet.md i pluginen forvaltning sier, og skriv personaen med handler-for: "${org}"`, { forst: true });
+      }
+      if (klient.clientId && !plassholder(klient.clientId) && !verifisert(sti) && !verifisert(`${sti}.clientId`)) ikkeVerifisert(`${sti}.clientId`);
     }
 
     // Hemmelighetene i hvelvet: bare navnene. En hemmelighet på en type kunden ikke bruker, mangler ikke.
@@ -226,13 +300,14 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     // informasjon.
     for (const o of spec ? oppforinger(spec).filter((o) => !brukt.has(`${o.slag}:${o.type}`) && finnes.some((x) => x.slag === o.slag && x.type === o.type)) : []) add(`${o.type} (${o.slag}) finnes i sandkassen, men er ikke i bruk: ingen peker i oppsettet viser til den, og ${I_BRUK}.${o.slag} sier det ikke`, INFO);
 
-    // Neste steg er det første som mangler eller mangler beviset, i rekkefølgen over; så det som ikke kunne leses, så det
+    // Neste steg er først det som må avklares før noe annet (en klient uten persona for organisasjonen), så det første
+    // som mangler eller mangler beviset, i rekkefølgen over; så det som ikke kunne leses, så det
     // som venter. Statusen er det verste: mangler, bevis, ukjent, venter.
-    const forste = rader.find((r) => r.status === MANGLER || r.status === BEVIS) ?? rader.find((r) => r.status === UKJENT) ?? rader.find((r) => r.status === VENTER);
+    const forste = rader.find((r) => r.forst) ?? rader.find((r) => r.status === MANGLER || r.status === BEVIS) ?? rader.find((r) => r.status === UKJENT) ?? rader.find((r) => r.status === VENTER);
     const verst = [MANGLER, BEVIS, UKJENT, VENTER].find((st) => rader.some((r) => r.status === st)) ?? OK;
     const ferdig = ikkeIBruk ? "Ingenting å gjøre: ikke i bruk" : rolle !== "utsteder" ? "Alt over er på plass: kjør «Verifiser» på integrasjonen i Neo, og før beviset" : spec.utsteder.klienter ? "Alt over er på plass: «Hent status» på hver klientregistrering i Neo, og før beviset" : "Alt over er på plass: klienten prøves med «Verifiser» på integrasjonen som bruker den";
     const utstederNavn = somUtsteder ? spec.utsteder.navn : null;
-    out.push({ system, navn: spec ? navnet(spec, rolle === "utsteder" ? "utsteder" : "system") : system, rolle, ...(rolle === "system og utsteder" && utstederNavn !== spec.system ? { utstederNavn } : {}), status: verst, neste: forste?.neste ?? ferdig, rader });
+    out.push({ system, navn: spec ? navnet(spec, rolle === "utsteder" ? "utsteder" : "system") : system, rolle, ...(rolle === "system og utsteder" && utstederNavn !== spec.system ? { utstederNavn } : {}), status: verst, neste: forste?.neste ?? ferdig, hvorfor, rader });
   }
   // Typer ingen plugin kjenner: i en peker i oppsettet, i neo.iBruk, eller i sandkassen. Pluginene på maskinen er eldre
   // enn Neo, eller typen har ingen plugin ennå.
@@ -244,7 +319,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     sett.add(hva);
     ukjente.push({ ref: x.ref ?? null, hva, hvor: x.hvor, files: [] });
   }
-  return { systems: out, ukjente };
+  return { miljo, systems: out, ukjente };
 }
 
 const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️", [INFO]: "ℹ️" };
@@ -252,12 +327,14 @@ const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳
 // Navnet på en part slik overskriften og trappa viser det: navnet i rollen, pluginen, og rollen når den er utsteder.
 export const tittel = (s) => `${s.navn === s.system ? s.system : `${s.navn} (${s.system})`}${s.rolle === "utsteder" ? ": utsteder" : s.rolle === "system og utsteder" ? (s.utstederNavn ? `: system, og utstederen ${s.utstederNavn}` : ": system og utsteder") : ""}`;
 
-export function render({ systems, ukjente, merknader = [] }, { kilde } = {}) {
-  const out = ["# Integrasjonene", ""];
+export function render({ systems, ukjente, merknader = [], miljo }, { kilde } = {}) {
+  const out = [`# Integrasjonene${miljo ? ` i ${miljo}` : ""}`, ""];
+  if (miljo) out.push(`Integrasjonene er per miljø i Neo. Dette er ${miljo}: stegene, bevisene og verdiene slik de står for det miljøet.`, "");
   if (kilde) out.push(kilde, "");
   if (!systems.length) out.push("Ingen integrasjoner ennå: oppsettet peker ikke på noen, og ingen plugin for et system eller en utsteder er på.", "");
   for (const s of systems) {
     out.push(`## ${MERKE[s.status]} ${tittel(s)}`, "");
+    if (s.hvorfor?.length) out.push(`Hvorfor: ${s.hvorfor.join("; ")}.`, "");
     for (const r of s.rader) out.push(`- ${MERKE[r.status]} ${r.hva}${r.status === VENTER ? `: ${r.neste}` : ""}`);
     out.push("", `→ Neste: ${s.neste}`, "");
   }
@@ -269,9 +346,9 @@ export function render({ systems, ukjente, merknader = [] }, { kilde } = {}) {
 export async function main(argv, { log = console.log, probe = {} } = {}) {
   const json = argv.includes("--json");
   const utenNeo = argv.includes("--uten-neo");
-  let root, data;
+  let root, data, miljo;
   try {
-    ({ root, data } = load());
+    ({ root, data, miljo } = load());
   } catch (e) {
     throw new Usage(e.message);
   }
@@ -283,7 +360,7 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
     try {
       const api = probe.api ?? neoApi(apiSettings(data));
       environment = await api.get("/api/config/environment");
-      kilde = `Sandkassen er lest: ${environment.integrations?.length ?? 0} integrasjoner og ${environment.mailboxes?.length ?? 0} postbokser.`;
+      kilde = `Neo er lest (${miljo}): ${environment.integrations?.length ?? 0} integrasjoner og ${environment.mailboxes?.length ?? 0} postbokser.`;
     } catch (e) {
       environment = { feil: e.message.split("\n")[0] };
       kilde = `Sandkassen kunne ikke leses: ${environment.feil}`;
@@ -303,7 +380,8 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
     const antall = (k) => Object.values(fra.kilder).filter((x) => x === k).length;
     kilde += antall("mappa") ? ` Manifestene er lest fra mappa ${fra.sti}.` : ` Manifestene er lest fra pluginene som er installert (${antall("installert") + antall("egen")}), og fra markedsplassen for resten (${antall("markedsplassen")}).`;
   }
-  const r = { ...analyse({ data, refs, environment, keyNames, plugins: probe.plugins ?? enabled(root), systemDirs, tasks: readTasks(root), manifester }), merknader: fra?.merknader ?? [] };
+  const kundeOrg = String(readKunde(root).data?.kunde?.organisasjonsnummer ?? "").replace(/\s/g, "") || null;
+  const r = { ...analyse({ data, refs, environment, keyNames, plugins: probe.plugins ?? enabled(root), systemDirs, tasks: readTasks(root), manifester, miljo, kundeOrg, personaer: lesPersonaer(root) }), merknader: fra?.merknader ?? [] };
   if (json) log(JSON.stringify({ refs, environment, manifester: fra ? { kilder: fra.kilder } : null, ...r }, null, 2));
   else log(render(r, { kilde }));
   return r.systems.some((s) => s.status !== OK) || r.ukjente.length || r.merknader.length ? 1 : 0;

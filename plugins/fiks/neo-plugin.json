@@ -12,6 +12,7 @@
   "verdier": [
     {
       "path": "miljo",
+      "valg": true,
       "required": true,
       "doc": "Miljøet i KS Fiks: test eller produksjon"
     }

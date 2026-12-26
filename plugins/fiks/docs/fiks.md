@@ -19,9 +19,17 @@ Avtalene med KS og Skatteetaten har egen behandlingstid. Start dem med en gang.
 
 ## Hvem gjør hva
 
-Agenten gjør stegene i Fiks forvaltning i nettleseren, med innloggingen til administratoren for organisasjonen, og
-prøver tjenestene med `/fiks:api`. Et menneske signerer avtalene, logger inn, og legger passordene i hvelvet. Identiteten
-for Fiks forvaltning, og organisasjonen den handler for, står i personaene i `test/personaer/` (`fiks-forvaltning`).
+Agenten gjør stegene i Fiks forvaltning i nettleseren, innlogget som administratoren for organisasjonen, og prøver
+tjenestene med `/fiks:api`. Et menneske signerer avtalene, og legger passordene i hvelvet. Hvem som logger inn i Fiks
+forvaltning, følger identiteten i personaen (`fiks-forvaltning` i `test/personaer/`), slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier. Organisasjonen er den KS
+Fiks-klienten hører til, og agenten leser organisasjonen Fiks forvaltning viser etter innloggingen.
+
+**I test** sier KS dette: organisasjonsnummeret i Maskinporten-tokenet er virksomhetens eget, fra Enhetsregisteret, og
+det samme nummeret er autorisert organisasjon på integrasjonen. Tilgangen til testmiljøet, og en testorganisasjon i
+Fiks forvaltning når kunden ikke har en, ber kunden KS om på fiks@ksdigital.no. Har kunden testbrukere i ID-porten,
+sendes de med. Testbrukere KS gir, logger inn med MinID i ID-porten, så de føres som `egen`. Mangler personaen, spør
+agenten hvem hos kunden som har tilgangen til Fiks forvaltning i test, ikke om et nummer.
 
 | Siden | Test | Produksjon |
 |---|---|---|
@@ -67,7 +75,8 @@ Be Skatteetaten om tilgang til Folkeregisteret, og godkjenn vilkårene.
 
 ### Få tilgang til `ks:fiks`
 
-1. Be KS om tilgang til `ks:fiks` for kundens organisasjonsnummer, i test og produksjon, på fiks@ksdigital.no.
+1. Be KS om tilgang til `ks:fiks` for organisasjonsnummeret KS Fiks-klienten hører til, på fiks@ksdigital.no, og si
+   om det gjelder test, produksjon eller begge.
 2. Legg `ks:fiks` på KS Fiks-klienten i Maskinporten når tilgangen er gitt.
 
 - **Hvem:** et menneske sender e-posten. Agenten skriver den ferdig, med organisasjonsnummeret og miljøene, og legger
@@ -82,7 +91,7 @@ I Fiks forvaltning:
 1. Sett opp organisasjonen.
 2. Lag en SvarUt-konto.
 
-- **Hvem:** agenten i nettleseren, med innloggingen til administratoren for organisasjonen.
+- **Hvem:** agenten i nettleseren, innlogget som administratoren for organisasjonen.
 - **Leser tilbake:** ID-en til kontoen til `fiks.svarutKonto`.
 - **Ferdig når** kontoen finnes, og ID-en står i config-fila.
 - **Verifiseres:** agenten åpner kontoen på nytt og leser ID-en av siden (`ui`).
@@ -95,7 +104,7 @@ I Fiks forvaltning:
 2. Gi integrasjonen tilgang til å sende.
 3. Lag passordet til integrasjonen.
 
-- **Hvem:** agenten lager integrasjonen, med innloggingen til administratoren. Passordet lager personen, slik
+- **Hvem:** agenten lager integrasjonen, innlogget som administratoren. Passordet lager personen, slik
   [Når et system viser en hemmelighet](../../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet) sier, under navnet `fiks--integrasjon-passord`. Agenten har integrasjonen i Neo åpen først, så personen limer
   passordet inn i hvelvet og i Neo i samme øyeblikk.
 - **Fyller ut:** klient-ID-en fra `maskinporten.klienter.fiks.clientId`, og organisasjonsnummeret.
@@ -164,8 +173,7 @@ Uten disse stegene sender SvarUt til Altinn i stedet for til innbyggerens digita
 3. Slå på «Digital postkasse til innbyggere» for SvarUt-kontoen i Fiks forvaltning.
 4. Gjennomfør en ROS-analyse.
 
-- **Hvem:** et menneske for skjemaet, vilkårene og ROS-analysen. Agenten gjør delegeringen og slår på innstillingen,
-  med brukerens innlogging.
+- **Hvem:** et menneske for skjemaet, vilkårene og ROS-analysen. Agenten gjør delegeringen og slår på innstillingen.
 - **Ferdig når** alle fire er gjort.
 - **Verifiseres:** agenten leser delegeringen i Altinn og innstillingen på kontoen (`ui`). Brukeren bekrefter skjemaet
   og ROS-analysen (`bruker`). En forsendelse til en syntetisk person med digital postkasse ender ikke som

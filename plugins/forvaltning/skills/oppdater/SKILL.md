@@ -104,6 +104,13 @@ versjonene, hva som er nytt fra endringsloggen, og hvordan hver konflikt ble lø
 Når pluginene og repoet er oppdatert, kjør trappa med `/forvaltning:env`. Repoet følger pluginen når trinn 3 ikke har
 noe gult.
 
+**Stegene hos kunden uten miljø.** Sier sjekken at en `integrasjoner/<system>/hos-kunden.md` ikke sier hvilket miljø
+statusen gjelder, står stegene på formen fra før statusen ble per miljø. Den leses fortsatt, og er gul, ikke rød.
+Skriv stegene om i PR-en med malen, slik `integrasjoner/README.md` viser: `status` og `bevis` flyttes inn under
+`miljo.<miljøet beviset er fra>`. Et steg som ikke er startet, mister bare `status`-linja. Vet ingen hvilket miljø et
+ferdig steg ble verifisert i, er det ikke verifisert: sett det til `ikke-startet` i sandkassen, så leses det tilbake
+på nytt.
+
 ## Regler
 
 - **Bare lesing til personen har sagt ja.**

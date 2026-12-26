@@ -10,8 +10,9 @@ oppskriften for systemet. Klienten lages før integrasjonen, fordi integrasjonen
 
 ## Hvem gjør hva
 
-Agenten gjør app-registreringen i Entra i nettleseren, med innloggingen til en som kan lage apper der. Et menneske
-logger inn, og lager client secret. Identiteten for Entra står i personaene i `test/personaer/` (`entra`).
+Agenten gjør app-registreringen i Entra i nettleseren. Et menneske lager client secret. En konto i Entra er en ekte
+identitet (`entra` i `test/personaer/`), så en som kan lage apper der, logger inn selv, slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier.
 
 | Siden | Adressen |
 |---|---|
@@ -23,7 +24,7 @@ Sjekkes før app-registreringen lages, med svaret fra Entra selv.
 
 | Tilgangen | Sjekken | Mangler den |
 |---|---|---|
-| Rettighetene til å lage en app-registrering | Agenten logger inn i Entra med identiteten i personaen, og ser rollen under «My roles» | En global administrator gir rollen Application Administrator |
+| Rettighetene til å lage en app-registrering | Agenten ser rollen under «My roles» i Entra, etter innloggingen | En global administrator gir rollen Application Administrator |
 
 ## Oppgavene
 

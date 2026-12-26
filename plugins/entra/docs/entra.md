@@ -17,9 +17,10 @@ Klienten for innloggingen er appen i kundens Entra ID, som er utstederen.
 
 ## Hvem gjør hva
 
-Agenten gjør stegene i Entra i nettleseren, med innloggingen til en som har rettighetene over, og stegene i Neo med
-brukerens innlogging. Et menneske logger inn, gjør stegene der en hemmelighet vises (client secret og SCIM-tokenet),
-legger TXT-posten i DNS når agenten ikke har tilgang dit, og slår på «Kun SSO». Identiteten for Entra står i personaene i `test/personaer/` (`entra`).
+Agenten gjør stegene i Entra i nettleseren, og stegene i Neo med brukerens innlogging. Et menneske gjør stegene der en
+hemmelighet vises (client secret og SCIM-tokenet), legger TXT-posten i DNS når agenten ikke har tilgang dit, og slår
+på «Kun SSO». En konto i Entra er en ekte identitet (`entra` i `test/personaer/`), så en som har rettighetene over,
+logger inn selv, slik [Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier.
 
 | Siden | Adressen |
 |---|---|
@@ -32,7 +33,7 @@ Sjekkes før appen lages, med svaret fra Entra selv.
 
 | Tilgangen | Sjekken | Mangler den |
 |---|---|---|
-| Rettighetene til å lage appen og gi samtykke | Agenten logger inn i Entra med identiteten i personaen, og ser rollen under «My roles» | En global administrator gir rollen Cloud Application Administrator |
+| Rettighetene til å lage appen og gi samtykke | Agenten ser rollen under «My roles» i Entra, etter innloggingen | En global administrator gir rollen Cloud Application Administrator |
 | Lisensen til å tildele grupper | Agenten ser Entra ID P1 eller P2 under lisensene i tenanten | Avklar lisensen med Microsoft før gruppene tas i bruk |
 | DNS for domenet | Brukeren sier hvem som kan legge inn TXT-posten (`bruker`) | Finn den som eier DNS før redirect-adressen og TXT-posten lages |
 

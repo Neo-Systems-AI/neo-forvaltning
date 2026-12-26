@@ -203,7 +203,7 @@ test("utstederne: hver utsteder Neo har, har en utstederplugin eller en grunn, o
   assert.match(funn(modell({ brev: to })).join("\n"), /klienten kan ha flere utstedere \(porten, brev\), så kunderepoet må si hvilken/);
   to.integrasjoner[0].verdier.push({ path: "utsteder", utsteder: true, required: true, doc: "Utstederen" });
   to.integrasjoner[0].klienter[0].verdier.push({ path: "tokenUrl", required: true, bareFor: ["brev"], doc: "Token-adressen hos brevtjenesten" });
-  assert.deepEqual(funn(modell({ brev: to, oppskrift: OPPSKRIFT("\nUtstederen står i `brev.utsteder`, token-adressen i `brev.tokenUrl`.\n") })).filter((m) => !/har ingen klienter med navn/.test(m)), []);
+  assert.deepEqual(funn(modell({ brev: to, oppskrift: OPPSKRIFT("\nUtstederen står i `brev.utsteder`.\n\n### Les token-adressen\n\n- **Hvem:** agenten.\n- **Leser tilbake:** token-adressen til `brev.tokenUrl`.\n- **Ferdig når** adressen står i config-fila.\n- **Verifiseres:** agenten leser siden (`ui`).\n") })).filter((m) => !/har ingen klienter med navn/.test(m)), []);
 });
 
 test("formen på manifestet: klientene på hver integrasjon med rolle, auth og utsteder, system bare med typer, og hver verdi ett sted", () => {
@@ -242,9 +242,14 @@ test("oppskriften: ankeret finnes og har steg, tilgangen står, hvert steg har h
     "Steget «Signer» mangler «- **Ferdig når**»: når steget er ferdig",
     "Steget «Signer»: «Verifiseres» sier kanalen beviset føres med: (`api`), (`ui`), (`bruker`) eller (`kan-ikke`)",
     "Steget «Signer» leser tilbake til brev.finnesIkke, som ikke er en verdi i manifestet til brev",
+    'Verdien brev.konto er verken et valg kunden tar ("valg": true) eller lest tilbake i et steg («- **Leser tilbake:**» med stien `brev.konto`). Uten det står den som ikke verifisert hos kunden for alltid',
   ]);
   const uten = "# Brev\n\n## Tilgangen\n\n| Tilgangen | Sjekken | Mangler den |\n|---|---|---|\n| A | B | C |\n\n## Oppgavene\n\n### Signer\n\n- **Hvem:** et menneske.\n- **Ferdig når** signert.\n- **Verifiseres:** agenten ser tjenesten (`ui`).\n";
-  assert.deepEqual(funn(modell({ oppskrift: uten })).map((x) => x.slice(0, 40)), ["Verdien brev.konto står ikke i en oppskr", "Verdien brev.klient står ikke i en oppsk", "Hemmeligheten brev--passord står ikke i "]);
+  assert.deepEqual(funn(modell({ oppskrift: uten })).map((x) => x.slice(0, 40)), ["Verdien brev.konto står ikke i en oppskr", "Verdien brev.klient står ikke i en oppsk", "Hemmeligheten brev--passord står ikke i ", "Verdien brev.konto er verken et valg kun"]);
+  // Et valg kunden tar, leses ikke tilbake: merket valg trenger ingen «Leser tilbake».
+  const valgt = "# Brev\n\n## Tilgangen\n\n| Tilgangen | Sjekken | Mangler den |\n|---|---|---|\n| A | B | C |\n\n## Oppgavene\n\n### Signer\n\nKontoen står i `brev.konto`, klienten i `brev.klient`, passordet er `brev--passord`.\n\n- **Hvem:** et menneske.\n- **Ferdig når** signert.\n- **Verifiseres:** agenten ser tjenesten (`ui`).\n";
+  assert.match(funn(modell({ oppskrift: valgt })).join("\n"), /^Verdien brev\.konto er verken et valg kunden tar/);
+  assert.deepEqual(funn(modell({ oppskrift: valgt, brev: endret((m) => (m.integrasjoner[0].verdier[0].valg = true)) })), []);
 });
 
 test("malen.json er ikke eldre enn malen på main, og sjekken finnes i check/", async () => {
@@ -286,4 +291,25 @@ test("en ny sjekk og en ny mal i samme runde: pluginen går først, og det er r�
   // Bare malen er ny (sjekken er den malen alt låser): pluginen venter på malen, som før.
   writeFileSync(join(root, "plugins/forvaltning/malen.json"), JSON.stringify({ mal: "0.12.0", sjekk: "4.6.0" }));
   assert.deepEqual((await checkMalen(root, mal("0.11.1", "4.6.0"), uten("v0.12.0"), uten("sjekk-v4.6.0"))).map((x) => x.level), [undefined]);
+});
+
+test("et avsnitt fra docs/ som står i en skill, er likt dokumentet: dokumentet er kilden, og sync skriver blokken", async () => {
+  const { avsnitt, blokker, skrivBlokker } = await import("./sync-shared.mjs");
+  const root = repo();
+  mkdirSync(join(root, "plugins/p/docs"));
+  mkdirSync(join(root, "plugins/p/skills/s"), { recursive: true });
+  const doc = "# Dok\n\n## Slik snakker du med personen\n\n- Svar kort.\n\n### Et eksempel\n\n> Kort.\n\n## Noe annet\n\nIkke med.\n";
+  writeFileSync(join(root, "plugins/p/docs/oppsettet.md"), doc);
+  assert.equal(avsnitt(doc, "slik-snakker-du-med-personen"), "- Svar kort.\n\n### Et eksempel\n\n> Kort.", "til neste overskrift på samme nivå");
+  assert.equal(avsnitt(doc, "finnes-ikke"), null);
+  const skill = (innhold) => `# Skill\n\n<!-- fra docs/oppsettet.md#slik-snakker-du-med-personen: kopiert med node scripts/sync-shared.mjs, endres der -->\n${innhold}<!-- slutt -->\n\n## Resten\n`;
+  const fil = join(root, "plugins/p/skills/s/SKILL.md");
+  writeFileSync(fil, skill("\n- Svar langt.\n\n"));
+  assert.deepEqual(run(root).filter((x) => x.check === "skills").map((x) => `${x.file}: ${x.message}`), ["plugins/p/skills/s/SKILL.md: Blokken fra docs/oppsettet.md#slik-snakker-du-med-personen er ikke lik avsnittet i dokumentet. Dokumentet er kilden: endre det der, og kjør node scripts/sync-shared.mjs"]);
+  assert.deepEqual(skrivBlokker(root), [fil]);
+  assert.equal(readFileSync(fil, "utf8"), skill("\n- Svar kort.\n\n### Et eksempel\n\n> Kort.\n\n"));
+  assert.deepEqual(blokker(root).map((b) => b.same), [true]);
+  assert.deepEqual(run(root).filter((x) => x.check === "skills"), []);
+  writeFileSync(fil, skill("").replace("#slik-snakker-du-med-personen", "#borte"));
+  assert.match(run(root).find((x) => x.check === "skills").message, /^Kopierer docs\/oppsettet\.md#borte, som ikke finnes i plugins\/p/);
 });

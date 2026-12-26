@@ -10,10 +10,10 @@ import { gyldigOrgnr } from "../shared/fnr.mjs";
 export const CHECKS = [
   { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per miljø, landskapet bare i felles/, og ingen oppsett/ i en løsning eller i felles/" },
-  { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
+  { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, det et system har per miljø under <system>.byEnv.<miljø>, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver løsning har losning.yaml med formål, eier, status og integrasjonene, og hva den bygger på når den er ute av utkast" },
-  { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har status, hvem, om agenten eller et menneske gjør dem, det de venter på, og beviset når de er ferdige" },
+  { name: "integrasjon", about: "Ingen hemmelighet står med verdi, og oppgavene hos kunden har hvem, om agenten eller et menneske gjør dem, det de venter på, og statusen og beviset per miljø i Neo" },
   { name: "persona", about: "Hver persona har navn og rolle, identitetene er testidentiteter eller personens egen innlogging, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den prøver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger på, hver med rolle og fødselsnummer, og fakta fra en kilde har datoen de ble lest" },
@@ -22,6 +22,9 @@ export const CHECKS = [
 export const TYPER = ["kunde", "standard"];
 export const STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 export const STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
+// Per miljø kan et steg også stå som «gjelder-ikke», med hvorfor: steget trengs ikke i det miljøet.
+export const GJELDER_IKKE = "gjelder-ikke";
+export const STATUS_I_MILJO = [...STATUS_OPPGAVE, GJELDER_IKKE];
 // Hvem som gjør steget: agenten (i Neo-UI, med maskinklienten eller i nettleseren) eller et menneske hos kunden.
 export const GJOR = ["agent", "menneske"];
 // Hvordan et steg er verifisert: agenten med et API-kall eller en plugin-kommando, agenten som leste siden i
@@ -172,6 +175,11 @@ export function readConfig(root) {
     if (v.apiClient !== undefined && !/^[^<>\s]+$/.test(String(v.apiClient?.clientId ?? ""))) f.push({ check: "config", level: "warn", file, message: `Maskinklienten for ${env} er ikke fylt ut (neo.byEnv.${env}.apiClient). Skriptene i forvaltning trenger den` });
     if (isMap(v.apiClient) && "clientSecret" in v.apiClient) f.push({ check: "config", file, message: `neo.byEnv.${env}.apiClient.clientSecret: ${NOKLER} (neo--${env}-klient)` });
   }
+  for (const [del, v] of Object.entries(data)) {
+    if (del === "neo" || !isMap(v) || v.byEnv === undefined) continue;
+    if (!isMap(v.byEnv)) f.push({ check: "config", file, message: `${del}.byEnv er et kart per miljø i Neo, med det ${del} har i miljøet: { "sandkasse": { … } }. Rett formen` });
+    else for (const env of Object.keys(v.byEnv)) if (!envs.includes(env)) f.push({ check: "config", file, message: `${del}.byEnv.${env} er ikke et miljø i neo.environments. Miljøene er ${envs.join(" og ") || MILJOER.join(" og ")}: rett navnet` });
+  }
   if (data.hvelv === undefined || /<[^>]*>/.test(String(data.hvelv))) f.push({ check: "config", level: "warn", file, message: "Hvelvet er ikke fylt ut (hvelv): navnet på Key Vault-hvelvet nøklene ligger i" });
   else if (typeof data.hvelv !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(data.hvelv)) f.push({ check: "config", file, message: `hvelv er navnet på et Key Vault-hvelv (3–24 tegn: bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.hvelv)}` });
   if (data.nokkelPrefiks !== undefined && (typeof data.nokkelPrefiks !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(data.nokkelPrefiks))) f.push({ check: "config", file, message: `nokkelPrefiks er et kort navn for repoet i et delt hvelv (små bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.nokkelPrefiks)}` });
@@ -274,8 +282,24 @@ export function tasks(root) {
   return out;
 }
 
-export function checkIntegrasjoner(root) {
+// Statusen og beviset til et steg i ett miljø i Neo. Et steg står én gang, med `miljo: { <miljø>: { status, bevis } }`;
+// et miljø som ikke står der, er ikke startet, og et steg uten `miljo` er ikke startet noe sted. Den gamle formen har
+// `status` eller `bevis` rett på steget, uten miljø: den leses som den står, for miljøet det spørres om, og `utenMiljo`
+// sier at steget ikke sier hvilket miljø det gjelder.
+const gammelForm = (fields) => fields?.miljo === undefined && (fields?.status !== undefined || fields?.bevis !== undefined);
+export function iMiljo(fields, env) {
+  if (!gammelForm(fields)) {
+    const m = isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
+    return { status: m.status ?? "ikke-startet", ...(m.bevis != null ? { bevis: m.bevis } : {}), ...(text(m.hvorfor) ? { hvorfor: m.hvorfor } : {}) };
+  }
+  return { status: fields?.status, ...(fields?.bevis != null ? { bevis: fields.bevis } : {}), utenMiljo: true };
+}
+// Et steg som er ferdig i miljøet, eller som ikke gjelder der, holder ikke noe annet tilbake.
+export const unnagjort = (status) => status === "ferdig" || status === GJELDER_IKKE;
+
+export function checkIntegrasjoner(root, envs = []) {
   const f = [];
+  const miljoer = envs.length ? envs : MILJOER;
   for (const system of dirs(root, "integrasjoner")) {
     for (const rel of yamlFiles(root, `integrasjoner/${system}`).filter((x) => x !== `integrasjoner/${system}/hemmeligheter.yaml`)) {
       const y = readYaml(root, rel, "integrasjon", f);
@@ -284,6 +308,7 @@ export function checkIntegrasjoner(root) {
   }
   const all = tasks(root);
   const refs = new Set();
+  const utenMiljo = new Map();
   for (const t of all) {
     const at = { check: "integrasjon", file: t.file, line: t.line };
     if (t.error) {
@@ -292,12 +317,34 @@ export function checkIntegrasjoner(root) {
     }
     if (refs.has(t.ref)) f.push({ ...at, message: `Id-en ${t.id} er brukt før i ${t.file}. Gi denne en ny id` });
     refs.add(t.ref);
-    if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status må være ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
+    const bevis = (b, status, hvor = "") => f.push(...checkBevis(b, status).map((message) => ({ ...at, ...(message.warn ? { level: "warn" } : {}), message: `${t.id}${hvor}: ${message.text}` })));
+    if (gammelForm(t.fields)) {
+      // Den gamle formen: statusen og beviset står på steget, uten miljø. Den leses i en overgang, og er gul.
+      if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status må være ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
+      bevis(t.fields.bevis, t.fields.status);
+      if (!utenMiljo.has(t.file)) utenMiljo.set(t.file, t.line);
+    } else if (t.fields.miljo === undefined) {
+      // Ikke startet i noe miljø.
+    } else if (!isMap(t.fields.miljo)) f.push({ ...at, message: `${t.id}: miljo er et kart per miljø i Neo: { sandkasse: { status: ferdig, bevis: { … } }, produksjon: { status: ikke-startet } }` });
+    else {
+      for (const k of ["status", "bevis"]) if (t.fields[k] !== undefined) f.push({ ...at, message: `${t.id}: ${k} står både på steget og under miljo. Flytt ${k} under miljøet det gjelder (miljo.<miljø>.${k}), og ta det bort fra steget` });
+      for (const [env, m] of Object.entries(t.fields.miljo)) {
+        const hvor = `, miljo.${env}`;
+        if (!miljoer.includes(env)) f.push({ ...at, message: `${t.id}: ${env} er ikke et miljø i Neo (${miljoer.join(", ")}). Rett navnet under miljo` });
+        if (!isMap(m)) {
+          f.push({ ...at, message: `${t.id}${hvor} er et kart: { status, bevis }` });
+          continue;
+        }
+        if (!STATUS_I_MILJO.includes(m.status)) f.push({ ...at, message: `${t.id}${hvor}: status må være ${STATUS_I_MILJO.join(", ")}. Sett den som gjelder` });
+        if (m.status === GJELDER_IKKE && !text(m.hvorfor)) f.push({ ...at, message: `${t.id}${hvor}: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i ${env}` });
+        bevis(m.bevis, m.status, hvor);
+      }
+    }
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gjør det` });
     if (t.fields.gjor == null) f.push({ ...at, level: "warn", message: `${t.id}: gjor mangler. Sett gjor: agent eller gjor: menneske; lista hos kunden viser bare menneskestegene` });
     else if (!GJOR.includes(t.fields.gjor)) f.push({ ...at, message: `${t.id}: gjor må være ${GJOR.join(" eller ")}. Sett den som gjelder` });
-    f.push(...checkBevis(t.fields.bevis, t.fields.status).map((message) => ({ ...at, ...(message.warn ? { level: "warn" } : {}), message: `${t.id}: ${message.text}` })));
   }
+  for (const [file, line] of utenMiljo) f.push({ check: "integrasjon", level: "warn", file, line, message: `Stegene sier ikke hvilket miljø i Neo statusen og beviset gjelder. Integrasjonene er per miljø: flytt status og bevis på hvert steg under miljo.<miljø> (miljo: { sandkasse: { status, bevis }, produksjon: { status } }), slik integrasjoner/README.md viser. Til da leses statusen som den står, i begge miljøene` });
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter på ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
   return f;
 }
@@ -314,6 +361,7 @@ export function checkBevis(bevis, status) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, ÅÅÅÅ-MM-DD" });
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan må være ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
+  if (bevis.verdier !== undefined && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
   return out;
 }
 
@@ -357,6 +405,15 @@ export function checkIdentiteter(y, rel) {
 }
 
 export const personas = (root) => yamlFiles(root, PERSONAER).map((rel) => ({ rel, id: rel.split("/").pop().replace(/\.ya?ml$/, "") }));
+
+// Personaene, lest: { id, rel, data } for dem som er et kart. Til integrasjonene i forvaltning, som finner personaen som
+// handler for organisasjonen en klient hører til.
+export function lesPersonaer(root) {
+  return personas(root).flatMap(({ rel, id }) => {
+    const y = readYaml(root, rel, "persona", []);
+    return isMap(y) ? [{ id, rel, data: y }] : [];
+  });
+}
 
 export function checkPersonaer(root) {
   const f = [];

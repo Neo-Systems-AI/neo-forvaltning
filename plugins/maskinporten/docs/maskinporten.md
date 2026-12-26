@@ -23,15 +23,45 @@ på klientregistreringen i Neo, som agenten lager så snart klienten finnes.
 
 ## Hvem gjør hva
 
-Agenten gjør stegene i Samarbeidsportalen og i Neo i nettleseren, med innloggingen til den som har rettigheten. Et
-menneske gjør det som krever en ekte identitet eller en hemmelighet: innloggingen, signeringen, rettigheten i Altinn,
-og den private nøkkelen til feilsøking. Identiteten for
-innloggingen, og organisasjonen den handler for, står i personaene i `test/personaer/` (`samarbeidsportalen`).
+Agenten gjør stegene i Samarbeidsportalen og i Neo i nettleseren. Et menneske gjør signeringen, gir rettigheten i
+Altinn, og lager den private nøkkelen til feilsøking. Hvem som logger inn i Samarbeidsportalen, følger identiteten i
+personaen (`samarbeidsportalen` i `test/personaer/`), slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier.
+
+**En klient hører til en organisasjon.** Den står på klienten, i `maskinporten.klienter.<klient>.organisasjon`, og er
+kundens egen når den ikke står der. To klienter kan ha hver sin: eieren av et API gir scopet til én organisasjon, så
+en pilot kan ha klientene i hver sin organisasjon. Agenten logger inn som
+personaen som handler for klientens organisasjon, og velger den virksomheten etter innloggingen.
 
 | Siden | Test | Produksjon |
 |---|---|---|
 | Samarbeidsportalen, selvbetjeningen | <https://sjolvbetjening.test.samarbeid.digdir.no> | <https://sjolvbetjening.samarbeid.digdir.no> |
 | Tilgangsstyringen i Altinn | <https://tt02.altinn.no> | <https://www.altinn.no> |
+
+## Innloggingen i selvbetjeningen
+
+Selvbetjeningen er sikret med Ansattporten, i test og i produksjon, og tilgangen delegeres i Altinn av en som er
+bemyndiget i virksomheten.
+
+Agenten velger innloggingen personaen sier, blant valgene siden viser når den står der:
+
+- **`innlogging: testid`,** en syntetisk person i test: agenten velger TestID, skriver fødselsnummeret fra personaen,
+  og velger virksomheten i `handler-for`.
+- **`innlogging: egen`,** i test og i produksjon: personen logger inn selv, og agenten velger virksomheten etterpå.
+
+Etter innloggingen leser agenten organisasjonsnummeret selvbetjeningen viser, og holder det mot klientens
+organisasjon.
+
+**Mangler testidentiteten.** Agenten spør ikke forvalteren om et fødselsnummer.
+
+- **Finnes virksomheten fra før,** spør agenten hvem hos kunden som har rettigheten i den, og hvor identiteten står.
+- **En syntetisk person finnes i Tenor testdata-søk** hos Skatteetaten, som Digdir anbefaler for testbrukere. Tenor
+  har testvirksomheter med syntetiske organisasjonsnumre, der rollene er dekket av syntetiske personer. Tenor krever
+  innlogging med ID-porten, så et menneske gjør søket: agenten åpner <https://www.skatteetaten.no/testdata/> og sier
+  hva som skal finnes, en person med rolle i virksomheten i `handler-for`.
+
+Personen skriver identiteten i personaen, eller gir den til agenten, som skriver den. En syntetisk identitet er ikke en
+hemmelighet, og står i `test/personaer/`.
 
 ## Tilgangen
 
@@ -40,7 +70,7 @@ Maskinporten. Et scope som står i en liste, er ikke gitt.
 
 | Tilgangen | Sjekken | Mangler den |
 |---|---|---|
-| Kunden er med i Samarbeidsportalen | Agenten logger inn med identiteten i personaen, og ser organisasjonen i selvbetjeningen | [Bli med i Samarbeidsportalen](#bli-med-i-samarbeidsportalen) |
+| Organisasjonen er med i Samarbeidsportalen | Etter innloggingen viser selvbetjeningen organisasjonsnummeret til klientens organisasjon | [Bli med i Samarbeidsportalen](#bli-med-i-samarbeidsportalen) |
 | Personen kan lage klienter | Selvbetjeningen gir valget for å lage en ny integrasjon for organisasjonen | [Gi rettigheten](#gi-rettigheten-til-å-lage-klienter) |
 | Eieren av API-et har gitt kunden scopet | Agenten leser scopene organisasjonen har tilgang til, i selvbetjeningen. Når klienten finnes, «Hent status» på klientregistreringen i Neo: «Virksomheten har ikke tilgang» betyr at tilgangen ikke er gitt | Be eieren om tilgang, se oppskriften for integrasjonen |
 
@@ -53,29 +83,32 @@ Dette har egen behandlingstid hos Digdir. Start med en gang.
 
 - **Hvem:** et menneske hos kunden. Bruksvilkårene signeres av en som kan forplikte kunden.
 - **Ferdig når** kunden har tilgang til Samarbeidsportalen, og bruksvilkårene er signert.
-- **Verifiseres:** agenten logger inn i selvbetjeningen med identiteten i personaen, og ser organisasjonen (`ui`).
+- **Verifiseres:** agenten leser organisasjonsnummeret selvbetjeningen viser etter innloggingen (`ui`).
 
 ### Gi rettigheten til å lage klienter
 
 Hovedadministratoren i Altinn gir den som skal lage klientene, rettigheten «Selvbetjening av klienter i
-ID-porten/Maskinporten». I produksjon logger den personen inn med Ansattporten.
+ID-porten/Maskinporten», som gjelder test og produksjon. «Selvbetjening for testing i ID-porten/Maskinporten» gjelder
+bare testmiljøet.
 
 - **Hvem:** hovedadministratoren i Altinn, i tilgangsstyringen. Agenten fører personen dit og sier hvilken rettighet og
   hvem som skal ha den.
 - **Ferdig når** personen kan lage klienter på kundens organisasjonsnummer.
-- **Verifiseres:** agenten logger inn i selvbetjeningen som den personen, og ser valget for å lage en ny integrasjon
-  (`ui`).
+- **Verifiseres:** agenten ser valget for å lage en ny integrasjon i selvbetjeningen, etter innloggingen med
+  identiteten til den personen (`ui`).
 
 ### Lag klientene
 
-Lag én klient per integrasjon og per miljø, på kundens organisasjonsnummer.
+Lag én klient per integrasjon og per miljø, i organisasjonen klienten hører til.
 
-- **Hvem:** agenten i nettleseren, med innloggingen til den som har rettigheten.
+- **Hvem:** agenten i nettleseren, innlogget for klientens organisasjon.
 - **Siden:** selvbetjeningen, ny integrasjon av typen Maskinporten.
 - **Fyller ut:** navnet og beskrivelsen (Neo, og integrasjonen), og scopene fra `maskinporten.klienter.<klient>.scopes`.
   Scopene står i oppskriften for hver integrasjon. Et scope eieren av API-et gir kunden senere, legges på klienten
   her, på samme måte.
-- **Leser tilbake:** klient-ID-en til `maskinporten.klienter.<klient>.clientId`, og miljøet til `maskinporten.miljo`.
+- **Leser tilbake:** klient-ID-en til `maskinporten.klienter.<klient>.clientId`, organisasjonsnummeret selvbetjeningen
+  viser til `maskinporten.klienter.<klient>.organisasjon` når det ikke er kundens eget, og miljøet til
+  `maskinporten.miljo`.
 - **Ferdig når** hver klient finnes, og klient-ID-en står i config-fila.
 - **Verifiseres:** agenten åpner klienten på nytt i selvbetjeningen og leser klient-ID-en og scopene (`ui`).
 
@@ -83,7 +116,8 @@ Lag én klient per integrasjon og per miljø, på kundens organisasjonsnummer.
 
 Gjøres så snart klienten finnes. Neo lager nøkkelparet og viser den offentlige nøkkelen.
 
-- **Hvem:** agenten i sandkassen i Neo-UI og i selvbetjeningen, med brukerens innlogging.
+- **Hvem:** agenten, i sandkassen i Neo-UI med brukerens innlogging, og i selvbetjeningen innlogget for klientens
+  organisasjon.
 - **Fyller ut:** klient-ID-en og miljøet fra config-fila, i Neo. Den offentlige nøkkelen fra Neo, på klienten i
   selvbetjeningen.
 - **Ferdig når** «Hent status» i Neo ikke viser noen av de to feilene under [Slik prøves det](#slik-prøves-det).
@@ -117,10 +151,14 @@ vil. Den trengs ikke for oppsettet: tilgangen før noe bygges sjekkes med «Hent
 |---|---|---|
 | Miljøet klientene er registrert i (`test` eller `produksjon`) | `maskinporten.miljo` | Nei |
 | Klient-ID-en | `maskinporten.klienter.<klient>.clientId` | Nei |
+| Organisasjonen klienten hører til, når den ikke er kundens egen | `maskinporten.klienter.<klient>.organisasjon` | Nei |
 | Scopene | `maskinporten.klienter.<klient>.scopes` | Nei |
 | Kundens private nøkkel til feilsøking (PEM), valgfri | `maskinporten--<klient>-nokkel` i hvelvet | Ja |
 
 `<klient>` er `altinn`, `fiks` eller `krr`. Den private nøkkelen Neo bruker, blir i Neo og står ikke i hvelvet.
+
+Klientene er per miljø i Neo. Det som er ulikt i sandkassen og produksjonen (klient-ID-en, organisasjonen, miljøet),
+står under `maskinporten.byEnv.<miljø>`, på samme sti: `maskinporten.byEnv.sandkasse.klienter.fiks.clientId`.
 
 ## I Neo
 

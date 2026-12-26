@@ -1,15 +1,46 @@
 ---
 name: integrasjoner
-description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene Neo kobles til, og utstederne av klientene integrasjonene logger inn med. Regner ut hva sandkassen trenger fra pekerne i oppsett/, sjekker tilgangen før noe bygges, gjør stegene i systemene selv (i nettleseren med brukerens innlogging, eller med API), gir menneskestegene ferdig forberedt, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når trappa sier at et system mangler noe, når en løsning skal bruke et nytt system, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
+description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene Neo kobles til, og utstederne av klientene integrasjonene logger inn med. Regner ut hva sandkassen trenger fra pekerne i oppsett/, og sier per integrasjon hvilke filer som peker på den. Måler ett miljø i Neo, sandkassen - stegene, bevisene og verdiene slik de står der. Sjekker tilgangen før noe bygges, velger personaen ut fra organisasjonen klienten hører til, gjør stegene i systemene selv (i nettleseren, eller med API), gir menneskestegene ferdig forberedt, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når en løsning skal bruke et system, når sandkassen skal bygges opp igjen, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
 ---
 
 # Integrasjonene
 
 Målet er at hver integrasjon virker i sandkassen, og at hvert steg på veien er verifisert. Hvordan et steg verifiseres,
 og hvordan et menneskesteg gis, står ett sted: README-en til pluginen `solution`, under «Løkka». Hvordan en hemmelighet
-håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Hvordan
-agenten snakker med personen, hvordan en plugin som mangler, installeres uten omstart, og hvordan verdiene og bevisene
-kommer inn på `main`, står i `${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md`.
+håndteres, står ett sted: `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`, under «Når et system viser en hemmelighet». Hvem som
+logger inn i et system, hvilken persona som brukes, hvordan en plugin som mangler, installeres uten omstart, og hvordan
+verdiene og bevisene kommer inn på `main`, står i `${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md`.
+
+## Slik svarer du
+
+<!-- fra docs/oppsettet.md#slik-snakker-du-med-personen: kopiert med node scripts/sync-shared.mjs, endres der -->
+
+Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øverst i skillene som bruker det.
+
+- **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget.
+- **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite»). Trappa og oversiktene er til deg.
+  Gjengi bare raden svaret handler om.
+- **Si rett ut hva du fant,** med ordene personen bruker: «sandkassen har ikke løsningen, og repoet har den», ikke en liste
+  over det som er grønt.
+- **Ett spørsmål om gangen:** det som stopper neste steg.
+- **Spør bare om det personen kan svare på.** En id, et nummer eller en adresse leter du opp selv, der den står. Finner
+  du den ikke, si hvor du lette, og spør om hvem som har den eller hvor den står, ikke om verdien.
+- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis.
+- **Resten bare når personen spør:** det som er grønt, det du gjorde underveis, og veiene du ikke valgte.
+
+Et godt svar:
+
+> Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen har bare standardoppsettet, mens repoet har
+> løsningen parkering med 31 filer, så sandkassen må bygges opp igjen.
+>
+> Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før planen kan gjennomføres. Jeg begynner med
+> klienten i Maskinporten. Skal jeg sette i gang?
+
+Et dårlig svar har en tabell over alle trinnene, avsnittet «to ting du bør vite», og spørsmålet «hvilket
+organisasjonsnummer skal jeg logge inn med?». Tabellen gjentar det som er grønt, forbeholdet er noe personen ikke
+spurte om, og organisasjonsnummeret står i repoet.
+
+<!-- slutt -->
 
 ## Begrepene
 
@@ -30,22 +61,38 @@ bygget. Slagene er `integrasjoner`, `postbokser`, `innlogging` og `provisjonerin
 "neo": { "iBruk": { "innlogging": ["ENTRA_ID"], "provisjonering": ["SCIM"] } }
 ```
 
-## Tilstanden
+## Oversikten over integrasjonene
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/integrasjoner.mjs"
 ```
 
-Skriptet leser repoet, manifestene og sandkassen og skriver ut, per system og per utsteder, hva som mangler og neste
-steg. Bare lesing. Les det først, hver gang, og etter hvert steg. Utstederne står først. Uten maskinklient ennå:
-`--uten-neo`.
+Skriptet leser repoet, manifestene og sandkassen og skriver ut, per system og per utsteder, hvorfor det er med, hva
+som mangler, og neste steg. Bare lesing. Les det først, hver gang, og etter hvert steg. Utstederne står først. Uten
+maskinklient ennå: `--uten-neo`.
 
-- ❌ mangler: neste steg, og det trappa viser som rødt. En hemmelighet en integrasjon kunden bruker, trenger, mangler
+**Oversikten gjelder ett miljø,** sandkassen (`neo.defaultEnv`), og overskriften sier det. Integrasjonene er per miljø
+i Neo: et steg som er ferdig i produksjonen, er ikke ferdig i sandkassen, og en verdi fra produksjonen gjelder ikke
+her. Produksjonen får sine egne, med de samme stegene, når kunden går i drift.
+
+**«Hvorfor» under hver overskrift** sier hva som gjør at systemet er med: filene i `oppsett/` som peker på
+integrasjonen, det `neo.iBruk` sier, eller klienten en utsteder utsteder til et system i bruk. Bruk den linja når
+personen spør hvorfor et system settes opp nå. Peker ingenting på et system, settes det ikke opp.
+
+- ❌ mangler: neste steg. En hemmelighet en integrasjon kunden bruker, trenger, mangler
   til den står i hvelvet. Det gjelder også pluginen for et system oppsettet peker på, når den ikke er på (raden har
   kommandoen som installerer den, og agenten kjører den selv), og utstederen av en klient, når kunderepoet ikke har
   sagt hvilken.
-- ⚠️ ferdig uten bevis: steget er satt ferdig, men ikke verifisert. Det er neste steg, før noe nytt.
-- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet). Gult i trappa.
+- ⚠️ ferdig uten bevis: steget er satt ferdig i sandkassen, men ikke verifisert. Det er neste steg, før noe nytt.
+- ⚠️ ikke verifisert i sandkasse: verdien står i config-fila, men ingen bevis i sandkassen sier at den er lest
+  tilbake fra systemet (`bevis.verdier`). Den kan komme fra et tidligere oppsett eller et annet miljø. Les den tilbake
+  fra systemet, rett den om den ikke stemmer, og før stien i beviset. Til da brukes den ikke, heller ikke i Neo.
+- ✅ Klienten «<navn>»: organisasjonen som eier klienten hos utstederen, og personaen som handler for den. Det er den
+  agenten logger inn som. ❌ når organisasjonen ikke er sagt, eller ikke er et organisasjonsnummer.
+- ⚠️ Klienten «<navn>» uten persona: ingen persona handler for organisasjonen. Det er neste steg, foran stegene hos
+  kunden: raden viser personaene som finnes for andre organisasjoner, og hvor organisasjonen settes. Avklar den før et
+  menneske får et steg som kanskje ikke gjelder.
+- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet).
 - ℹ️ til informasjon: en hemmelighet som bare er til feilsøking (`formal: feilsoking` i manifestet), eller som hører
   til en type som ikke er i bruk (raden sier hvilken), og som ikke står i hvelvet. Den mangler ikke. Det samme gjelder
   en type som finnes i sandkassen uten å være i bruk, og et system der ingen type er i bruk: sandkassen sier hva som
@@ -60,14 +107,18 @@ steg. Bare lesing. Les det først, hver gang, og etter hvert steg. Utstederne st
 
 ## Det Neo skal ha
 
-Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, står tre steder:
+Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, regnes ut av det som står:
 
 - **Integrasjonene og postboksene sandkassen trenger,** regnes ut av pekerne i `oppsett/`
   (`ref:integration:<type>/<navn>` og `ref:mailbox:<leverandør>/<adresse>`). Skriptet holder dem mot det sandkassen
   har (`GET /api/config/environment`). Navnet i Neo må være nøyaktig det pekeren sier. Integrasjonene er per miljø
   med vilje: produksjonen får sine egne, og promoteringen i Neo viser dem som mangler.
 - **Verdiene som ikke er hemmelige** (klient-ID, scopes, integrasjons-ID, rollen, miljøet) står i systemets og
-  utstederens del av `.claude/neo.config.json`, med stiene manifestene beskriver.
+  utstederens del av `.claude/neo.config.json`, med stiene manifestene beskriver. Det som er ulikt i sandkassen og
+  produksjonen, står under `<system>.byEnv.<miljø>`, på samme sti: `fiks.byEnv.sandkasse.integrasjon`. Det som står
+  rett under `<system>`, gjelder begge miljøene. Skriptene leser fila slik den gjelder for sandkassen.
+- **Organisasjonen som eier en klient,** står på klienten hos utstederen
+  (`maskinporten.klienter.<navn>.organisasjon`) når den ikke er kundens egen.
 - **Hemmelighetene** står bare i hvelvet, med de faste navnene.
 
 Strømmene skriver Neo ikke som fil ennå. Til da er en strøm et steg i Neo-UI, på kravet den hører til.
@@ -82,22 +133,26 @@ det verifiseres.
 
 1. **Skriv stegene inn i `integrasjoner/<system>/hos-kunden.md`** første gang, fra oppskriften, med tilgangen først og
    `etter` for rekkefølgen, også fra systemet til utstederen (`maskinporten/klient`). En utsteder har sin egen mappe,
-   med navnet på pluginen. `hvem` er rollen hos kunden;
-   `gjor: agent` eller `gjor: menneske` sier hvem som gjør steget. Lista kunden jobber fra (`sjekk.mjs hos-kunden`),
-   viser bare menneskestegene. Formen står i `integrasjoner/README.md`. Det kunden ikke trenger, tas ikke med, og
-   grunnen står i teksten.
+   med navnet på pluginen. Et steg står én gang, med statusen og beviset per miljø under `miljo`. `hvem` er rollen hos
+   kunden; `gjor: agent` eller `gjor: menneske` sier hvem som gjør steget. Et steg som ikke trengs i et miljø, får
+   `status: gjelder-ikke` der, med `hvorfor`: en pilot med en testorganisasjon trenger for eksempel ikke kundens avtale
+   i sandkassen. Lista kunden jobber fra (`sjekk.mjs hos-kunden`), viser menneskestegene per miljø. Formen står i
+   `integrasjoner/README.md`.
 2. **Sjekk tilgangen før noe bygges,** slik oppskriften sier under «Tilgangen». Sjekken er systemets eget svar: scopene
    i selvbetjeningen og «Hent status» i Neo, rollen som gir opplysningene, avtalen hos eieren av API-et. Et scope som står i en liste, er ikke
    gitt. Mangler tilgangen, stopp systemet: si hvem som gir den og hva som sendes, sett oppgaven til `i-gang`, og gå
    videre med et annet system.
-3. **Finn identiteten** for innloggingen i personaene (`test/personaer/`): hvilket system, hvilket miljø, hvordan den
-   logger inn, og hvilken organisasjon den handler for. Mangler den, spør én gang, skriv den i personaen, og bruk den
-   hver gang etter det.
-4. **Gjør steget.** Prøv kanalene i denne rekkefølgen: et API eller en kommando i pluginen, så nettleseren med
-   brukerens innlogging, og et menneske bare for det som krever en ekte identitet, en hemmelighet eller et ja.
+3. **Finn identiteten** for innloggingen, slik «Innloggingen i et system» i `oppsettet.md` sier. Organisasjonen følger
+   av klienten, og oversikten viser den med personaen som handler for den. Let i `test/personaer/` og i config-fila
+   før du spør, og spør aldri personen om et fødselsnummer eller et organisasjonsnummer: mangler identiteten, spør om
+   hvem hos kunden som har rettigheten, eller skaff en testidentitet slik oppskriften for systemet sier.
+4. **Gjør steget.** Prøv kanalene i denne rekkefølgen: et API eller en kommando i pluginen, så nettleseren, og et
+   menneske bare for det som krever en ekte identitet, en hemmelighet eller et ja. Med en testidentitet
+   (`innlogging: testid`) logger agenten inn selv.
 5. **Verifiser steget rett etter,** slik «Løkka» og oppskriften sier. Les verdiene tilbake fra systemet selv, og skriv
    dem i config-fila. En verdi fra et notat, en tidligere økt eller et annet miljø brukes aldri.
-6. **Før beviset** i oppgaven (under), og sett `status: ferdig`. Kjør skriptet igjen, og ta neste steg.
+6. **Før beviset** under miljøet på steget (under), og sett `status: ferdig` der. Kjør skriptet igjen, og ta neste
+   steg.
 
 ## Hemmelighetene
 
@@ -120,15 +175,23 @@ Agenten gjør dem i Neo-UI i sandkassen:
 
 ## Beviset
 
-Hver oppgave i `hos-kunden.md` får beviset når den er verifisert:
+Hver oppgave i `hos-kunden.md` får beviset når den er verifisert, under miljøet i Neo den er verifisert i:
 
 ```yaml
-bevis:
-  dato: ÅÅÅÅ-MM-DD     # dagen steget ble verifisert
-  hvordan: api        # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
-  hva: "«Hent status» på klienten fiks i Neo: ks:fiks er gitt, i test"
+hvem: Den som administrerer Maskinporten for kunden
+gjor: agent
+miljo:
+  sandkasse:
+    status: ferdig
+    bevis:
+      dato: ÅÅÅÅ-MM-DD     # dagen steget ble verifisert
+      hvordan: ui          # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
+      hva: "Klienten åpnet på nytt i selvbetjeningen: klient-ID-en og scopet ks:fiks"
+      verdier: [maskinporten.klienter.fiks.clientId]   # stiene i config-fila som ble lest tilbake i steget
 ```
 
+- **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`. Uten den står
+  verdien som ikke verifisert i miljøet.
 - **`hva`** sier hva som ble sjekket, og svaret, kort nok til at en annen kan sjekke det på nytt.
 - **`bruker`:** agenten sa nøyaktig hva brukeren skulle se på, og hvor, og fører svaret slik brukeren ga det.
 - **`kan-ikke`:** steget kan ikke verifiseres fra noen kanal. `hva` sier hvorfor, og hva som viser det senere.
@@ -148,7 +211,10 @@ bevis:
 - **Tilgangen først.** Ingen klient, integrasjon eller app bygges før systemet har vist at tilgangen finnes.
 - **Klienten før integrasjonen.** Stegene hos utstederen tas før stegene hos systemet som bruker klienten.
 - **Ingen steg uten verifisering,** slik «Løkka» i `solution` sier. Ferdig uten bevis er gult og neste steg.
-- **Verdiene leses fra systemet selv,** aldri fra et notat eller en tidligere økt.
+- **Verdiene leses fra systemet selv,** aldri fra et notat eller en tidligere økt. En verdi i config-fila uten bevis i
+  sandkassen brukes ikke før den er lest tilbake.
+- **Ett miljø om gangen.** Statusen, beviset og verdiene gjelder miljøet de står under.
+- **Spør bare om det personen kan svare på,** slik [Slik svarer du](#slik-svarer-du) sier.
 - **Ingen hemmelighet i en fil eller i samtalen,** og ingen på skjermen mens agenten ser. Se
   [Hemmelighetene](#hemmelighetene).
 - **Kundespesifikt er kundens:** klientene, kontoene, rollene og delegeringene lages i kundens navn.

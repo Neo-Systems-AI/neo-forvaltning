@@ -5,6 +5,7 @@
   "verdier": [
     {
       "path": "miljo",
+      "valg": true,
       "required": true,
       "doc": "Miljøet i KRR: test eller produksjon"
     }

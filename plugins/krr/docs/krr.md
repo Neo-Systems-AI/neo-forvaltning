@@ -7,9 +7,9 @@ Tilgangen har egen behandlingstid hos Digdir. Start med en gang.
 
 ## Hvem gjør hva
 
-Et menneske søker om tilgangen hos Digdir. Agenten legger scopene på klienten i Samarbeidsportalen med brukerens
-innlogging, og prøver oppslaget med `/krr:api`. Identiteten for Samarbeidsportalen står i personaene i
-`test/personaer/` (`samarbeidsportalen`).
+Et menneske søker om tilgangen hos Digdir. Agenten legger scopene på klienten i Samarbeidsportalen, og prøver
+oppslaget med `/krr:api`. Innloggingen i Samarbeidsportalen står i
+[Maskinporten](../../maskinporten/docs/maskinporten.md#innloggingen-i-selvbetjeningen).
 
 ## Tilgangen
 
