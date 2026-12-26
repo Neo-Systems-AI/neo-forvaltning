@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, Usage } from "./argumenter.mjs";
-import { environment, flat, load, miljo, neo, resolve, scopene } from "./neo-config.mjs";
+import { environment, flat, forMiljo, iMiljoet, load, miljo, neo, resolve, scopene, validate } from "./neo-config.mjs";
 import { gyldigFnr, gyldigOrgnr, maskFnr } from "./fnr.mjs";
 import { azEnv, envName, iHvelvet, nokkel, names, prefiks, secretValues } from "./nokler.mjs";
 import { basic, call, redact, report } from "./http.mjs";
@@ -66,6 +66,33 @@ test("skillene til forvaltning slår opp miljøet og mappene gjennom lib/neo-con
   assert.deepEqual(JSON.parse(run("--miljo")).miljo, "sandkasse");
   assert.equal(run("--get", "oppsettDir"), "oppsett");
   assert.equal(run("--get", "reportsDir"), "reports");
+});
+
+test("det et system har per miljø, står under <system>.byEnv.<miljø>: fila leses slik den gjelder for miljøet, og resten gjelder alle", () => {
+  const neoDel = { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test" } } };
+  const data = {
+    version: 1,
+    neo: neoDel,
+    fiks: { klient: "fiks", byEnv: { sandkasse: { miljo: "test", integrasjon: "i-test" }, produksjon: { miljo: "produksjon", integrasjon: "i-prod" } } },
+    maskinporten: { klienter: { fiks: { scopes: ["ks:fiks"] } }, byEnv: { sandkasse: { miljo: "test", klienter: { fiks: { clientId: "c-test", organisasjon: "310000000" } } } } },
+    altinn: { org: "kommunen" },
+  };
+  const s = forMiljo(data, "sandkasse");
+  assert.deepEqual([s.fiks.miljo, s.fiks.integrasjon, s.fiks.klient], ["test", "i-test", "fiks"]);
+  assert.deepEqual(s.maskinporten.klienter.fiks, { scopes: ["ks:fiks"], clientId: "c-test", organisasjon: "310000000" }, "klienten flettes: det felles og det miljøet har");
+  assert.deepEqual(s.neo, neoDel, "neo har sin egen byEnv, og røres ikke");
+  assert.equal(s.altinn, data.altinn);
+  const p = forMiljo(data, "produksjon");
+  assert.deepEqual([p.fiks.miljo, p.fiks.integrasjon, p.maskinporten.klienter.fiks.clientId], ["produksjon", "i-prod", undefined], "sandkassens verdier gjelder ikke produksjonen");
+  assert.deepEqual(forMiljo(s, "sandkasse"), s, "å lese fila for miljøet to ganger gir det samme");
+  assert.deepEqual([iMiljoet(s, "fiks.integrasjon", "sandkasse"), iMiljoet(s, "fiks.klient", "sandkasse"), iMiljoet(s, "maskinporten.klienter.fiks.clientId", "sandkasse")], [true, false, true]);
+  assert.deepEqual(validate(data), []);
+  assert.deepEqual(validate({ ...data, fiks: { byEnv: { test: {} } }, krr: { byEnv: "sandkasse" } }), ["fiks.byEnv.test er ikke et miljø i neo.environments", 'krr.byEnv er et kart per miljø i Neo: { "sandkasse": { … } }']);
+  const root = repo({ ".claude/neo.config.json": JSON.stringify(data) });
+  const lest = load(root);
+  assert.deepEqual([lest.miljo, lest.data.fiks.integrasjon, lest.raw.fiks.integrasjon], ["sandkasse", "i-test", undefined]);
+  assert.equal(load(root, { miljo: "produksjon" }).data.fiks.integrasjon, "i-prod");
+  assert.throws(() => load(root, { miljo: "test" }), /«test» er ikke et miljø i Neo/);
 });
 
 test("miljøet hos et system: --miljo, ellers <system>.miljo, og aldri en stille standard", () => {

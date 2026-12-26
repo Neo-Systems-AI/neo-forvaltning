@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, st
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
 import { sammenlign } from "../plugins/forvaltning/scripts/versjoner.mjs";
-import { plan } from "./sync-shared.mjs";
+import { blokker, plan } from "./sync-shared.mjs";
 
 export const CHECKS = [
   { name: "manifests", about: "Markedsplassen og hver plugin har et gyldig manifest med lisens, og beskrivelsen står ett sted: i plugin.json" },
@@ -120,7 +120,8 @@ export function checkSkillRefs(root, plugins, files) {
 //                   systemet, per slag: integrasjoner, postbokser, innlogging og provisjonering, med Neos typenavn
 //   utsteder        står den, er pluginen en utstederplugin: { navn, neo, oppskrift, klienter, verdier, hemmeligheter }.
 //                   `neo` er utstederne i Neo pluginen dekker (neo-typer.json)
-//   verdier         det pluginen leser fra sin del av config-fila: { path, doc, required, fallback }
+//   verdier         det pluginen leser fra sin del av config-fila: { path, doc, required, fallback, valg }. `valg` er
+//                   true når verdien er kundens valg (miljøet hos systemet), og ikke leses tilbake fra systemet
 //   hemmeligheter   det pluginen trenger i hvelvet, med de faste navnene: { navn, doc, valgfri, fil, formal }
 //
 // En oppføring i et slag: { type, klienter, verdier, hemmeligheter, oppskrift }. `klienter` er klientene integrasjonen
@@ -159,8 +160,8 @@ export function checkManifest(root, p, m) {
     if (x.hemmeligheter !== undefined && !Array.isArray(x.hemmeligheter)) feil(`${hvor}: hemmeligheter er en liste`);
     for (const k of Array.isArray(x.verdier) ? x.verdier : []) {
       if (!k?.path || !k.doc) feil(`${hvor}: hver verdi har path og doc: ${JSON.stringify(k)}`);
-      const ukjent = bare(k, ["path", "doc", "required", "fallback", ...merker]);
-      if (ukjent.length) feil(`${hvor}: verdien ${k?.path} har ${ukjent.join(", ")}. En verdi har path, doc, required og fallback${merker.length ? `, og her ${merker.join(", ")}` : ""}. utsteder står på en verdi under en oppføring eller en klient, klient og bareFor bare under en klient`);
+      const ukjent = bare(k, ["path", "doc", "required", "fallback", "valg", ...merker]);
+      if (ukjent.length) feil(`${hvor}: verdien ${k?.path} har ${ukjent.join(", ")}. En verdi har path, doc, required, fallback og valg${merker.length ? `, og her ${merker.join(", ")}` : ""}. utsteder står på en verdi under en oppføring eller en klient, klient og bareFor bare under en klient`);
       if (k?.path && stier.has(k.path)) feil(`${hvor}: verdien ${k.path} står også under ${stier.get(k.path)}. En verdi står ett sted`);
       else if (k?.path) stier.set(k.path, hvor);
     }
@@ -558,6 +559,11 @@ export function run(root) {
   }
   f.push(...checkModell(root));
   f.push(...checkOppskrifter(root));
+  for (const b of blokker(root)) {
+    const at = relative(root, b.file);
+    if (b.missing) f.push({ check: "skills", file: at, message: `Kopierer ${b.doc}#${b.id}, som ikke finnes i plugins/${b.plugin}. Rett stien eller overskriften i blokken` });
+    else if (!b.same) f.push({ check: "skills", file: at, message: `Blokken fra ${b.doc}#${b.id} er ikke lik avsnittet i dokumentet. Dokumentet er kilden: endre det der, og kjør node scripts/sync-shared.mjs` });
+  }
   if (existsSync(join(root, "shared"))) {
     for (const i of plan(root)) {
       const at = `plugins/${i.plugin}/scripts/lib/${i.mod}`;

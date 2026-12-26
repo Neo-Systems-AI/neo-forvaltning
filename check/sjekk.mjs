@@ -5,7 +5,7 @@
 // konfigfilene vurderer Neo i planen; her sjekkes at de er Neos filer.
 //
 //   node sjekk.mjs [--root <dir>] [--base <ref>] [--annotate] [--summary] [--json]
-//   node sjekk.mjs hos-kunden                                  lista over det kunden må gjøre (committes ikke)
+//   node sjekk.mjs hos-kunden [--miljo <miljø>]                lista over det kunden må gjøre, per miljø i Neo (committes ikke)
 //   node sjekk.mjs --versjon
 //
 // --base er det endringen sammenlignes med for kildene (standard origin/main). Exit: 0 grønt (gult kan finnes),
@@ -35,6 +35,10 @@ export const readKunde = struktur.readKunde;
 // YAML-leseren og oppgavene hos kunden, til integrasjonene i forvaltning (integrasjoner.mjs): den leser ingen YAML selv.
 export { parseYaml } from "./yaml.mjs";
 export const tasks = struktur.tasks;
+// Statusen og beviset til et steg i ett miljø, og personaene, til det samme skriptet.
+export const iMiljo = struktur.iMiljo;
+export const unnagjort = struktur.unnagjort;
+export const lesPersonaer = struktur.lesPersonaer;
 
 export const CHECKS = [...struktur.CHECKS, ...kilder.CHECKS, ...landskapet.CHECKS, ...krav.CHECKS, ...oppsett.CHECKS, ...avvik.CHECKS];
 
@@ -48,7 +52,7 @@ export function run(root, { base = "origin/main" } = {}) {
   f.push(...struktur.checkLayout(root, kunde.type, config.envs));
   f.push(...struktur.checkCommitted(root));
   f.push(...struktur.checkLosninger(root));
-  f.push(...struktur.checkIntegrasjoner(root));
+  f.push(...struktur.checkIntegrasjoner(root, config.envs));
   f.push(...struktur.checkPersonaer(root));
   // I et repo for standardløsninger har felles/ ikke kilder og forståelse; strukturen over sier fra om de står der.
   const ps = places(root);
@@ -80,7 +84,7 @@ export function summary(findings) {
 }
 
 export function parseArgs(argv) {
-  const VALUE = new Set(["root", "base"]);
+  const VALUE = new Set(["root", "base", "miljo"]);
   const FLAGS = new Set(["annotate", "summary", "json", "versjon"]);
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -125,7 +129,7 @@ export async function main(argv, { out = console.log, err = console.error } = {}
   const root = args.root ?? gitRoot();
   try {
     if (args.cmd === "hos-kunden") {
-      out(render(root));
+      out(render(root, { miljo: args.miljo }));
       return 0;
     }
     const findings = run(root, { base: args.base });

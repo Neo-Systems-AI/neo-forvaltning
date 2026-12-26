@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.7.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.8.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7612,10 +7612,10 @@ function gyldigOrgnr(orgnr) {
 var CHECKS = [
   { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per milj\xF8, landskapet bare i felles/, og ingen oppsett/ i en l\xF8sning eller i felles/" },
-  { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, og ingen hemmeligheter, heller ikke referanser" },
+  { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, det et system har per milj\xF8 under <system>.byEnv.<milj\xF8>, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
   { name: "losning", about: "Hver l\xF8sning har losning.yaml med form\xE5l, eier, status og integrasjonene, og hva den bygger p\xE5 n\xE5r den er ute av utkast" },
-  { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har status, hvem, om agenten eller et menneske gj\xF8r dem, det de venter p\xE5, og beviset n\xE5r de er ferdige" },
+  { name: "integrasjon", about: "Ingen hemmelighet st\xE5r med verdi, og oppgavene hos kunden har hvem, om agenten eller et menneske gj\xF8r dem, det de venter p\xE5, og statusen og beviset per milj\xF8 i Neo" },
   { name: "persona", about: "Hver persona har navn og rolle, identitetene er testidentiteter eller personens egen innlogging, og ingen hemmeligheter: personen logger inn selv" },
   { name: "test", about: "Hver testcase har en beskrivelse og kravene den pr\xF8ver, testplanen har et punkt per krav, og et push har det faste settet" },
   { name: "data", about: "Hver datacase har en beskrivelse og personene den bygger p\xE5, hver med rolle og f\xF8dselsnummer, og fakta fra en kilde har datoen de ble lest" }
@@ -7623,6 +7623,8 @@ var CHECKS = [
 var TYPER = ["kunde", "standard"];
 var STATUS_LOSNING = ["utkast", "i-test", "i-bruk", "avviklet"];
 var STATUS_OPPGAVE = ["ikke-startet", "i-gang", "ferdig"];
+var GJELDER_IKKE = "gjelder-ikke";
+var STATUS_I_MILJO = [...STATUS_OPPGAVE, GJELDER_IKKE];
 var GJOR = ["agent", "menneske"];
 var BEVIS_HVORDAN = ["api", "ui", "bruker", "kan-ikke"];
 var PERSONAER = "test/personaer";
@@ -7752,6 +7754,11 @@ function readConfig(root) {
     if (v.apiClient !== void 0 && !/^[^<>\s]+$/.test(String(v.apiClient?.clientId ?? ""))) f.push({ check: "config", level: "warn", file, message: `Maskinklienten for ${env} er ikke fylt ut (neo.byEnv.${env}.apiClient). Skriptene i forvaltning trenger den` });
     if (isMap(v.apiClient) && "clientSecret" in v.apiClient) f.push({ check: "config", file, message: `neo.byEnv.${env}.apiClient.clientSecret: ${NOKLER} (neo--${env}-klient)` });
   }
+  for (const [del, v] of Object.entries(data)) {
+    if (del === "neo" || !isMap(v) || v.byEnv === void 0) continue;
+    if (!isMap(v.byEnv)) f.push({ check: "config", file, message: `${del}.byEnv er et kart per milj\xF8 i Neo, med det ${del} har i milj\xF8et: { "sandkasse": { \u2026 } }. Rett formen` });
+    else for (const env of Object.keys(v.byEnv)) if (!envs.includes(env)) f.push({ check: "config", file, message: `${del}.byEnv.${env} er ikke et milj\xF8 i neo.environments. Milj\xF8ene er ${envs.join(" og ") || MILJOER.join(" og ")}: rett navnet` });
+  }
   if (data.hvelv === void 0 || /<[^>]*>/.test(String(data.hvelv))) f.push({ check: "config", level: "warn", file, message: "Hvelvet er ikke fylt ut (hvelv): navnet p\xE5 Key Vault-hvelvet n\xF8klene ligger i" });
   else if (typeof data.hvelv !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(data.hvelv)) f.push({ check: "config", file, message: `hvelv er navnet p\xE5 et Key Vault-hvelv (3\u201324 tegn: bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.hvelv)}` });
   if (data.nokkelPrefiks !== void 0 && (typeof data.nokkelPrefiks !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(data.nokkelPrefiks))) f.push({ check: "config", file, message: `nokkelPrefiks er et kort navn for repoet i et delt hvelv (sm\xE5 bokstaver, tall og bindestrek), ikke ${JSON.stringify(data.nokkelPrefiks)}` });
@@ -7840,8 +7847,18 @@ function tasks(root) {
   }
   return out;
 }
-function checkIntegrasjoner(root) {
+var gammelForm = (fields) => fields?.miljo === void 0 && (fields?.status !== void 0 || fields?.bevis !== void 0);
+function iMiljo(fields, env) {
+  if (!gammelForm(fields)) {
+    const m = isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
+    return { status: m.status ?? "ikke-startet", ...m.bevis != null ? { bevis: m.bevis } : {}, ...text(m.hvorfor) ? { hvorfor: m.hvorfor } : {} };
+  }
+  return { status: fields?.status, ...fields?.bevis != null ? { bevis: fields.bevis } : {}, utenMiljo: true };
+}
+var unnagjort = (status) => status === "ferdig" || status === GJELDER_IKKE;
+function checkIntegrasjoner(root, envs = []) {
   const f = [];
+  const miljoer = envs.length ? envs : MILJOER;
   for (const system of dirs(root, "integrasjoner")) {
     for (const rel of yamlFiles(root, `integrasjoner/${system}`).filter((x) => x !== `integrasjoner/${system}/hemmeligheter.yaml`)) {
       const y = readYaml(root, rel, "integrasjon", f);
@@ -7850,6 +7867,7 @@ function checkIntegrasjoner(root) {
   }
   const all = tasks(root);
   const refs = /* @__PURE__ */ new Set();
+  const utenMiljo = /* @__PURE__ */ new Map();
   for (const t of all) {
     const at = { check: "integrasjon", file: t.file, line: t.line };
     if (t.error) {
@@ -7858,12 +7876,32 @@ function checkIntegrasjoner(root) {
     }
     if (refs.has(t.ref)) f.push({ ...at, message: `Id-en ${t.id} er brukt f\xF8r i ${t.file}. Gi denne en ny id` });
     refs.add(t.ref);
-    if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status m\xE5 v\xE6re ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
+    const bevis = (b, status, hvor = "") => f.push(...checkBevis(b, status).map((message) => ({ ...at, ...message.warn ? { level: "warn" } : {}, message: `${t.id}${hvor}: ${message.text}` })));
+    if (gammelForm(t.fields)) {
+      if (!STATUS_OPPGAVE.includes(t.fields.status)) f.push({ ...at, message: `${t.id}: status m\xE5 v\xE6re ${STATUS_OPPGAVE.join(", ")}. Sett den som gjelder` });
+      bevis(t.fields.bevis, t.fields.status);
+      if (!utenMiljo.has(t.file)) utenMiljo.set(t.file, t.line);
+    } else if (t.fields.miljo === void 0) {
+    } else if (!isMap(t.fields.miljo)) f.push({ ...at, message: `${t.id}: miljo er et kart per milj\xF8 i Neo: { sandkasse: { status: ferdig, bevis: { \u2026 } }, produksjon: { status: ikke-startet } }` });
+    else {
+      for (const k of ["status", "bevis"]) if (t.fields[k] !== void 0) f.push({ ...at, message: `${t.id}: ${k} st\xE5r b\xE5de p\xE5 steget og under miljo. Flytt ${k} under milj\xF8et det gjelder (miljo.<milj\xF8>.${k}), og ta det bort fra steget` });
+      for (const [env, m] of Object.entries(t.fields.miljo)) {
+        const hvor = `, miljo.${env}`;
+        if (!miljoer.includes(env)) f.push({ ...at, message: `${t.id}: ${env} er ikke et milj\xF8 i Neo (${miljoer.join(", ")}). Rett navnet under miljo` });
+        if (!isMap(m)) {
+          f.push({ ...at, message: `${t.id}${hvor} er et kart: { status, bevis }` });
+          continue;
+        }
+        if (!STATUS_I_MILJO.includes(m.status)) f.push({ ...at, message: `${t.id}${hvor}: status m\xE5 v\xE6re ${STATUS_I_MILJO.join(", ")}. Sett den som gjelder` });
+        if (m.status === GJELDER_IKKE && !text(m.hvorfor)) f.push({ ...at, message: `${t.id}${hvor}: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i ${env}` });
+        bevis(m.bevis, m.status, hvor);
+      }
+    }
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gj\xF8r det` });
     if (t.fields.gjor == null) f.push({ ...at, level: "warn", message: `${t.id}: gjor mangler. Sett gjor: agent eller gjor: menneske; lista hos kunden viser bare menneskestegene` });
     else if (!GJOR.includes(t.fields.gjor)) f.push({ ...at, message: `${t.id}: gjor m\xE5 v\xE6re ${GJOR.join(" eller ")}. Sett den som gjelder` });
-    f.push(...checkBevis(t.fields.bevis, t.fields.status).map((message) => ({ ...at, ...message.warn ? { level: "warn" } : {}, message: `${t.id}: ${message.text}` })));
   }
+  for (const [file, line] of utenMiljo) f.push({ check: "integrasjon", level: "warn", file, line, message: `Stegene sier ikke hvilket milj\xF8 i Neo statusen og beviset gjelder. Integrasjonene er per milj\xF8: flytt status og bevis p\xE5 hvert steg under miljo.<milj\xF8> (miljo: { sandkasse: { status, bevis }, produksjon: { status } }), slik integrasjoner/README.md viser. Til da leses statusen som den st\xE5r, i begge milj\xF8ene` });
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter p\xE5 ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
   return f;
 }
@@ -7877,6 +7915,7 @@ function checkBevis(bevis, status) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, \xC5\xC5\xC5\xC5-MM-DD" });
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan m\xE5 v\xE6re ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
+  if (bevis.verdier !== void 0 && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
   return out;
 }
 var IDENTITETER = ["neo", "idporten", "altinn", "ansattporten", "samarbeidsportalen", "fiks-forvaltning", "altinn-studio", "entra", "documaster", "tenor"];
@@ -7911,6 +7950,12 @@ function checkIdentiteter(y, rel) {
   return f;
 }
 var personas = (root) => yamlFiles(root, PERSONAER).map((rel) => ({ rel, id: rel.split("/").pop().replace(/\.ya?ml$/, "") }));
+function lesPersonaer(root) {
+  return personas(root).flatMap(({ rel, id }) => {
+    const y = readYaml(root, rel, "persona", []);
+    return isMap(y) ? [{ id, rel, data: y }] : [];
+  });
+}
 function checkPersonaer(root) {
   const f = [];
   for (const { rel } of personas(root)) {
@@ -8295,33 +8340,48 @@ function recipeBase(root) {
   return `https://github.com/${repo}/blob/main/docs/README.md`;
 }
 var cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
-function render(root) {
-  const base = recipeBase(root);
-  const alle = tasks(root).filter((t) => !t.error);
-  const status = new Map(alle.map((t) => [t.ref, t.fields.status]));
-  const all = alle.filter((t) => t.fields.gjor !== "agent");
-  const open = all.filter((t) => t.fields.status !== "ferdig");
-  const waiting = (t) => t.etter.filter((e) => status.get(e) !== "ferdig");
+var stor = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+function forMiljoet(alle, env, base) {
+  const steg = alle.map((t) => ({ ...t, m: iMiljo(t.fields, env) }));
+  const status = new Map(steg.map((t) => [t.ref, t.m.status]));
+  const all = steg.filter((t) => t.fields.gjor !== "agent" && t.m.status !== GJELDER_IKKE);
+  const open = all.filter((t) => t.m.status !== "ferdig");
+  const waiting = (t) => t.etter.filter((e) => !unnagjort(status.get(e)));
   const now = open.filter((t) => !waiting(t).length);
   const later = open.filter((t) => waiting(t).length);
-  const row = (t, extra = []) => `| ${t.system} | [${cell(t.title || t.id)}](integrasjoner/${t.system}/hos-kunden.md#${anchor(`${t.id} ${t.title}`)}) | ${cell(t.fields.status)} | ${cell(t.fields.hvem)} | ${extra.map((x) => `${cell(x)} | `).join("")}[${t.system}](${base}) |`;
-  const out = ["# Det kunden m\xE5 gj\xF8re", "", "Oppgavene kunden selv gj\xF8r for at Neo skal kobles til systemene, samlet fra `integrasjoner/*/hos-kunden.md`. Det agenten gj\xF8r, st\xE5r ikke her.", ""];
-  if (!all.length) return [...out, "Ingen integrasjoner har oppgaver kunden selv gj\xF8r enn\xE5.", ""].join("\n");
-  out.push("## N\xE5", "");
+  const row = (t, extra = []) => `| ${t.system} | [${cell(t.title || t.id)}](integrasjoner/${t.system}/hos-kunden.md#${anchor(`${t.id} ${t.title}`)}) | ${cell(t.m.status)} | ${cell(t.fields.hvem)} | ${extra.map((x) => `${cell(x)} | `).join("")}[${t.system}](${base}) |`;
+  const out = [`## ${stor(env)}`, ""];
+  const uten = [...new Set(steg.filter((t) => t.m.utenMiljo).map((t) => t.file))];
+  if (uten.length) out.push(`Stegene i ${uten.join(", ")} sier ikke hvilket milj\xF8 statusen gjelder. Den st\xE5r her som den st\xE5r i fila, til stegene har \`miljo\`.`, "");
+  if (!all.length) return [...out, `Ingen integrasjoner har oppgaver kunden selv gj\xF8r i ${env}.`, ""];
+  out.push("### N\xE5", "");
   if (now.length) out.push("| System | Oppgaven | Status | Hvem | Oppskriften |", "|---|---|---|---|---|", ...now.map((t) => row(t)), "");
   else out.push("Ingenting kan gj\xF8res n\xE5: alt som st\xE5r igjen, venter p\xE5 noe annet.", "");
-  if (later.length) out.push("## Senere", "", "| System | Oppgaven | Status | Hvem | Venter p\xE5 | Oppskriften |", "|---|---|---|---|---|---|", ...later.map((t) => row(t, [waiting(t).join(", ")])), "");
-  out.push("## Ferdig", "", `${all.length - open.length} av ${all.length} oppgaver er ferdige.`, "");
+  if (later.length) out.push("### Senere", "", "| System | Oppgaven | Status | Hvem | Venter p\xE5 | Oppskriften |", "|---|---|---|---|---|---|", ...later.map((t) => row(t, [waiting(t).join(", ")])), "");
+  out.push("### Ferdig", "", `${all.length - open.length} av ${all.length} oppgaver er ferdige i ${env}.`, "");
+  return out;
+}
+function render(root, { miljo } = {}) {
+  const base = recipeBase(root);
+  const envs = readConfig(root).envs;
+  const miljoer = envs.length ? envs : MILJOER;
+  if (miljo !== void 0 && !miljoer.includes(miljo)) throw new Error(`\xAB${miljo}\xBB er ikke et milj\xF8 i Neo. Milj\xF8ene: ${miljoer.join(", ")}`);
+  const alle = tasks(root).filter((t) => !t.error);
+  const out = ["# Det kunden m\xE5 gj\xF8re", "", "Oppgavene kunden selv gj\xF8r for at Neo skal kobles til systemene, samlet fra `integrasjoner/*/hos-kunden.md`, per milj\xF8 i Neo. Det agenten gj\xF8r, st\xE5r ikke her.", ""];
+  for (const env of miljo ? [miljo] : miljoer) out.push(...forMiljoet(alle, env, base));
   return out.join("\n");
 }
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.7.0";
+  if (true) return "4.8.0";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;
 var tasks2 = tasks;
+var iMiljo2 = iMiljo;
+var unnagjort2 = unnagjort;
+var lesPersonaer2 = lesPersonaer;
 var CHECKS7 = [...CHECKS, ...CHECKS2, ...CHECKS6, ...CHECKS3, ...CHECKS4, ...CHECKS5];
 function run(root, { base = "origin/main" } = {}) {
   const f = [];
@@ -8332,7 +8392,7 @@ function run(root, { base = "origin/main" } = {}) {
   f.push(...checkLayout(root, kunde.type, config.envs));
   f.push(...checkCommitted(root));
   f.push(...checkLosninger(root));
-  f.push(...checkIntegrasjoner(root));
+  f.push(...checkIntegrasjoner(root, config.envs));
   f.push(...checkPersonaer(root));
   const ps = places(root);
   const status = (navn) => solutionStatus(root, navn);
@@ -8372,7 +8432,7 @@ ${rows.join("\n")}
 ${details}`;
 }
 function parseArgs(argv) {
-  const VALUE = /* @__PURE__ */ new Set(["root", "base"]);
+  const VALUE = /* @__PURE__ */ new Set(["root", "base", "miljo"]);
   const FLAGS = /* @__PURE__ */ new Set(["annotate", "summary", "json", "versjon"]);
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -8415,7 +8475,7 @@ async function main(argv, { out = console.log, err = console.error } = {}) {
   const root = args.root ?? gitRoot();
   try {
     if (args.cmd === "hos-kunden") {
-      out(render(root));
+      out(render(root, { miljo: args.miljo }));
       return 0;
     }
     const findings = run(root, { base: args.base });
@@ -8437,6 +8497,8 @@ async function main(argv, { out = console.log, err = console.error } = {}) {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath2(import.meta.url))) process.exitCode = await main(process.argv.slice(2));
 export {
   CHECKS7 as CHECKS,
+  iMiljo2 as iMiljo,
+  lesPersonaer2 as lesPersonaer,
   main,
   parseArgs,
   parseYaml,
@@ -8444,5 +8506,6 @@ export {
   run,
   summary,
   tasks2 as tasks,
+  unnagjort2 as unnagjort,
   version
 };

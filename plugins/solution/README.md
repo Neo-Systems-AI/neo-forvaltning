@@ -83,8 +83,9 @@ kunden tar dem i bruk fra katalogen.
   testmiljøene.
 - **Menneskestegene:** Et menneske gjør det som krever en ekte identitet eller en hemmelighet. Krever steget et ja fra
   brukeren (tilgang for personer, sletting), gjør agenten det etter ja-et i chatten. Promoteringen til produksjonen
-  gjør bare kundens org-admin. En ekte identitet er en innlogging med ID-porten, BankID eller Entra, eller en klient
-  eller integrasjon i Samarbeidsportalen eller Fiks forvaltning som krever personens innlogging; en hemmelighet er et
+  gjør bare kundens org-admin. En ekte identitet er en ekte persons innlogging: BankID, MinID, Ansattporten i
+  produksjon, eller en konto i Entra. En syntetisk identitet i et testmiljø er ikke det, og hvem som logger inn i et
+  system, står i [Innloggingen i et system](../forvaltning/docs/oppsettet.md#innloggingen-i-et-system); en hemmelighet er et
   passord eller en nøkkel i hvelvet eller i et felt, og hvordan den håndteres, står i [Når et system viser en
   hemmelighet](../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet). Resten i sandkassen gjør agenten selv, med maskinklienten eller
   brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
@@ -101,7 +102,7 @@ kunden tar dem i bruk fra katalogen.
   verifisering før neste steg. Agenten verifiserer selv der den kan: med et API eller en kommando i pluginen for
   systemet, eller ved å lese siden i nettleseren. Går ikke det, sier agenten nøyaktig hva brukeren skal se på, og hvor,
   og fører svaret. Beviset (hva som ble sjekket, når og hvordan) står der statusen står, for eksempel i
-  `integrasjoner/<system>/hos-kunden.md`. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken, i trappa og i
+  `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken, i trappa og i
   integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
   (`hvordan: kan-ikke`).
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som

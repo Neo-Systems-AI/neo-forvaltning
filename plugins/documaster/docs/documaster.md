@@ -21,8 +21,9 @@ Neo støtter også to app-registreringer, én per klient. Da står klient-ID-en 
 ## Hvem gjør hva
 
 Agenten gjør app-registreringen i Entra i nettleseren, med innloggingen til en som kan lage apper der, og prøver arkivet
-med `/documaster:api`. Et menneske bestiller hos Documaster, logger inn, og legger hemmeligheten i hvelvet. Identiteten
-for Entra står i personaene i `test/personaer/` (`entra`).
+med `/documaster:api`. Et menneske bestiller hos Documaster, og legger hemmeligheten i hvelvet. En konto i Entra er en
+ekte identitet (`entra` i `test/personaer/`), så personen logger inn selv, slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier.
 
 | Siden | Adressen |
 |---|---|
@@ -56,7 +57,7 @@ Bestill et eget testarkiv med egne arkivdeler hos Documaster. Testene skal ikke 
 Finn app-ID-URI-en til Documaster-appen i kundens Entra ID. Den gir scopet for tjenestekontoen: app-ID-URI-en
 etterfulgt av `/.default`.
 
-- **Hvem:** agenten i Entra, med brukerens innlogging.
+- **Hvem:** agenten i Entra.
 - **Leser tilbake:** scopet til `documaster.scope`.
 - **Ferdig når** scopet står i config-fila.
 - **Verifiseres:** `/documaster:api token` viser scopet i tokenet (`api`).

@@ -14,10 +14,11 @@ Klienten lages først, slik [Maskinporten](../../maskinporten/docs/maskinporten.
 
 ## Hvem gjør hva
 
-Agenten gjør stegene i Altinn Studio og i tilgangsstyringen i nettleseren, med brukerens innlogging, og leser appene og
-klienten med `/altinn:api`. Et menneske logger inn, og gjør det som krever en ekte identitet. Identiteten for Altinn
-Studio og for Altinn eller Ansattporten, og organisasjonen den handler for, står i personaene i `test/personaer/`
-(`altinn-studio`, `altinn`, `ansattporten`).
+Agenten gjør stegene i Altinn Studio og i tilgangsstyringen i nettleseren, og leser appene og klienten med
+`/altinn:api`. Hvem som logger inn, følger identiteten i personaen for systemet (`altinn-studio`, `altinn`,
+`ansattporten` i `test/personaer/`), slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier. I tt02 er
+identiteten en syntetisk person med TestID; Altinn Studio har sin egen konto, som personen logger inn med.
 
 | Siden | Test (tt02) | Produksjon |
 |---|---|---|
@@ -72,7 +73,7 @@ Bare når prosessene sender vedtak eller meldinger i Altinn:
 1. Legg også `altinn:serviceowner` og `altinn:correspondence.write` på Altinn-klienten.
 2. Lag en meldingstjeneste i Ressursregisteret, med kunden som kompetent myndighet.
 
-- **Hvem:** agenten, i Samarbeidsportalen og under Ressurser i Altinn Studio, med brukerens innlogging.
+- **Hvem:** agenten, i Samarbeidsportalen og under Ressurser i Altinn Studio.
 - **Ferdig når** scopene er på klienten, og meldingstjenesten finnes i Ressursregisteret.
 - **Verifiseres:** `/altinn:api token` viser de to scopene (`api`). Agenten åpner ressursen i Altinn Studio og leser at
   den er publisert i miljøet, med kunden som kompetent myndighet (`ui`).
@@ -105,7 +106,7 @@ Hver app gir kundens organisasjon tilgang til innsendingene i tilgangspolicyen (
 
 Publiser hver app i tt02, og i produksjon før produksjonsstart.
 
-- **Hvem:** agenten, med «Publiser» i Altinn Studio og brukerens innlogging.
+- **Hvem:** agenten, med «Publiser» i Altinn Studio.
 - **Ferdig når** hver app svarer i tt02, og i produksjon når den skal i drift.
 - **Verifiseres:** `check-deployed.mjs` i pluginen viser at det som kjører, er klonen (`api`), og `/altinn:api appmeta
   --app <org>/<app>` svarer (`api`).

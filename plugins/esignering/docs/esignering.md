@@ -12,8 +12,9 @@ Tilgangen har egen behandlingstid hos Digdir. Start med en gang.
 ## Hvem gjør hva
 
 Et menneske hos kunden søker om tilgangen, skaffer virksomhetssertifikatet og laster det opp i Neo. Agenten gjør
-delegeringen i Altinn og stegene i Neo i nettleseren, med brukerens innlogging. Identiteten for Altinn, og
-organisasjonen den handler for, står i personaene i `test/personaer/` (`altinn`).
+delegeringen i Altinn i nettleseren, og stegene i Neo med brukerens innlogging. Hvem som logger inn i Altinn, følger
+identiteten i personaen (`altinn` i `test/personaer/`), slik
+[Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier.
 
 | Siden | Test | Produksjon |
 |---|---|---|

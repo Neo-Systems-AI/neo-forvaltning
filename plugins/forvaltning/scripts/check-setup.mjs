@@ -2,35 +2,37 @@
 // Trappa: oppsettet av et repo med oppsettet i Neo, trinn for trinn i fast rekkefølge, grønt eller rødt, med én neste
 // handling per rødt trinn. Det skriptet ikke kan se (innloggingen i Neo i nettleseren, innloggingen med /mcp og
 // koblingene til kildene), står som «sjekkes av start». /forvaltning:start går til det første røde trinnet; tilstanden
-// er trappa, ikke en logg.
+// er trappa, ikke en logg. Er trappa grønn, er repoet klart til å jobbe i.
 //
 //   1. Verktøyene                 git, gh, node og az
 //   2. Innloggingene              gh mot verten der repoets origin ligger, og Neo i nettleseren
 //   3. Repoet og pluginene        git-repoet, origin, kunde.yaml fylt ut, config-fila, forvaltning og solution på,
-//                                 og det som er bak (gult): pluginene og repoet mot pluginen
+//                                 og det som er bak (gult): pluginene, manifestene og repoet mot pluginen
 //   4. Maskinklienten og nøklene  hvelvet, adressene til sandkassen (API-et, og Neo i nettleseren), maskinklienten, az i
-//                                 tenanten til hvelvet, nøklene i hvelvet (bare navn), og et token. Gult: adressen i
-//                                 nettleseren mangler, eller to miljøer har samme adresse
+//                                 tenanten til hvelvet, nøkkelen til maskinklienten i hvelvet (bare navn), og et token.
+//                                 Gult: adressen i nettleseren mangler. Til opplysning: to miljøer har samme adresse
 //   5. MCP-koblingen              MCP-serverne i .mcp.json, når monitoring eller data er på
 //   6. Kildene                    registeret i felles/kilder/ har kilder, minst intervjuet
-//   7. Systemene og utstederne    per system integrasjonene kobles til, og per utsteder av klientene deres, med
-//                                 neste steg (integrasjoner.mjs)
+//
+// Integrasjonene er ikke et trinn: hva de trenger, følger av løsningen, og står i integrasjoner.mjs. Hva som er neste
+// arbeid når trappa er grønn, sier tilstand.mjs.
 //
 // Under trappa står én tabell per plugin som er på, med det pluginen leser fra `.claude/neo.config.json`: hva som er
 // satt, hvor verdien kom fra, og hva som mangler. Hva hver plugin trenger, står i manifestet dens (`neo-plugin.json`),
-// lest med manifester.mjs. Bare lesing. Exit 0 når alt er grønt, 1 når noe påkrevd mangler.
+// lest med manifester.mjs. Bare lesing. Exit 0 når trappa er grønn og løypa har det den trenger, 1 ellers. Det et
+// system eller en utsteder mangler, gir ikke exit 1 her.
 //
 //   node check-setup.mjs [--json]
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONFIG, environments, get, load, neo, repoRoot } from "./lib/neo-config.mjs";
 import { az, iHvelvet, names } from "./lib/nokler.mjs";
-import { apiSettings, neoApi, neoToken } from "./lib/neo-api.mjs";
-import { readKunde, tasks as readTasks } from "./sjekk.mjs";
-import { analyse, oppsettDir, refsIn } from "./integrasjoner.mjs";
-import { bruken, flat, kilden, klientene, manifestene, oppforinger, utstederen } from "./manifester.mjs";
+import { apiSettings, neoToken } from "./lib/neo-api.mjs";
+import { readKunde } from "./sjekk.mjs";
+import { oppsettDir, refsIn } from "./integrasjoner.mjs";
+import { bruken, erSystem, erUtsteder, flat, kilden, klientene, manifestene, oppforinger, utstederen } from "./manifester.mjs";
 import { avvik, MARKET, pluginen, pluginFunn, repoet, rotene } from "./versjoner.mjs";
 
 export { MARKET };
@@ -127,7 +129,7 @@ export function rows(data, plugin, manifester = manifestene(), { bruk } = {}) {
     const kl = klienten(k);
     // En verdi som bare gjelder noen av utstederne (`bareFor`), er påkrevd når kunden har valgt en av dem.
     const required = !!k.required && gjelder(k.del) && !(k.bareFor && !k.bareFor.includes(kl.utsteder));
-    out.push({ path, value: set ? v : k.fallback, source: set ? "config" : k.fallback !== undefined ? "plugin-standard" : "usatt", required, ok: set || !required || k.fallback !== undefined, doc: k.doc, del: k.del });
+    out.push({ path, value: set ? v : k.fallback, source: set ? "config" : k.fallback !== undefined ? "plugin-standard" : "usatt", required, ok: set || !required || k.fallback !== undefined, doc: k.doc, del: k.del, ...(k.valg || k.klient || k.utsteder ? { valg: true } : {}) });
     if (!k.klient || !set) continue;
     // Verdien er navnet på en klient hos utstederen: klienten står i utstederens del, med clientId og scopene.
     const register = kl.utsteder ? manifester[kl.utsteder]?.utsteder?.klienter : null;
@@ -136,7 +138,7 @@ export function rows(data, plugin, manifester = manifestene(), { bruk } = {}) {
     const klient = get(data, sti);
     if (sett.has(sti)) continue;
     sett.add(sti);
-    out.push({ path: sti, value: klient?.clientId ? `clientId ${klient.clientId}` : undefined, source: klient ? "config" : "usatt", required: true, ok: !!klient?.clientId, doc: `Klienten ${path} viser til, med clientId`, del: k.del });
+    out.push({ path: sti, value: klient?.clientId ? `clientId ${klient.clientId}` : undefined, source: klient ? "config" : "usatt", required: true, ok: !!klient?.clientId, doc: `Klienten ${path} viser til, med clientId`, del: k.del, klientRad: true });
     const mangler = klient ? (kl.k.scopes ?? []).filter((sc) => !(Array.isArray(klient.scopes) ? klient.scopes : String(klient.scopes ?? "").split(/[\s,]+/)).includes(sc)) : [];
     if (mangler.length && gjelder(k.del)) out.push({ path: `${sti}.scopes`, value: undefined, source: "usatt", required: true, ok: false, scopes: mangler, doc: `Klienten mangler ${mangler.length === 1 ? "scopet" : "scopene"} ${mangler.join(", ")}, som ${kl.o.type} krever. Gi klienten ${mangler.length === 1 ? "det" : "dem"} hos utstederen, og før ${mangler.length === 1 ? "det" : "dem"} i scopes`, del: k.del });
   }
@@ -179,6 +181,8 @@ export const ROD = "rod";
 export const START = "start";
 // Gult er noe som er bak, ikke noe som stopper: trinnet står grønt, og raden sier hva som oppdaterer.
 export const GUL = "gul";
+// Til opplysning: noe personen bør vite, som ikke skal rettes.
+export const INFO = "info";
 
 // Pluginene løypa består av. Hvilke som går gjennom MCP med personens innlogging, sier manifestene (`neo` uten `neoApi`).
 const LOYPA = ["forvaltning", "solution"];
@@ -201,7 +205,6 @@ export const PROBE = {
   },
   keyNames: (data) => names(data),
   token: (data) => neoToken(apiSettings(data)),
-  environment: (data) => neoApi(apiSettings(data)).get("/api/config/environment"),
   node: () => process.versions.node,
   // Pluginene som er installert, og versjonene i markedsplassen slik den ligger på maskinen. Uten nett.
   plugins() {
@@ -235,7 +238,8 @@ export function tokenFeil(melding, { env, nokler = NOKLER_MJS } = {}) {
   return { slag: "ukjent", handling: `Les svaret fra Neo. Se under API-klienter i Neo at klienten finnes og er aktiv. Er hemmeligheten byttet, legg den nye i hvelvet: ${sett}` };
 }
 
-// Miljøene som står med samme adresse som et annet. Hvert miljø i Neo har sin egen, så en lik adresse er en kopi.
+// Miljøene som står med samme adresse som et annet. Hvert miljø i Neo har vanligvis sin egen; en intern prøve kan ha
+// samme adresse med vilje, så det er en opplysning, ikke noe som skal rettes.
 const adr = (v) => (typeof v === "string" && v.trim() && !v.includes("<") ? v.trim().replace(/\/+$/, "").toLowerCase() : null);
 export function likeAdresser(data) {
   const ut = [];
@@ -256,14 +260,6 @@ export function likeAdresser(data) {
 const row = (hva, status, { verdi, handling } = {}) => ({ hva, status, ...(verdi ? { verdi } : {}), ...(handling ? { handling } : {}) });
 const firstLine = (t) => String(t ?? "").split("\n").find((l) => l.trim())?.trim() ?? "";
 const unset = (v) => typeof v !== "string" || !v.trim() || v.includes("<");
-const subdirs = (dir) => {
-  try {
-    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
-  } catch {
-    return [];
-  }
-};
-
 // Versjonene i trinn 3, gule og med det som retter dem: en plugin som er på, men ikke står i installasjonslista, en
 // plugin bak markedsplassen, ulike versjoner i flere scopes, og repoet som ikke er i takt med pluginen.
 const REKKE = ["ikke-installert", "bak", "ukjent", "ulike"];
@@ -348,12 +344,12 @@ export async function trappa({ root = null, probe = {} } = {}) {
     repo.push(mangler.length ? row("forvaltning og solution er på", ROD, { handling: `Legg ${mangler.map((x) => `"${x}@${MARKET}": true`).join(" og ")} under enabledPlugins i .claude/settings.json` }) : row("Pluginene er på", OK, { verdi: plugins.join(", ") }));
     repo.push(...versjonene(root, plugins, p));
   }
+  // Det som bør rettes ved kilden til manifestene: markedsplassen mangler eller er eldre, eller et nyere format.
+  for (const m of p.merknader?.() ?? []) repo.push(row(m.tekst, GUL, { handling: m.handling }));
   add("repo", "Repoet og pluginene", repo);
 
-  // 4. Maskinklienten og nøklene. Navnene i hvelvet og om Neo godtar klienten, brukes igjen i trinn 7.
+  // 4. Maskinklienten og nøklene.
   const mk = [];
-  let tokenOk = false;
-  let keyNames = null;
   if (!data) mk.push(row("Config-fila", ROD, { handling: "Rett trinn 3 først" }));
   else {
     const env = get(data, "neo.defaultEnv") ?? "sandkasse";
@@ -363,10 +359,10 @@ export async function trappa({ root = null, probe = {} } = {}) {
     mk.push(unset(url) ? row(`API-et i ${env}`, ROD, { handling: `Sett neo.byEnv.${env}.url i ${CONFIG}: adressen til API-et i Neo (api-serveren, ikke nettsiden)` }) : row(`API-et i ${env}`, OK, { verdi: url }));
     const web = get(data, `neo.byEnv.${env}.webUrl`);
     mk.push(unset(web) ? row(`Neo i nettleseren, ${env}`, GUL, { verdi: "adressen står ikke i config-fila", handling: `/forvaltning:start spør én gang, og skriver den i neo.byEnv.${env}.webUrl` }) : row(`Neo i nettleseren, ${env}`, OK, { verdi: web }));
-    for (const l of likeAdresser(data)) mk.push(row(`${l.env} har samme adresse som ${l.lik}`, GUL, { verdi: `neo.byEnv.${l.env}.${l.felt}: ${l.adresse}`, handling: `Hvert miljø i Neo har sin egen adresse. Sett adressen til ${l.env}, eller la neo.byEnv.${l.env}.${l.felt} stå tom til kunden har miljøet` }));
+    for (const l of likeAdresser(data)) mk.push(row(`${l.env} har samme adresse som ${l.lik}`, INFO, { verdi: `neo.byEnv.${l.env}.${l.felt}: ${l.adresse}. Hvert miljø i Neo har vanligvis sin egen adresse` }));
     const id = get(data, `neo.byEnv.${env}.apiClient.clientId`);
     mk.push(unset(id) ? row("Maskinklienten", ROD, { handling: `/forvaltning:start fyller ut skjemaet under API-klienter i ${env} (typen «System»), du trykker «Opprett klient», og klient-ID-en skrives i neo.byEnv.${env}.apiClient.clientId` }) : row("Maskinklienten", OK, { verdi: id }));
-    // Trinn 4 krever bare nøkkelen til maskinklienten før tokenet hentes. Systemenes nøkler vises i trinn 7.
+    // Trinn 4 krever bare nøkkelen til maskinklienten før tokenet hentes. Systemenes nøkler viser integrasjoner.mjs.
     const alle = needed(data, plugins, manifester, { refs: refsIn(root, oppsettDir(data), manifester) });
     const klient = alle.find((n) => n.navn === `neo--${env}-klient`);
     // Innloggingen i az venter til hvelvet er kjent: den skal være i tenanten til hvelvet.
@@ -388,10 +384,9 @@ export async function trappa({ root = null, probe = {} } = {}) {
     else {
       try {
         const har = p.keyNames(data);
-        keyNames = har;
         nokler = !klient || har.has(klient.navn);
-        if (!klient) mk.push(row("Nøklene i hvelvet", OK, { verdi: "navnene er lest; systemenes nøkler står i trinn 7" }));
-        else mk.push(nokler ? row("Nøklene i hvelvet", OK, { verdi: `${iHvelvet(data, klient.navn)} står der; systemenes nøkler står i trinn 7` }) : row("Nøklene i hvelvet", ROD, { verdi: `mangler ${iHvelvet(data, klient.navn)}`, handling: `Personen limer inn verdien i en terminal: node "${NOKLER_MJS}" sett ${klient.navn} (slik /forvaltning:nokler sier)` }));
+        if (!klient) mk.push(row("Nøklene i hvelvet", OK, { verdi: "navnene er lest" }));
+        else mk.push(nokler ? row("Nøklene i hvelvet", OK, { verdi: `${iHvelvet(data, klient.navn)} står der` }) : row("Nøklene i hvelvet", ROD, { verdi: `mangler ${iHvelvet(data, klient.navn)}`, handling: `Personen limer inn verdien i en terminal: node "${NOKLER_MJS}" sett ${klient.navn} (slik /forvaltning:nokler sier)` }));
       } catch (e) {
         mk.push(row("Nøklene i hvelvet", ROD, { verdi: e.message, handling: `Be om tilgang til å lese navnene i ${data.hvelv}, eller logg inn i tenanten til hvelvet med az login` }));
       }
@@ -399,7 +394,6 @@ export async function trappa({ root = null, probe = {} } = {}) {
     if (nokler && klient && !unset(url) && !unset(id)) {
       try {
         const t = await p.token(data);
-        tokenOk = true;
         mk.push(row("Neo godtar maskinklienten", OK, { verdi: t.scope ? `scopene: ${t.scope}` : "fikk et token" }));
       } catch (e) {
         mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: tokenFeil(e.message, { env }).handling }));
@@ -431,42 +425,10 @@ export async function trappa({ root = null, probe = {} } = {}) {
   kilder.push(row("Koblingene til kildene", START));
   add("kilder", "Kildene", kilder);
 
-  // 7. Systemene og utstederne: det integrasjonene trenger, regnet ut av pekerne i oppsettet, manifestene til pluginene,
-  // config-fila, navnene i hvelvet, oppgavene hos kunden og det sandkassen har (integrasjoner.mjs). Én rad per system og
-  // utsteder, med neste steg.
-  const sys = [];
-  if (!data) sys.push(row("Config-fila", ROD, { handling: "Rett trinn 3 først" }));
-  else {
-    let environment = null;
-    if (tokenOk) {
-      try {
-        environment = await p.environment(data);
-      } catch (e) {
-        environment = { feil: firstLine(e.message) };
-      }
-    }
-    const r = analyse({ data, refs: refsIn(root, oppsettDir(data), manifester), environment, keyNames, plugins, systemDirs: subdirs(join(root, "integrasjoner")), tasks: readTasks(root), manifester });
-    // Bare det som mangler, er rødt. Ferdig uten bevis, det som venter, og det som ikke kunne leses, er gult. Uten token
-    // fra trinn 4 kan sandkassen ikke leses, og da er det trinn 4 som må rettes.
-    for (const s of r.systems) {
-      const forste = s.rader.find((x) => x.neste === s.neste) ?? s.rader.find((x) => x.status === s.status);
-      const hva = s.navn === s.system ? s.system : `${s.navn} (${s.system})`;
-      if (s.status === "ok") sys.push(row(hva, OK));
-      else if (s.status === "mangler") sys.push(row(hva, ROD, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
-      else if (s.status === "ukjent" && !tokenOk) sys.push(row(hva, GUL, { verdi: forste?.hva, handling: "Rett trinn 4 først" }));
-      else sys.push(row(hva, GUL, { verdi: forste?.hva, handling: `/forvaltning:integrasjoner: ${s.neste}` }));
-    }
-    // En type ingen plugin kjenner: pluginene på maskinen er eldre enn Neo, eller typen har ingen plugin ennå.
-    for (const u of r.ukjente) sys.push(row(u.hva, GUL, { verdi: u.hvor, handling: "/forvaltning:oppdater" }));
-  }
-  for (const m of p.merknader?.() ?? []) sys.push(row(m.tekst, GUL, { handling: m.handling }));
-  if (!sys.length) sys.push(row("Ingen ennå", OK, { verdi: "oppsettet peker ikke på noen integrasjon, og ingen plugin for et system eller en utsteder er på" }));
-  add("systemer", "Systemene og utstederne integrasjonene trenger", sys);
-
   return trinn;
 }
 
-const MERKE = { [OK]: "✅", [ROD]: "❌", [START]: "◻️", [GUL]: "⚠️" };
+const MERKE = { [OK]: "✅", [ROD]: "❌", [START]: "◻️", [GUL]: "⚠️", [INFO]: "ℹ️" };
 
 export function render(trinn) {
   const out = ["# Trappa", ""];
@@ -476,7 +438,7 @@ export function render(trinn) {
     if (t.neste) out.push(`   → Neste: ${t.neste}`);
   }
   const forste = trinn.find((t) => t.status === ROD);
-  out.push("", forste ? `Første røde trinn: ${forste.nr}. ${forste.navn}.` : "Trappa er grønn.");
+  out.push("", forste ? `Første røde trinn: ${forste.nr}. ${forste.navn}.` : "Trappa er grønn: repoet er klart til å jobbe i.");
   return out.join("\n");
 }
 
@@ -515,6 +477,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
       for (const x of r.problems) console.log(`❌ ${x}`);
     }
   }
-  const rodt = steps.some((t) => t.status === ROD) || !!r?.problems.length || !!r?.plugins.some((pl) => pl.rows.some((x) => !x.ok));
+  // Det et system eller en utsteder mangler, står i integrasjoner.mjs, og gjør ikke trappa rød.
+  const manifester = manifestene();
+  const part = (pl) => erSystem(manifester[pl.plugin]) || erUtsteder(manifester[pl.plugin]);
+  const rodt = steps.some((t) => t.status === ROD) || !!r?.problems.length || !!r?.plugins.some((pl) => !part(pl) && pl.rows.some((x) => !x.ok));
   process.exit(rodt ? 1 : 0);
 }

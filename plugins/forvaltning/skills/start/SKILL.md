@@ -1,6 +1,6 @@
 ---
 name: start
-description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa som tilstand - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen, kildene, og systemene integrasjonene trenger - og intervjuer personen om hvem hen er, kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene, kobler til kildene, og ender med et snapshot av sandkassen forklart på vanlig norsk og veivalget. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
+description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa som tilstand - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen og kildene - og intervjuer personen om kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene og kobler til kildene. Når trappa er grønn, tar den et snapshot av sandkassen, holder det mot repoet, og sier hvilken vei som gjelder - en ny kunde, en sandkasse som må bygges opp igjen fra repoet, eller arbeid som fortsetter. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
 ---
 
 # Start
@@ -8,6 +8,39 @@ description: Den ene inngangen til oppsettet i Neo som filer - fra null til et r
 Målet er at personen ikke stopper fordi hen ikke vet hva neste steg er. Etter start har hen et repo som virker, Claude
 kjenner kommunen og målet, kildene er koblet til, og hen har sett Claude gjøre noe nyttig med oppsettet i Neo. Start
 kan kjøres igjen når som helst, og fortsetter der personen slapp.
+
+## Slik svarer du
+
+<!-- fra docs/oppsettet.md#slik-snakker-du-med-personen: kopiert med node scripts/sync-shared.mjs, endres der -->
+
+Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øverst i skillene som bruker det.
+
+- **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget.
+- **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite»). Trappa og oversiktene er til deg.
+  Gjengi bare raden svaret handler om.
+- **Si tilstanden rett ut,** med ordene personen bruker: «sandkassen er tom, og repoet har løsningen», ikke en liste
+  over det som er grønt.
+- **Ett spørsmål om gangen:** det som stopper neste steg.
+- **Spør bare om det personen kan svare på.** En id, et nummer eller en adresse leter du opp selv, der den står. Finner
+  du den ikke, si hvor du lette, og spør om hvem som har den eller hvor den står, ikke om verdien.
+- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis.
+- **Resten bare når personen spør:** det som er grønt, det du gjorde underveis, og veiene du ikke valgte.
+
+Et godt svar:
+
+> Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen er tom, mens repoet har løsningen parkering med
+> 31 filer, så sandkassen må bygges opp igjen.
+>
+> Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før planen kan gjennomføres. Jeg begynner med
+> klienten i Maskinporten. Skal jeg sette i gang?
+
+Et dårlig svar har en tabell over alle trinnene, avsnittet «to ting du bør vite», og spørsmålet «hvilket
+organisasjonsnummer skal jeg logge inn med?». Tabellen gjentar det som er grønt, forbeholdet er noe personen ikke
+spurte om, og organisasjonsnummeret står i repoet.
+
+<!-- slutt -->
+
+## Skriptene
 
 Snapshot, plan og gjennomføring går med skript som kaller Neo sitt API med en **maskinklient i sandkassen**, ikke
 gjennom MCP. Svarene går ikke gjennom modellen, og den samme kommandoen virker lokalt og i en jobb i GitHub.
@@ -26,14 +59,16 @@ gang, og gå til det første røde trinnet. Det som er grønt, gjøres ikke på 
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) eller `az` mangler |
 | 2 | Innloggingene | `gh` er ikke logget inn mot verten der repoets `origin` ligger |
 | 3 | Repoet og pluginene | Repoet, `origin`, `kunde.yaml`, config-fila eller pluginene mangler |
-| 4 | Maskinklienten og nøklene | Hvelvet, adressen til API-et i sandkassen, maskinklienten, `az` i tenanten til hvelvet, en nøkkel i hvelvet, eller Neo avviser klienten. Gult: adressen til Neo i nettleseren mangler, eller to miljøer har samme adresse |
+| 4 | Maskinklienten og nøklene | Hvelvet, adressen til API-et i sandkassen, maskinklienten, `az` i tenanten til hvelvet, nøkkelen til maskinklienten i hvelvet, eller Neo avviser klienten |
 | 5 | MCP-koblingen | En MCP-server mangler i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
-| 7 | Systemene og utstederne | Et system integrasjonene kobles til, eller en utsteder av klientene deres, mangler noe: pluginen, oppgavene hos kunden eller beviset, utstederen av en klient, en verdi i config-fila, en nøkkel i hvelvet, eller integrasjonen i sandkassen |
 
-Gult stopper ikke et trinn, men rettes når agenten er i trinnet. I trinn 4 er det adressen til Neo i nettleseren
-(agenten spør én gang og skriver den) og to miljøer med samme adresse (agenten viser raden til personen, og tømmer
-adressen til produksjonen når kunden ikke har miljøet ennå).
+Trappa slutter på trinn 6. Da er repoet klart til å jobbe i. Integrasjonene er ikke et trinn: hvilke som trengs,
+følger av løsningen, og de tas når [tilstanden](#etter-trappa-snapshotet-tilstanden-og-veien) sier det.
+
+Gult (⚠️) stopper ikke et trinn, men rettes når agenten er i trinnet: adressen til Neo i nettleseren som mangler
+(agenten spør én gang og skriver den), og det som er bak. En opplysning (ℹ️) rettes ikke: to miljøer med samme adresse
+er vanlig i en intern prøve, og agenten ber ikke personen tømme en verdi som finnes.
 
 Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 
@@ -42,7 +77,8 @@ Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 - **Innloggingen med `/mcp`:** når `monitoring` eller `data` er på, svarer et lese-kall gjennom MCP-serveren.
 - **Koblingene til kildene:** hver kilde med en connector eller en MCP-server i registeret svarer på et lese-kall.
 
-Er trappa grønn, går start videre til intervjuet som mangler, så første seier og veivalget.
+Er trappa grønn, går start videre til intervjuet som mangler, og så til
+[snapshotet, tilstanden og veien](#etter-trappa-snapshotet-tilstanden-og-veien).
 
 **Finnes repoet fra før,** og trinn 3 har noe gult: en plugin som er på, men ikke står i installasjonslista,
 installerer agenten selv, slik «Pluginene» i `oppsettet.md` sier. Er pluginene, malen eller sjekken bak, vis det, og
@@ -50,23 +86,39 @@ foreslå `/forvaltning:oppdater` før arbeidet fortsetter.
 
 ## Personen
 
-Finn først ut hvem personen er, uten å spørre om det repoet vet. `gh api user --jq .login` gir brukernavnet (med
-`--hostname <verten>` på en annen vert enn github.com). Står brukernavnet i `felles/forstaelse/roller-og-tilgang.md`,
-under «De som forvalter oppsettet», står rollen og hva personen kan fra før, der. Bruk det, og spør ikke.
+Finn først ut hvem personen er, uten å spørre om det repoet vet:
 
-Står personen ikke der, spør én gang: rollen, og hva hen kan fra før (Claude Code, GitHub, terminalen, Neo, metoden).
-Svaret lagres som en kilde, slik [Intervjuet](#intervjuet) sier, og skrives som en påstand under overskriften, med
-brukernavnet, rollen og det hen kan, i den samme endringen. Finnes ikke repoet ennå, skrives det når repoet finnes.
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/hvem.mjs"
+```
 
-Svaret styrer hvor mye som forklares. Den som ikke kan noe, får hvert steg forklart med ett formål og én handling om
-gangen; den som kan, får kommandoene. Forklar et nytt begrep første gang det brukes, med ett avsnitt: repoet, PR-en,
-sandkassen, maskinklienten, hvelvet.
+Skriptet spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot `forvalter` og `godkjenner` i
+`kunde.yaml` og mot dem som står under «De som forvalter oppsettet» i `felles/forstaelse/roller-og-tilgang.md`. Siste
+linje sier hva agenten gjør:
+
+- **Personen er forvalteren eller godkjenneren i `kunde.yaml`, eller står under overskriften:** spør ikke. Står hen
+  ikke under overskriften ennå, skriv hen inn der med brukernavnet og rollen fra `kunde.yaml`, i etableringen. Mangler
+  overskriften, lag den.
+- **Ellers:** spør én gang om rollen, og hva hen kan fra før (Claude Code, GitHub, terminalen, Neo, metoden). Svaret
+  lagres som en kilde, slik [Intervjuet](#intervjuet) sier, og skrives som en påstand under overskriften, med
+  brukernavnet, rollen og det hen kan, i den samme endringen.
+
+Finnes ikke repoet ennå, har skriptet ingen `origin` å lese. Da gir denne brukernavnet, og resten skrives når repoet
+finnes:
+
+```bash
+gh api user --hostname <verten der repoet skal ligge> --jq .login
+```
+
+Det personen kan, styrer hvor mye som forklares. Den som ikke kan noe, får hvert steg forklart med ett formål og én
+handling om gangen; den som kan, får kommandoene. Forklar et nytt begrep første gang det brukes, med én setning:
+repoet, PR-en, sandkassen, maskinklienten, hvelvet.
 
 ## Det skillene har felles
 
-`${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md` har tre ting som gjelder hele oppsettet. Les det før første steg:
+`${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md` har det som gjelder hele oppsettet. Les det før første steg:
 
-- **«Slik snakker du med personen»:** det ene neste steget først, og ett spørsmål om gangen.
+- **«Innloggingen i et system»:** hvem som logger inn, følger identiteten i personaen.
 - **«Pluginene»:** en plugin installeres og tas i bruk i den samme økta, uten omstart.
 - **«Etableringen»:** det oppsettet skriver, går på én grein med én PR, som agenten merger selv når den gir fra seg
   til personen. Se etter en åpen etablering før første steg.
@@ -159,8 +211,9 @@ ikke referanser. Formen er fila malen har med plassholderne; agenten fyller ut p
   ikke på `/api/config`. `webUrl` er Neo i nettleseren, der personen logger inn. Neo sier ikke den ene adressen fra
   den andre, så mangler `webUrl` for sandkassen, spør én gang og skriv den. På siden «API-klienter» i Neo står
   «API-adresse» under «Koble til»: den er `url` med `/api` bak.
-- **Produksjonen står tom** (`"url": ""`) til kunden har den. Hvert miljø har sin egen adresse, og sandkassens adresse
-  skrives aldri inn for produksjonen. Trappa er gul når to miljøer har samme adresse.
+- **Produksjonen står tom** (`"url": ""`) i et nytt repo, til kunden har den. Agenten skriver aldri sandkassens adresse
+  inn for produksjonen. Står to miljøer alt med samme adresse, viser trappa det som en opplysning, og verdien blir
+  stående.
 - **Hvelvet** er kundens Key Vault for kundens systemer (oppgavene står i `${CLAUDE_PLUGIN_ROOT}/docs/hvelvet.md`), og
   personen som legger nøklene inn, har tilgang til det. Et testrepo eller en demo bruker forvalterens felles hvelv, og
   får da et kort navn for repoet, `nokkelPrefiks`, så nøklene ikke krasjer med de andre repoenes.
@@ -234,15 +287,6 @@ som bevis, med opphav.
   stegene for å koble til, ferdig forberedt, og prøv et lese-kall etterpå.
 - **Om en kilde leses løpende eller tas inn som et øyeblikksbilde,** avgjøres når den registreres.
 
-### 7. Systemene og utstederne
-
-Trappa har én rad per system integrasjonene kobles til, og per utsteder av klientene deres, med neste steg. Hvilke det
-er, regnes ut av det som er i bruk (pekerne i `oppsett/`, og `neo.iBruk` i config-fila for det ingen peker viser til),
-mappene i `integrasjoner/`, pluginene som er på, og manifestene deres. Oppsettet gjøres med `/forvaltning:integrasjoner`:
-tilgangen sjekkes først, agenten gjør stegene i systemene selv, menneskestegene gis ferdig forberedt, og hvert steg
-verifiseres før det neste. Den kan kjøres igjen, og fortsetter der den stoppet. Mangler pluginen for et system,
-installerer agenten den slik «Pluginene» i `oppsettet.md` sier, og fortsetter i den samme økta.
-
 ## Intervjuet
 
 Intervjuet setter konteksten. Ett tema om gangen, med forslag personen kan godta: agenten fyller ut det den kan finne
@@ -266,18 +310,34 @@ Intervjuet kan tas i biter: delen om personen først, kommunen før repoet lages
 Er en del allerede i kildene eller i forståelsen, spørres det ikke på nytt. En ny person i et repo som finnes, får
 bare delen om personen.
 
-## Første seier
+## Etter trappa: snapshotet, tilstanden og veien
 
-Når trappa er grønn:
+Når trappa er grønn, velger ikke agenten vei selv. Den leser tilstanden:
 
 1. **Ta et snapshot av sandkassen** med `/forvaltning:snapshot`, og se at det er fra org-en du venter.
-2. **Forklar det på vanlig norsk:** det kommunen har i Neo i dag. Sakstypene og hva de er til, flytene og hva som
-   starter dem, veiviserne og malene, og det som mangler eller står tomt. Bruk kommunens egne ord fra intervjuet, og
-   knytt det til målet personen ga.
-3. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Når PR-en med etableringen merges,
+2. **Les tilstanden:**
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/tilstand.mjs"
+   ```
+
+   Skriptet holder filene i `oppsett/` mot filene Neo skriver for sandkassen, og sier én av tre tilstander, med neste
+   steg. Bare lesing.
+3. **Si til personen hva du fant,** kort: hva sandkassen har, hva repoet har, og hvilken vei det gir.
+4. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Når PR-en med etableringen merges,
    står i `oppsettet.md`.
 
-## Veivalget
+| Tilstanden | Betyr | Veien |
+|---|---|---|
+| `ny` | Repoet har ingen løsning og ingen filer i `oppsett/` | [En ny kunde](#en-ny-kunde) |
+| `gjenoppbygging` | `oppsett/` har filer sandkassen mangler: sandkassen er tom, satt opp på nytt, eller bak repoet | [Sandkassen bygges opp igjen](#sandkassen-bygges-opp-igjen) |
+| `fortsett` | Sandkassen har alle filene i `oppsett/`, eller løsningen er ikke bygget ennå | [Arbeidet fortsetter](#arbeidet-fortsetter) |
+
+### En ny kunde
+
+Forklar snapshotet på vanlig norsk: det kommunen har i Neo i dag. Sakstypene og hva de er til, flytene og hva som
+starter dem, veiviserne og malene, og det som mangler eller står tomt. Bruk kommunens egne ord fra intervjuet, og
+knytt det til målet personen ga. Er sandkassen tom, si det med én setning.
 
 Start starter ingen research før personen har valgt én av tre veier. Legg dem fram med hva hver gir, og hvor lang
 den er:
@@ -287,15 +347,36 @@ den er:
 2. **Prioriter en liste kommunen har:** kommunens egen liste vurdert på samme måte. `/solution:research-landscape`.
 3. **Detaljen i én prosess som er bestemt:** rett til løsningen. `/solution:02-research-process`.
 
-De to første skriver landskapet i `felles/landskapet/`; den tredje går rett til løsningen. Har repoet et landskap
-eller en løsning fra før, er veien valgt; vis den, og spør om personen vil fortsette der. Hvor research på kunden
+De to første skriver landskapet i `felles/landskapet/`; den tredje går rett til løsningen. Hvor research på kunden
 (01) står i forhold til veivalget, står i løypa i README-en til `solution`.
+
+### Sandkassen bygges opp igjen
+
+Si det rett ut: repoet har løsningen, sandkassen har den ikke, og den bygges opp igjen fra repoet. Ingen research og
+intet veivalg. Rekkefølgen er den skriptet skriver ut:
+
+1. **Integrasjonene filene i `oppsett/` peker på.** Planen kan ikke binde en flyt til en integrasjon som ikke finnes i
+   sandkassen. Skriptet lister hver integrasjon med filene som peker på den, og om den finnes. Oppsettet gjøres med
+   `/forvaltning:integrasjoner`, og oversikten der sier per system hvorfor det er med. Mangler pluginen for et system,
+   installerer agenten den slik «Pluginene» i `oppsettet.md` sier.
+2. **Plan og gjennomføring** av `oppsett/`, med `/forvaltning:plan` og `/forvaltning:gjennomfor`.
+3. **Det som gjøres i Neo-UI:** stegene på kravene (`blir: steg`), og det `ikke-med.md` i snapshotet viser at Neo ikke
+   skriver som fil.
+
+Spør om du skal begynne på det første, og begynn.
+
+### Arbeidet fortsetter
+
+Vis hvor arbeidet står: neste steg øverst i `overlevering.md` i løsningens `push/`, og åpne PR-er
+(`gh pr list --state open`). Spør om personen vil fortsette der. Har sandkassen filer som ikke står i `oppsett/`, si
+det: det som er laget i Neo, er like gyldig, og tas inn i `oppsett/` slik `/forvaltning:snapshot` sier.
 
 ## Regler
 
 - **Ingen hemmeligheter i noen fil eller i samtalen.** Nøklene ligger bare i hvelvet, med faste navn, og et menneske
   legger dem inn.
-- **Endre bare det som mangler.** Finnes en verdi, spør før den byttes.
-- **Én ting om gangen,** slik «Slik snakker du med personen» i `oppsettet.md` sier.
+- **Endre bare det som mangler.** Finnes en verdi, spør før den byttes, og be ikke personen tømme den.
+- **Svar kort, og én ting om gangen,** slik [Slik svarer du](#slik-svarer-du) sier.
+- **Les tilstanden før du velger vei.** Trappa sier om repoet er klart; `tilstand.mjs` sier hva som er neste arbeid.
 - **Ingen omstart for å gå videre med oppsettet.** Bare MCP-koblingen trenger den.
-- **Ingen research før veivalget.**
+- **Ingen research før veivalget,** og intet veivalg når repoet alt har en løsning.

@@ -342,10 +342,12 @@ test("lista over det kunden må gjøre: bare menneskestegene, nå, senere og fer
     "integrasjoner/entra/hos-kunden.md": "## sso Sett opp SSO\n\n```yaml\nstatus: i-gang\nhvem: IT\ngjor: menneske\n```\n\n## postboks Felles postboks\n\n```yaml\nstatus: ferdig\nhvem: IT\ngjor: menneske\n```\n\n## neo Integrasjonen i Neo\n\n```yaml\nstatus: ikke-startet\nhvem: Forvalteren\ngjor: agent\n```\n",
     "integrasjoner/altinn/hos-kunden.md": "## delegering Deleger | rollen\n\n```yaml\nstatus: ikke-startet\nhvem: Hovedadministratoren\ngjor: menneske\netter: [entra/sso, entra/postboks]\n```\n",
   });
-  const md = render(root);
-  assert.match(md, /## Nå\n\n.*\n.*\n\| entra \| \[Sett opp SSO\]\(integrasjoner\/entra\/hos-kunden.md#sso-sett-opp-sso\) \| i-gang \| IT \| \[entra\]\(https:\/\/github.com\/eier\/plugins\/blob\/main\/docs\/README.md\) \|/);
-  assert.match(md, /## Senere\n\n.*\n.*\n\| altinn \| \[Deleger \\\| rollen\]/);
-  assert.match(md, /1 av 3 oppgaver er ferdige/);
+  const md = render(root, { miljo: "sandkasse" });
+  assert.match(md, /^## Sandkasse$/m);
+  assert.match(md, /hos-kunden\.md sier ikke hvilket miljø statusen gjelder/, "den gamle formen leses som den står, og lista sier det");
+  assert.match(md, /### Nå\n\n.*\n.*\n\| entra \| \[Sett opp SSO\]\(integrasjoner\/entra\/hos-kunden.md#sso-sett-opp-sso\) \| i-gang \| IT \| \[entra\]\(https:\/\/github.com\/eier\/plugins\/blob\/main\/docs\/README.md\) \|/);
+  assert.match(md, /### Senere\n\n.*\n.*\n\| altinn \| \[Deleger \\\| rollen\]/);
+  assert.match(md, /1 av 3 oppgaver er ferdige i sandkasse/);
   assert.doesNotMatch(md, /Integrasjonen i Neo/, "det agenten gjør, står ikke i lista");
   rmSync(root, { recursive: true });
 });
@@ -487,6 +489,71 @@ test("personaene: identitetene er testidentiteter eller personens egen innloggin
   rmSync(root, { recursive: true });
 });
 
+test("lista over det kunden må gjøre sier miljøet: et steg står én gang, med statusen per miljø, og et steg som ikke gjelder i miljøet, er ikke med", () => {
+  const steg = (id, tittel, rest) => `## ${id} ${tittel}\n\n\`\`\`yaml\nhvem: IT\ngjor: menneske\n${rest}\`\`\`\n`;
+  const root = repo({
+    ".claude/neo.config.json": CONFIG,
+    ".claude/settings.json": JSON.stringify({ extraKnownMarketplaces: { "neo-forvaltning": { source: { source: "github", repo: "eier/plugins" } } } }),
+    "integrasjoner/maskinporten/hos-kunden.md": [
+      steg("portalen", "Bli med i Samarbeidsportalen", "miljo:\n  sandkasse: { status: gjelder-ikke, hvorfor: Piloten bruker en testorganisasjon }\n"),
+      steg("rettighet", "Gi rettigheten", "etter: [portalen]\nmiljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Valget for ny integrasjon vises } }\n"),
+      steg("signer", "Signer vilkårene", "etter: [rettighet]\n"),
+    ].join("\n"),
+  });
+  const md = render(root);
+  const [, sandkasse, produksjon] = md.split(/^## /m);
+  assert.match(sandkasse, /^Sandkasse\n/);
+  assert.doesNotMatch(sandkasse, /Bli med i Samarbeidsportalen/, "steget gjelder ikke i sandkassen");
+  assert.match(sandkasse, /### Nå\n\n.*\n.*\n\| maskinporten \| \[Signer vilkårene\]/, "det som ikke gjelder, og det som er ferdig, holder ikke neste steg tilbake");
+  assert.match(sandkasse, /1 av 2 oppgaver er ferdige i sandkasse/);
+  assert.match(produksjon, /^Produksjon\n/);
+  assert.match(produksjon, /### Nå\n\n.*\n.*\n\| maskinporten \| \[Bli med i Samarbeidsportalen\].*\| ikke-startet \|/, "et miljø som ikke står på steget, er ikke startet");
+  assert.match(produksjon, /### Senere\n\n.*\n.*\n\| maskinporten \| \[Gi rettigheten\].*\n\| maskinporten \| \[Signer vilkårene\]/);
+  assert.match(produksjon, /0 av 3 oppgaver er ferdige i produksjon/);
+  assert.doesNotMatch(md, /sier ikke hvilket miljø/);
+  assert.throws(() => render(root, { miljo: "test" }), /«test» er ikke et miljø i Neo/);
+  rmSync(root, { recursive: true });
+});
+
+test("oppgavene hos kunden per miljø: statusen og beviset står under miljo, og den gamle formen er gul, ikke rød", () => {
+  const steg = (id, rest) => `## ${id} Steget\n\n\`\`\`yaml\nhvem: IT\ngjor: agent\n${rest}\`\`\`\n`;
+  const root = repo({
+    ...GOOD(),
+    "integrasjoner/fiks/hos-kunden.md": [
+      steg("ok", "miljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest av siden, verdier: [fiks.integrasjon] } }\n  produksjon: { status: ikke-startet }\n"),
+      steg("ikke-startet", ""),
+      steg("uten-bevis", "miljo:\n  sandkasse: { status: ferdig }\n"),
+      steg("to-steder", "status: ferdig\nmiljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest } }\n"),
+      steg("feil", "miljo:\n  test: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest } }\n  sandkasse: { status: gjelder-ikke }\n  produksjon: { status: snart, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest, verdier: fiks.integrasjon } }\n"),
+      steg("liste", "miljo: [sandkasse]\n"),
+    ].join("\n"),
+    "integrasjoner/krr/hos-kunden.md": steg("gammel", "status: ikke-startet\n") + "\n" + steg("gammel-to", "status: i-gang\n"),
+  });
+  const f = check(root).filter((x) => x.check === "integrasjon");
+  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => `${x.file.split("/")[1]}: ${x.message.split(".")[0]}`), ["fiks: uten-bevis, miljo", "krr: Stegene sier ikke hvilket miljø i Neo statusen og beviset gjelder"], "den gamle formen gir én gul rad per fil");
+  assert.deepEqual(f.filter((x) => x.level === "fail").map((x) => x.message.split(". ")[0].split(": {")[0]), [
+    "to-steder: status står både på steget og under miljo",
+    "feil: test er ikke et miljø i Neo (sandkasse, produksjon)",
+    "feil, miljo.sandkasse: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i sandkasse",
+    "feil, miljo.produksjon: status må være ikke-startet, i-gang, ferdig, gjelder-ikke",
+    "feil, miljo.produksjon: bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]",
+    "liste: miljo er et kart per miljø i Neo",
+  ]);
+  rmSync(root, { recursive: true });
+});
+
+test("config-fila: det et system har per miljø, står under <system>.byEnv.<miljø>, med et miljø Neo har", () => {
+  const med = (del) => repo({ ...GOOD(), ".claude/neo.config.json": JSON.stringify({ ...JSON.parse(CONFIG), ...del }) });
+  const ok = med({ fiks: { byEnv: { sandkasse: { miljo: "test", integrasjon: "i" }, produksjon: { miljo: "produksjon" } } }, maskinporten: { klienter: { fiks: { clientId: "c" } } } });
+  assert.deepEqual(check(ok).filter((x) => x.check === "config"), []);
+  const feil = med({ fiks: { byEnv: { test: { miljo: "test" } } }, krr: { byEnv: ["sandkasse"] } });
+  assert.deepEqual(msgs(check(feil), "config", "fail").map((m) => m.split(". ")[0]), [
+    ".claude/neo.config.json: fiks.byEnv.test er ikke et miljø i neo.environments",
+    ".claude/neo.config.json: krr.byEnv er et kart per miljø i Neo, med det krr har i miljøet: { \"sandkasse\": { … } }",
+  ]);
+  for (const r of [ok, feil]) rmSync(r, { recursive: true });
+});
+
 test("oppgavene hos kunden: hvem som gjør steget, og en ferdig oppgave har beviset", () => {
   const root = repo({
     ...GOOD(),
@@ -498,7 +565,7 @@ test("oppgavene hos kunden: hvem som gjør steget, og en ferdig oppgave har bevi
     ].join("\n"),
   });
   const f = check(root).filter((x) => x.check === "integrasjon");
-  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => x.message.split(".")[0]), ["konto: ferdig uten bevis", "rolle: gjor mangler"]);
+  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => x.message.split(".")[0]), ["konto: ferdig uten bevis", "rolle: gjor mangler", "Stegene sier ikke hvilket miljø i Neo statusen og beviset gjelder"]);
   assert.deepEqual(f.filter((x) => x.level === "fail").map((x) => x.message.split(",")[0].split(":").slice(0, 2).join(":")).sort(), [
     "rolle: bevis.dato er datoen steget ble verifisert",
     "rolle: bevis.hva mangler",

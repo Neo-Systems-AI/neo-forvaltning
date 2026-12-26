@@ -34,8 +34,13 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
   [`docs/modellen.md`](./docs/modellen.md), så et nytt system eller en ny type kommer med oppdateringen av pluginene.
 - `integrasjoner.mjs` regner ut hva integrasjonene trenger, og hva som mangler per system og utsteder: pekerne i
   `oppsett/`, integrasjonene og postboksene i sandkassen (`GET /api/config/environment`), manifestene, config-fila,
-  navnene i hvelvet og oppgavene i `integrasjoner/<system>/hos-kunden.md` med beviset. Bare lesing; trappa bruker den
-  i trinn 7.
+  navnene i hvelvet og oppgavene i `integrasjoner/<system>/hos-kunden.md` med beviset. Den måler ett miljø i Neo,
+  sandkassen, og sier per system hvorfor det er med, og per klient hvilken organisasjon og persona som gjelder. Bare
+  lesing.
+- `tilstand.mjs` holder filene i `oppsett/` mot filene Neo skriver for sandkassen, og sier om repoet er nytt, om
+  sandkassen må bygges opp igjen fra repoet, eller om arbeidet fortsetter. Bare lesing; `start` velger vei med den.
+- `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og godkjenneren
+  i `kunde.yaml`. Bare lesing.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som
   mangler (`fyll`) eller bytter én (`sett`). Verdien limer et menneske inn.
 - `vakt.mjs` er en hook som stopper agenten fra å hente eller legge inn en verdi i hvelvet selv og fra å lese filer med

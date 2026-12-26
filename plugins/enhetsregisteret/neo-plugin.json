@@ -4,6 +4,7 @@
   "verdier": [
     {
       "path": "miljo",
+      "valg": true,
       "doc": "produksjon eller test. Uten den må --miljo sies"
     },
     {

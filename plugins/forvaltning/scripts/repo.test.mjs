@@ -118,11 +118,10 @@ test("trappa har trinnene i fast rekkefølge, og er grønn når alt er på plass
     [4, "maskinklient", "ok"],
     [5, "mcp", "ok"],
     [6, "kilder", "ok"],
-    [7, "systemer", "ok"],
-  ]);
+  ], "trappa slutter på kildene: integrasjonene er ikke et trinn");
   assert.deepEqual(t.flatMap((x) => x.rader.filter((r) => r.status === "start").map((r) => r.hva)), ["Neo i nettleseren", "Koblingene til kildene"]);
   assert.ok(v.kall.some((k) => k.join(" ") === "gh auth status --hostname ghe.eksempel.test"), "gh sjekkes mot verten der origin ligger");
-  assert.match(render(t), /Trappa er grønn/);
+  assert.match(render(t), /Trappa er grønn: repoet er klart til å jobbe i\./);
 });
 
 test("et rødt trinn har én neste handling, fra den første røde raden", async () => {
@@ -170,57 +169,36 @@ test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avs
   assert.ok(!mk.rader.some((r) => r.hva === "Neo godtar maskinklienten"), "uten nøkkelen spørres ikke Neo");
   const avslatt = await trappa({ root: ferdig(), probe: verden({ token: false }).probe });
   assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
-  assert.equal(avslatt.find((x) => x.id === "systemer").status, "ok", "uten system er det ingenting å vente på");
 });
 
-test("trinn 4 krever bare nøkkelen til maskinklienten; systemenes nøkler står i trinn 7, og uten token sier trinn 7 at trinn 4 rettes først", async () => {
+test("integrasjonene er ikke et trinn: et system som mangler alt, gjør ikke trappa rød, og trinn 4 krever bare nøkkelen til maskinklienten", async () => {
   const root = ferdig({
     ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "documaster@neo-forvaltning": true } },
     "oppsett/workflows/a.yaml": "steps:\n  - integration: \"ref:integration:DOCUMASTER/Arkiv\"\n",
   });
   const t = await trappa({ root, probe: verden().probe });
-  const by = Object.fromEntries(t.map((x) => [x.id, x]));
-  assert.equal(by.maskinklient.status, "ok", "documaster--client-secret mangler, men det er trinn 7 sitt");
-  const doc = by.systemer.rader.find((r) => r.hva === "Documaster (documaster)");
-  assert.equal(doc.status, "rod");
-  // Alt annet er på plass, men uten token kan sandkassen ikke leses: gult, og trinn 4 rettes først.
-  const klar = ferdig({
-    ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "documaster@neo-forvaltning": true } },
-    ".claude/neo.config.json": { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test", apiClient: { clientId: "k" } } } }, documaster: { apiUrl: "https://a.test", utsteder: "documaster", tokenUrl: "https://t.test", clientId: "c", scope: "s" } },
-    "oppsett/workflows/a.yaml": "steps:\n  - integration: \"ref:integration:DOCUMASTER/Arkiv\"\n",
-    "integrasjoner/documaster/hos-kunden.md": "## tilgang Tilgangen\n\n```yaml\nstatus: ferdig\nhvem: IT\ngjor: menneske\nbevis: { dato: 2027-01-02, hvordan: api, hva: token }\n```\n",
-  });
-  const uten = await trappa({ root: klar, probe: verden({ token: false, nokler: ["neo--sandkasse-klient", "documaster--client-secret"] }).probe });
-  const rad = Object.fromEntries(uten.map((x) => [x.id, x])).systemer.rader.find((r) => r.hva === "Documaster (documaster)");
-  assert.deepEqual([rad.status, rad.handling], ["gul", "Rett trinn 4 først"]);
+  assert.deepEqual(t.map((x) => x.status), ["ok", "ok", "ok", "ok", "ok", "ok"], "documaster--client-secret, verdiene og integrasjonen mangler, men det viser integrasjonene");
+  assert.ok(!t.some((x) => x.id === "systemer"));
+  assert.doesNotMatch(render(t), /trinn 7|Documaster/);
 });
 
-test("MCP-koblingen trengs bare for monitoring og data; systemene har én rad hver, med neste steg fra integrasjonene", async () => {
+test("MCP-koblingen trengs bare for monitoring og data", async () => {
   const root = ferdig({
     ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true, "monitoring@neo-forvaltning": true, "krr@neo-forvaltning": true } },
-    "integrasjoner/fiks/hos-kunden.md": "",
-    "oppsett/workflows/a.yaml": 'apiVersion: neo-config/v1\nkind: workflow\nspec:\n  nodes:\n    - integrationId: "ref:integration:KRR/Kontaktregisteret"\n',
   });
   const t = await trappa({ root, probe: verden().probe });
   const by = Object.fromEntries(t.map((x) => [x.id, x]));
   assert.equal(by.mcp.status, "rod");
   assert.match(by.mcp.neste, /neo\.byEnv\.sandkasse\.mcpServer/);
   assert.ok(by.mcp.rader.some((r) => r.hva === "Innloggingen med /mcp" && r.status === "start"));
-  assert.deepEqual(by.systemer.rader.filter((r) => r.status === "rod").map((r) => [r.hva, r.verdi]), [
-    ["Maskinporten (maskinporten)", "Pluginen maskinporten"],
-    ["KS Fiks (fiks)", "Pluginen fiks"],
-    ["Kontakt- og reservasjonsregisteret (krr)", "integrasjoner/krr/hos-kunden.md"],
-  ]);
-  assert.match(by.systemer.neste, /^\/forvaltning:integrasjoner: claude plugin install maskinporten@neo-forvaltning --scope project/);
 });
 
-test("trinn 7: en type i sandkassen som ingen plugin kjenner, er en gul rad med /forvaltning:oppdater", async () => {
-  const environment = async () => ({ integrations: [{ appName: "PUBLIC_360", name: "Arkiv", ref: "ref:integration:PUBLIC_360/Arkiv" }], mailboxes: [] });
-  const t = await trappa({ root: ferdig(), probe: { ...verden().probe, environment } });
-  const sys = t.find((x) => x.id === "systemer");
-  assert.equal(sys.status, "ok", "gult stopper ikke trappa");
-  assert.deepEqual(sys.rader.map((r) => [r.hva, r.status, r.verdi, r.handling]), [["PUBLIC_360 (integrasjoner)", "gul", "i sandkassen", "/forvaltning:oppdater"]]);
-  assert.match(render(t), /⚠️ PUBLIC_360 \(integrasjoner\) \(i sandkassen\) → \/forvaltning:oppdater/);
+test("det som bør rettes ved kilden til manifestene, er en gul rad i trinn 3", async () => {
+  const merknader = () => [{ tekst: "Markedsplassen på maskinen er eldre enn manifestene", handling: "/forvaltning:oppdater" }];
+  const t = await trappa({ root: ferdig(), probe: { ...verden().probe, merknader } });
+  const repoTrinn = t.find((x) => x.id === "repo");
+  assert.equal(repoTrinn.status, "ok", "gult stopper ikke trappa");
+  assert.deepEqual(repoTrinn.rader.filter((r) => r.status === "gul").map((r) => [r.hva, r.handling]), [["Markedsplassen på maskinen er eldre enn manifestene", "/forvaltning:oppdater"]]);
 });
 
 test("verten origin ligger på, fra https og ssh", () => {
@@ -284,7 +262,7 @@ test("adressen til Neo i nettleseren: gul når den mangler, og vist når den st�
   assert.match(render(med), /Neo i nettleseren, sandkasse \(https:\/\/neo\.test\)/);
 });
 
-test("to miljøer med samme adresse er gult; en tom adresse og en plassholder er ikke det", async () => {
+test("to miljøer med samme adresse er en opplysning, ikke noe som skal rettes; en tom adresse og en plassholder er ikke det", async () => {
   const miljoer = (byEnv) => ({ neo: { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv } });
   assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://api.neo.test" }, produksjon: { url: "https://API.neo.test/" } })), [{ env: "produksjon", felt: "url", lik: "sandkasse", adresse: "https://API.neo.test/" }]);
   assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://<neo-adresse>" }, produksjon: { url: "https://<neo-adresse>" } })), [], "plassholderne i malen er ikke en adresse");
@@ -292,6 +270,7 @@ test("to miljøer med samme adresse er gult; en tom adresse og en plassholder er
   assert.deepEqual(likeAdresser(miljoer({ sandkasse: { url: "https://a.test", webUrl: "https://neo.test" }, produksjon: { url: "https://b.test", webUrl: "https://neo.test" } })).map((l) => l.felt), ["webUrl"]);
   const t = await trappa({ root: ferdig(), probe: verden().probe });
   const rad = t.find((x) => x.id === "maskinklient").rader.find((r) => r.hva === "produksjon har samme adresse som sandkasse");
-  assert.equal(rad.status, "gul");
-  assert.match(rad.handling, /la neo\.byEnv\.produksjon\.url stå tom/);
+  assert.equal(rad.status, "info");
+  assert.equal(rad.handling, undefined, "ingen ber kunden tømme en verdi som finnes");
+  assert.match(render(t), /ℹ️ produksjon har samme adresse som sandkasse \(neo\.byEnv\.produksjon\.url: https:\/\/neo\.test\. Hvert miljø i Neo har vanligvis sin egen adresse\)/);
 });

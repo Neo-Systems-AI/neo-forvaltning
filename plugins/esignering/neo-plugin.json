@@ -15,6 +15,7 @@
       "verdier": [
         {
           "path": "miljo",
+          "valg": true,
           "doc": "Miljøet hos Posten signering: test eller produksjon"
         }
       ],

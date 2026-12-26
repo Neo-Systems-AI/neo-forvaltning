@@ -287,3 +287,24 @@ test("en ny sjekk og en ny mal i samme runde: pluginen går først, og det er r�
   writeFileSync(join(root, "plugins/forvaltning/malen.json"), JSON.stringify({ mal: "0.12.0", sjekk: "4.6.0" }));
   assert.deepEqual((await checkMalen(root, mal("0.11.1", "4.6.0"), uten("v0.12.0"), uten("sjekk-v4.6.0"))).map((x) => x.level), [undefined]);
 });
+
+test("et avsnitt fra docs/ som står i en skill, er likt dokumentet: dokumentet er kilden, og sync skriver blokken", async () => {
+  const { avsnitt, blokker, skrivBlokker } = await import("./sync-shared.mjs");
+  const root = repo();
+  mkdirSync(join(root, "plugins/p/docs"));
+  mkdirSync(join(root, "plugins/p/skills/s"), { recursive: true });
+  const doc = "# Dok\n\n## Slik snakker du med personen\n\n- Svar kort.\n\n### Et eksempel\n\n> Kort.\n\n## Noe annet\n\nIkke med.\n";
+  writeFileSync(join(root, "plugins/p/docs/oppsettet.md"), doc);
+  assert.equal(avsnitt(doc, "slik-snakker-du-med-personen"), "- Svar kort.\n\n### Et eksempel\n\n> Kort.", "til neste overskrift på samme nivå");
+  assert.equal(avsnitt(doc, "finnes-ikke"), null);
+  const skill = (innhold) => `# Skill\n\n<!-- fra docs/oppsettet.md#slik-snakker-du-med-personen: kopiert med node scripts/sync-shared.mjs, endres der -->\n${innhold}<!-- slutt -->\n\n## Resten\n`;
+  const fil = join(root, "plugins/p/skills/s/SKILL.md");
+  writeFileSync(fil, skill("\n- Svar langt.\n\n"));
+  assert.deepEqual(run(root).filter((x) => x.check === "skills").map((x) => `${x.file}: ${x.message}`), ["plugins/p/skills/s/SKILL.md: Blokken fra docs/oppsettet.md#slik-snakker-du-med-personen er ikke lik avsnittet i dokumentet. Dokumentet er kilden: endre det der, og kjør node scripts/sync-shared.mjs"]);
+  assert.deepEqual(skrivBlokker(root), [fil]);
+  assert.equal(readFileSync(fil, "utf8"), skill("\n- Svar kort.\n\n### Et eksempel\n\n> Kort.\n\n"));
+  assert.deepEqual(blokker(root).map((b) => b.same), [true]);
+  assert.deepEqual(run(root).filter((x) => x.check === "skills"), []);
+  writeFileSync(fil, skill("").replace("#slik-snakker-du-med-personen", "#borte"));
+  assert.match(run(root).find((x) => x.check === "skills").message, /^Kopierer docs\/oppsettet\.md#borte, som ikke finnes i plugins\/p/);
+});
