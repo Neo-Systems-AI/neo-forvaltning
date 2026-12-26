@@ -104,6 +104,9 @@ test("en ny utsteder: en ny utstederplugin, og systemet nevner den bare", () => 
   mkdirSync(join(root, "plugins/ansattporten/docs"), { recursive: true });
   writeFileSync(join(root, "plugins/ansattporten/neo-plugin.json"), JSON.stringify({ format: 1, plugin: "ansattporten", utsteder: { navn: "Ansattporten", neo: ["ansattporten"], oppskrift: "docs/ansattporten.md#oppgavene", klienter: "klienter", verdier: [{ path: "klienter", required: true, doc: "Klientene med navn" }] } }));
   writeFileSync(join(root, "plugins/ansattporten/docs/ansattporten.md"), `# Ansattporten\n\n## Tilgangen\n\n| Tilgangen | Sjekken | Mangler den |\n|---|---|---|\n| Kunden er med | Agenten ser organisasjonen | Bli med |\n\n## Oppgavene\n${STEG("Lag klienten", "klienten står i `ansattporten.klienter`.")}`);
+  // Klient-ID-en leses tilbake fra utstederen, så et steg sier det; ellers er verdien verken et valg eller lest tilbake.
+  assert.match(funn(root).join("\n"), /Verdien ansattporten\.klienter er verken et valg kunden tar/);
+  writeFileSync(join(root, "plugins/ansattporten/docs/ansattporten.md"), readFileSync(join(root, "plugins/ansattporten/docs/ansattporten.md"), "utf8").replace("- **Ferdig når**", "- **Leser tilbake:** klient-ID-en til `ansattporten.klienter.<klient>.clientId`.\n- **Ferdig når**"));
   assert.deepEqual(funn(root), ["utsteder.neo: ansattporten er ikke en utsteder i Neo (neo-typer.json). Bruk navnet Neo har, eller legg den inn i lista når Neo har fått den"]);
   typer(root, (d) => d.utstedere.typer.push("ansattporten"));
   assert.deepEqual(funn(root), []);

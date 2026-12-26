@@ -188,8 +188,8 @@ Ingen annen plugin endres.
 **Sjekken fanger det som mangler.** `node scripts/check.mjs` er rød når en type eller en utsteder i `neo-typer.json`
 ikke har en plugin, når et manifest har en type, en rolle, en autentisering eller en utsteder Neo ikke har, når en
 utsteder som nevnes, ikke har en utstederplugin, når `oppskrift` viser til en overskrift som ikke finnes eller ikke har
-steg, når et steg mangler hvem, ferdig når eller verifiseringen, og når en verdi eller en hemmelighet i manifestet ikke
-står i oppskriften. Den som prøver et nytt system før det er ute, peker `forvaltning` på mappa:
+steg, når et steg mangler hvem, ferdig når eller verifiseringen, når en verdi eller en hemmelighet i manifestet ikke
+står i oppskriften, og når en verdi verken er et valg kunden tar (`valg`) eller lest tilbake i et steg («Leser tilbake»). Den som prøver et nytt system før det er ute, peker `forvaltning` på mappa:
 `NEO_FORVALTNING_MANIFESTER=<repoet>/plugins`.
 
 **En type som bevisst ikke dekkes,** står under `udekket` i `neo-typer.json`, med grunnen. Hos kunden gir en type ingen
