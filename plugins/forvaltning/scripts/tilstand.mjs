@@ -17,6 +17,7 @@
 //                    den vanlige løkka etter bygg, og planen er neste steg
 //   ikke-lest        Neo svarte ikke med filene for sandkassen. Grunnen står, og ingen vei velges
 //
+// Skriptet sier også om etableringen er åpen (en åpen PR på greina `etablering`), så økta fortsetter på den.
 // Skriptet leser også de åpne PR-ene som endrer filer under <oppsettDir>, med gh mot verten der repoets origin ligger.
 // Oppsettet på main er ikke alltid det som skal bygges: en åpen PR kan ha en nyere versjon, og økta velger versjon før
 // planen. Uten gh eller uten tilgang sier raden at PR-ene ikke er lest.
@@ -95,15 +96,22 @@ export function versjonene({ prs = [], dir = "oppsett", grein = null, repo = nul
   const lik = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const fork = (p) => !!(p.repo && repo && !lik(p.repo, repo));
   const med = prs.map((p) => ({ number: p.number, title: p.title, head: p.head, ...(fork(p) ? { fork: p.repo } : {}), url: p.url, filer: (p.filer ?? []).filter(under).sort() })).filter((p) => p.filer.length).sort((a, b) => a.number - b.number);
-  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein && !p.fork })) };
+  // Etableringen: den ene åpne PR-en på greina `etablering` i repoet selv, også når den ikke endrer oppsettet.
+  const e = prs.filter((p) => p.head === ETABLERING && !fork(p)).sort((a, b) => a.number - b.number)[0];
+  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein && !p.fork })), etablering: e ? { number: e.number, url: e.url, her: grein === ETABLERING } : null };
 }
+
+// Greina etableringen går på: én åpen PR til sandkassen er etablert («Etableringen» i docs/oppsettet.md).
+export const ETABLERING = "etablering";
+
+const visEtableringen = (e) => (e ? ["", `Etableringen er åpen: #${e.number} på greina ${ETABLERING}${e.her ? " (den du står på)" : ""}. ${e.url}`, `Fortsett på den greina: commit og push dit, og merge når sandkassen er etablert.`] : []);
 
 // Raden om versjonen av oppsettet. Tom når ingen åpen PR endrer det.
 export function visVersjonene(v, { dir = "oppsett" } = {}) {
   if (!v) return [];
   if (!v.lest) return ["", `Åpne PR-er som endrer ${dir}/: ikke lest (${v.feil}). Se etter dem selv før planen: en åpen PR kan ha en nyere versjon av oppsettet enn greina du står på.`];
-  if (!v.prs.length) return [];
-  const ut = ["", `Åpne PR-er som endrer ${dir}/:`];
+  if (!v.prs.length) return visEtableringen(v.etablering);
+  const ut = [...visEtableringen(v.etablering), "", `Åpne PR-er som endrer ${dir}/:`];
   for (const p of v.prs) ut.push(`   - #${p.number} «${p.title}», greina ${p.head}${p.fork ? ` i forken ${p.fork}` : ""}${p.her ? " (den du står på)" : ""}: ${p.filer.length} ${p.filer.length === 1 ? "fil" : "filer"} i ${dir}/ (${filene(p.filer)}). ${p.url}`);
   const her = v.prs.find((p) => p.her);
   ut.push(her && v.prs.length === 1 ? `Du står på greina til #${her.number}: det er den versjonen planen bygger.` : `Velg versjonen av oppsettet før planen: ${v.grein ? `greina du står på (${v.grein})` : "commiten du står på (økta står ikke på en grein)"}, eller greina til en av PR-ene. Planen bygger filene slik de står i arbeidsmappa.`);

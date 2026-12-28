@@ -90,7 +90,9 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
   med brukerens innlogging, og tar snapshot etterpå.
 - **Sandkassen er etablert** før runden: `etablert.mjs` i pluginen `forvaltning` er grønn. Den måler alt repoet sier
   sandkassen skal ha: integrasjonene, strømmene, kartkildene, flytene, veiviserne og stegene på kravene. Definisjonen
-  står i «Etablert» i `docs/oppsettet.md` der. Etablert sier ikke at løsningen er riktig: det viser runden. Det
+  står i «Etablert» i `docs/oppsettet.md` der. Stien til skriptet gir
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/plugin-sti.mjs" forvaltning scripts/etablert.mjs`; let ikke etter den i
+  mappene selv. Etablert sier ikke at løsningen er riktig: det viser runden. Det
   skriptet lister, gjøres før runden starter, eller står i nullpunktet som ikke prøvd.
 - **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier. Hva et menneske gjør, står
   i README-en til `solution`, under «Løkka».

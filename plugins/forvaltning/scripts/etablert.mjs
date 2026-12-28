@@ -194,13 +194,14 @@ const verst = (statuser) => VERST.find((s) => statuser.includes(s)) ?? OK;
  * - `integrasjoner`: analysen fra integrasjoner.mjs ({ systems, ukjente, merknader });
  * - `eksport`: svaret fra `GET /api/config/export` ({ files, notExported }), eller `{ feil }`;
  * - `plan`: filene i svaret fra `POST /api/config/plan-set`, eller `{ feil }`; `sendt`: antallet filer som ble sendt;
+ * - `stier`: stiene til filene i oppsettet, under mappa. Filene sandkassen har utenom dem, er til informasjon;
  * - `erklart`: antallet typer kunderepoet sier at det bruker uten at en fil viser det (neo.iBruk);
  * - `flyter`: svaret fra `GET /api/workflows` (en liste), eller `{ feil, scope }`;
  * - `steg`: stegene på kravene (kravSteg), uten løsningene som er avviklet;
  * - `bak`: { hva, repo, plugin } når repoet er på en eldre mal eller sjekk enn pluginen er laget for. Da godtar ikke
  *   sjekken i repoet formen bevisene føres i, så det første er å oppdatere repoet, og ingen rad ber om formen.
  */
-export function etablert({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett", sendt = null, erklart: sagt = 0 }) {
+export function etablert({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett", sendt = null, erklart: sagt = 0, stier = null }) {
   const deler = [];
   const del = (navn) => {
     const rader = [];
@@ -410,9 +411,12 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   const neste = rader.find((r) => r.status === MANGLER || r.status === BEVIS || r.status === ULEST) ?? null;
   // Det sandkassen har uten fil, som ingen flyt peker på: til informasjon. Typen står slik Neo skriver den.
   const strom = new Set(behov.strommer.map((s) => s.navn));
+  // Filene sandkassen har som repoet ikke har: standardoppsettet, eller noe som er laget i Neo. De gjør ikke tilstanden
+  // rød: repoet sier ikke at sandkassen skal ha dem.
+  const bareINeo = stier && eksport && !eksport.feil ? liste(eksport.files).map((f) => f?.path).filter((x) => typeof x === "string" && !stier.includes(x)).sort() : [];
   const utenFil = eksport && !eksport.feil ? liste(eksport.notExported).filter((x) => !(x.rootType === "stream" && strom.has(x.name))).map((x) => `\`${x.rootType}\` «${x.name}»`) : [];
   const forbehold = rader.filter((r) => r.status === FORBEHOLD);
-  return { miljo, etablert: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, forbehold: forbehold.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil };
+  return { miljo, etablert: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, forbehold: forbehold.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil, bareINeo };
 }
 
 // Hvorfor en flyt som er på, ikke får hendelser, slik Neo sier det (`notReceiving` i `GET /api/workflows`).
@@ -442,6 +446,7 @@ export function render(k, { dir = "oppsett" } = {}) {
     for (const r of d.rader) out.push(`- ${MERKE[r.status]} ${r.hva}`, ...(r.forer ? [`  Beviset føres med ${fores("dekker", [r.forer])}`] : []));
     out.push("");
   }
+  if (k.bareINeo?.length) out.push(`ℹ️ Sandkassen har ${antall(k.bareINeo.length, "fil", "filer")} som ikke står i oppsettet: ${filene(k.bareINeo)}. Det er standardoppsettet, eller noe som er laget i Neo. «node konfig.mjs forskjell» lister dem, og «ta-inn» tar inn dem som hører til oppsettet.`, "");
   if (k.utenFil.length) out.push(`ℹ️ Sandkassen har også dette uten fil, som ingen flyt peker på, med typen slik Neo skriver den: ${k.utenFil.join(", ")}. Det styres i Neo, og står i ikke-med.md i snapshotet.`, "");
   out.push("✅ på plass · ❌ mangler · ⚠️ ferdig uten bevis · ◻️ kan ikke leses: les det i Neo-UI og før beviset, eller oppdater det raden sier · ❔ ført uten at det kan verifiseres · ℹ️ til informasjon");
   return out.join("\n");
@@ -496,7 +501,7 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
   // Repoet mot pluginen, slik trappa måler det («Repoet følger pluginen»).
   const a = avvik(repoet(root), (probe.malen ?? pluginen)());
   const bak = a?.retning === "repoet" ? { hva: a.hva, repo: a.repo, plugin: a.plugin } : null;
-  const k = etablert({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir, sendt: files.length, erklart: erklart(o.data).length });
+  const k = etablert({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir, sendt: files.length, erklart: erklart(o.data).length, stier: files.map((f) => f.path) });
   if (argv.includes("--json")) log(JSON.stringify({ ...k, integrasjonerGroenn: groenn(o.r), behov }, null, 2));
   else log(render(k, { dir }));
   return k.etablert ? 0 : 1;

@@ -40,9 +40,11 @@ Endrer installasjonen `.claude/settings.json` i repoet, hører endringen hjemme 
 
 Agenten fortsetter i den samme økta, uten omstart. Økta har den gamle versjonen av skillene lastet, så etter
 oppdateringen leser agenten denne skillen på nytt som en fil fra den nye installasjonen, og kjører skriptene derfra.
-Stien er `installPath` for `forvaltning` i `claude plugin list --json`:
+Stien gir `plugin-sti.mjs`, som leser `claude plugin list --json`. Let ikke etter den i mappene selv: den gamle
+versjonen ligger der fortsatt.
 
 ```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/plugin-sti.mjs" forvaltning    # <installPath>
 node "<installPath>/scripts/oppdater.mjs"
 ```
 

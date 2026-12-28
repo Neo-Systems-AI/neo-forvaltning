@@ -173,6 +173,15 @@ test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina,
   assert.equal(versjonene({ prs: [{ ...prs[1], repo: "eier/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" }).prs[0].her, true, "samme repo, uansett store og små bokstaver");
   assert.match(visVersjonene(versjonene({ prs, grein: null })).join("\n"), /Velg versjonen av oppsettet før planen: commiten du står på \(økta står ikke på en grein\), eller greina til en av PR-ene/);
   assert.deepEqual(versjonene({ prs: [{ ...prs[1], filer: ["oppsettet/x.yaml"] }] }).prs, [], "en annen mappe som begynner likt, er ikke oppsettet");
+  // Etableringen: en åpen PR på greina etablering står der, også når den ikke endrer oppsett/, så økta fortsetter på den.
+  const etab = { number: 9, title: "Etablering", head: "etablering", repo: "eier/repo", url: "https://github.com/eier/repo/pull/9", filer: ["integrasjoner/arkiv/hos-kunden.md"] };
+  const apen = versjonene({ prs: [prs[0], etab], grein: "main", repo: "eier/repo" });
+  assert.deepEqual([apen.prs, apen.etablering], [[], { number: 9, url: "https://github.com/eier/repo/pull/9", her: false }]);
+  assert.deepEqual(visVersjonene(apen), ["", "Etableringen er åpen: #9 på greina etablering. https://github.com/eier/repo/pull/9", "Fortsett på den greina: commit og push dit, og merge når sandkassen er etablert."]);
+  const paa = visVersjonene(versjonene({ prs: [{ ...etab, filer: ["oppsett/tables/arkiv.yaml"] }], grein: "etablering", repo: "eier/repo" })).join("\n");
+  assert.match(paa, /^\nEtableringen er åpen: #9 på greina etablering \(den du står på\)\. [^\n]+\nFortsett på den greina[^\n]+\n\nÅpne PR-er som endrer oppsett\/:\n   - #9 «Etablering», greina etablering \(den du står på\): 1 fil i oppsett\/[^\n]+\nDu står på greina til #9/);
+  assert.equal(versjonene({ prs: [{ ...etab, repo: "annen/repo" }], grein: "main", repo: "eier/repo" }).etablering, null, "en fork sin grein er ikke etableringen");
+  assert.equal(versjonene({ prs, grein: "main" }).etablering, null);
   const ulest = versjonene({ feil: "gh: command not found" });
   assert.equal(ulest.lest, false);
   assert.match(visVersjonene(ulest).join("\n"), /Åpne PR-er som endrer oppsett\/: ikke lest \(gh: command not found\)\. Se etter dem selv før planen/);

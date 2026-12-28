@@ -22,7 +22,10 @@ her. Produksjonen endres bare ved promotering i Neo, og forhåndsvisningen der v
 
 Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 
-- `konfig.mjs` er kommandoen: `token`, `miljo`, `export`, `plan` (alle filene, eller `--fil` for én) og `apply`.
+- `konfig.mjs` er kommandoen: `token`, `miljo`, `export`, `forskjell`, `ta-inn`, `plan` (alle filene, eller `--fil`
+  for én) og `apply`. `forskjell` viser hva som skiller sandkassen fra `oppsett/`, med planen fra Neo som dommer, og
+  `ta-inn` kopierer navngitte filer fra snapshotet til `oppsett/`.
+- `lib/plugin-sti.mjs` gir mappa en plugin er installert i for repoet, så ingen leter etter den i hurtiglageret.
 - `lib/neo-api.mjs` (fra `shared/`) henter token med maskinklienten og kaller Neo. Hemmeligheten er nøkkelen
   `neo--<miljø>-klient`, hentet fra hvelvet for kjøringen, eller fra variabelen når den er satt (i CI).
 - `skriv-eksport.mjs` legger eksporten ut som filer, fjerner det Neo ikke lenger har, og skriver `ikke-med.md`.

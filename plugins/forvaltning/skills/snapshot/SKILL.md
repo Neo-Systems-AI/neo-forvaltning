@@ -30,8 +30,39 @@ Neo skriver filene selv (`GET /api/config/export`). Formen, nøklene og pekerne 
    - **Maskinklienten mangler eller avvises:** se `/forvaltning:env` og `node … konfig.mjs token`.
 3. Filene og `ikke-med.md` committes, med meldingen `snapshot: <miljø> <dato>`.
 4. Si kort hva som er endret siden forrige snapshot (`git diff --stat`). En endring som er gjort i Neo og ikke gjennom
-   repoet, er like gyldig: kunden endrer ofte i Neo. Ta den inn i `oppsett/` i samme PR, så neste plan ikke skriver den
-   tilbake. Bare om kunden sier at endringen var en feil, rettes den i Neo i stedet.
+   repoet, er like gyldig: kunden endrer ofte i Neo. Ta den inn i `oppsett/` i samme PR, slik
+   [Ta inn det som er endret i Neo](#ta-inn-det-som-er-endret-i-neo) sier, så neste plan ikke skriver den tilbake. Bare
+   om kunden sier at endringen var en feil, rettes den i Neo i stedet.
+
+## Ta inn det som er endret i Neo
+
+Etter at noe er laget eller endret i Neo (en katalogløsning tatt i bruk, en tabell fylt, en flyt rettet), og
+snapshotet er tatt:
+
+1. Se forskjellen. Bare lesing:
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" forskjell [--miljo <miljø>]
+   ```
+
+   Skriptet lister det som bare finnes i sandkassen, det som bare finnes i `oppsett/`, og filene med ulikt innhold.
+   Neos plan avgjør om innholdet er ulikt. Teksten i filene sammenlignes ikke, for nesten hver fil skiller seg i
+   kommentarer, rekkefølge og standardverdier. Exit 1 når `oppsett/` og sandkassen er ulike; det sandkassen har
+   utenom `oppsett/`, gir ikke exit 1.
+2. Velg hva som hører til oppsettet. Det løsningene bruker, hører til. Standardoppsettet Neo gir hver org, og det
+   som er laget for noe annet, gjør det ikke. Er du i tvil om en fil er kundens, spør med navnet på det den er i Neo.
+3. Ta filene inn, med stiene fra forskjellen:
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" ta-inn <sti> [<sti> …]
+   ```
+
+   Skriptet kopierer bare filene som er navngitt, fra snapshotet til samme sti i `oppsett/`. Det stopper uten å
+   skrive noe når snapshotet mangler en fil, eller en sti går ut av mappa. Finnes fila fra før i `oppsett/`, sier det
+   hva som erstattes, og krever `--erstatt`: fila blir slik Neo skriver den, og kommentarene i den går tapt. Les
+   derfor fila i `oppsett/` først, og legg kommentarene som skal stå, tilbake etterpå.
+4. Les filene som kom inn, lag planen (`/forvaltning:plan`), og ta dem med i den samme endringen. Planen skal si
+   «uendret» for dem.
 
 ## Sandkassen og produksjonen
 
