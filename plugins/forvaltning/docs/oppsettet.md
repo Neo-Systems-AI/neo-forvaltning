@@ -117,25 +117,35 @@ filer fra installasjonen, og skriptene kjører den derfra. Stien er `installPath
 Skråstrek-kommandoene og hookene til en ny plugin lastes først med `/reload-plugins`, eller neste gang Claude Code
 startes. Si det på én linje når oppsettet er ferdig, ikke som et steg på veien.
 
-## Satt opp
+## Etablert
 
-Sandkassen er **satt opp** når alt repoet sier den skal ha, er på plass og virker teknisk. Tilstanden er den samme for
+Sandkassen er **etablert** når alt repoet sier den skal ha, er på plass og virker teknisk. Tilstanden er den samme for
 alle løsninger: den følger av filene i `oppsett/`, stegene på kravene og integrasjonene som er i bruk, ikke av hva
 løsningen er eller hvilken kanal sakene kommer inn i. Den sier ingenting om at løsningen er riktig eller prøvd: det
 viser testrunden, som kommer etterpå. Det måles, med ett skript:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/satt-opp.mjs"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/etablert.mjs"
 ```
 
 Skriptet har ingen liste per løsning. Det regner ut hva sandkassen trenger av det filene i `oppsett/` peker på, og
-holder det mot sandkassen: integrasjonene, strømmene, filene, kartkildene, evnene integrasjonene må være klare for,
-flytene, veiviserne, og stegene på kravene. Det svarer «Sandkassen er satt opp», eller «Sandkassen er ikke satt opp»
-med det som mangler og ett neste steg. Bare lesing.
+holder det mot sandkassen: integrasjonene, strømmene, filene, koblingene, kartkildene, evnene integrasjonene må være
+klare for, flytene, veiviserne, og stegene på kravene. Det svarer «Sandkassen er etablert», eller «Sandkassen er ikke
+etablert» med det som mangler og ett neste steg. Bare lesing.
 
 - **Agenten går til skriptet er grønt.** Den tar neste steg, kjører skriptet igjen, og tar det neste, uten å spørre
   om lov for det den kan gjøre selv. Den stopper bare for det et menneske må gjøre: en ekte identitet, en hemmelighet,
   eller et valg som er kundens. Imens fortsetter den med det som ikke venter på steget.
+- **Ingen rad er grønn uten at den er målt,** eller ført med et bevis som gjelder. Filene er grønne når planen fra Neo
+  sier «uendret» for hver fil som ble sendt.
+- **Et steg med koblingen satt i organisasjonen** (`integrationId: org`) er grønt når planen fra Neo sier at steget er
+  koblet til en integrasjon. At en integrasjon av typen finnes, er ikke nok: hvert steg som står ukoblet, har sin egen
+  rad, med flyten og steget.
+- **❔ ført uten at det kan verifiseres:** et steg som er `ferdig` med `hvordan: kan-ikke` i beviset. Det stopper ikke
+  tilstanden, men er aldri grønt: raden sier hvorfor, og oppsummeringen teller dem. Et slikt bevis dekker heller ikke
+  en rad maskinklienten ikke kan lese.
+- **Er sandkassen laget på nytt, gjelder ikke bevisene** som ble ført for den gamle. De nullstilles med
+  `nullstill-bevis.mjs` før noe bygges, slik «Sandkassen bygges opp igjen» i `/forvaltning:start` sier.
 - **Hver rad har en nøkkel,** `<slag>:<navn>`: `integrasjon`, `strom`, `flyt`, `kartkilde`, `kartkilder`, `evne` og
   `veiviser`. Et bevis kan dekke en rad, og et steg kan følge en rad.
 - **◻️ kan ikke leses med maskinklienten:** kartkildene, evnene og veiviserne er bare åpne for en innlogget bruker i

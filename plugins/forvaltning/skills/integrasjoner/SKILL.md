@@ -194,21 +194,22 @@ Agenten gjør dem i Neo-UI i sandkassen:
 4. Kjør skriptet igjen. Integrasjonen skal stå som funnet i sandkassen.
 5. **En integrasjon kan være klar for én bruk og ikke for en annen.** «Verifiser» kan vise «Klar til bruk» mens en evne
    flytene bruker, ikke er klar. Manifestet til systemet sier hvilke steg i en flyt som bruker en evne (`evner`), og
-   `satt-opp.mjs` lister evnene flytene i `oppsett/` bruker, med hva som skal leses i Neo-UI. Les det, rett det som
+   `etablert.mjs` lister evnene flytene i `oppsett/` bruker, med hva som skal leses i Neo-UI. Les det, rett det som
    mangler slik oppskriften sier, og før beviset på steget i `hos-kunden.md`, med nøkkelen raden viser i `dekker`.
 
 ## Til integrasjonene er ferdige
 
 Gå gjennom systemene uten å spørre om lov for hvert steg du kan gjøre selv. Stopp bare for det et menneske må gjøre:
 en ekte identitet, en hemmelighet, eller et valg som er kundens. Gi det ferdig forberedt, og fortsett imens med et
-annet system. Integrasjonene er ferdige når oversikten er grønn, og sandkassen er satt opp («Satt opp» i
+annet system. Integrasjonene er ferdige når oversikten er grønn, og sandkassen er etablert («Etablert» i
 `oppsettet.md`) når dette skriptet er det:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/satt-opp.mjs"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/etablert.mjs"
 ```
 
-Det sier om en sak kan sendes inn og gå gjennom løsningen, og lister det som mangler, med ett neste steg. Bare lesing.
+Det sier om alt repoet sier sandkassen skal ha, er på plass og virker teknisk, og lister det som mangler, med ett neste
+steg. Det sier ikke at løsningen er riktig eller prøvd. Bare lesing.
 
 ## Beviset
 
@@ -225,12 +226,12 @@ miljo:
       hvordan: ui          # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
       hva: "Klienten åpnet på nytt i selvbetjeningen: klient-ID-en og scopet ks:fiks"
       verdier: [maskinporten.klienter.fiks.clientId]   # stiene i config-fila som ble lest tilbake i steget
-      dekker: ["evne:<TYPE>/<navnet>/<evnen>"]   # bare når steget dekker noe satt-opp.mjs ikke kan lese
+      dekker: ["evne:<TYPE>/<navnet>/<evnen>"]   # bare når steget dekker noe etablert.mjs ikke kan lese
 ```
 
 - **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`. Uten den står
   verdien som ikke verifisert i miljøet.
-- **`dekker`** er nøklene `satt-opp.mjs` viser for det maskinklienten ikke kan lese i Neo: en evne på en integrasjon, en
+- **`dekker`** er nøklene `etablert.mjs` viser for det maskinklienten ikke kan lese i Neo: en evne på en integrasjon, en
   kartkilde, en veiviser. Før verdien nøyaktig slik skriptet skriver den ut under raden. Beviset gjør raden grønn.
 - **`hva`** sier hva som ble sjekket, og svaret, kort nok til at en annen kan sjekke det på nytt.
 - **`bruker`:** agenten sa nøyaktig hva brukeren skulle se på, og hvor, og fører svaret slik brukeren ga det.

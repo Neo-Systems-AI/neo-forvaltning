@@ -22,31 +22,31 @@
     {
       "name": "monitoring",
       "source": "./plugins/monitoring",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "category": "forvaltning"
     },
     {
       "name": "data",
       "source": "./plugins/data",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "category": "forvaltning"
     },
     {
       "name": "maskinporten",
       "source": "./plugins/maskinporten",
-      "version": "0.11.0",
+      "version": "0.11.1",
       "category": "system"
     },
     {
       "name": "fiks",
       "source": "./plugins/fiks",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "category": "system"
     },
     {
       "name": "documaster",
       "source": "./plugins/documaster",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "category": "system"
     },
     {
@@ -64,7 +64,7 @@
     {
       "name": "krr",
       "source": "./plugins/krr",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "category": "system"
     },
     {
@@ -76,7 +76,7 @@
     {
       "name": "enhetsregisteret",
       "source": "./plugins/enhetsregisteret",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "category": "system"
     }
   ]

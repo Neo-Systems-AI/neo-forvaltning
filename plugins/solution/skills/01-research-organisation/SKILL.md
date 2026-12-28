@@ -9,9 +9,9 @@ Det som gjelder alle løsningene, researches én gang og brukes av dem alle: hve
 hvordan kunden skriver, hvem kunden har med å gjøre, systemene rundt, og sakene på tvers. En løsning som bygges uten
 dette, gjetter.
 
-**Inn:** `kunde.yaml` (typen, og hvem som godkjenner og forvalter), og den første versjonen av kildene og forståelsen,
-skrevet fra intervjuet ved start. **Ut:** kildene i `felles/kilder/` og forståelsen
-i `felles/forstaelse/`. Formen på begge står i README.md i mappa. I et kunderepo er det felles kunden. I et repo for
+**Inn:** `kunde.yaml` (typen, hvem som eier valgene om løsningene, og hvem som forvalter), og den første versjonen av
+kildene og forståelsen, skrevet fra intervjuet ved start. **Ut:** kildene i `felles/kilder/` og forståelsen i
+`felles/forstaelse/`. Formen på begge står i README.md i mappa. I et kunderepo er det felles kunden. I et repo for
 standardløsninger (`type: standard`) er det målgruppen og feltet: hvordan kundene er organisert, felles hjemmel
 (forvaltningsloven, offentleglova, arkivloven), vanlige roller og systemer, og hvordan kundene skiller seg fra
 hverandre. Dimensjonene er de samme.

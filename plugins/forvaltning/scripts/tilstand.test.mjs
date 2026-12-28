@@ -46,7 +46,7 @@ test("tilstanden: ny når repoet er tomt, gjenoppbygging når sandkassen ikke ha
 test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: integrasjonene filene bruker, planen, og Neo-UI", () => {
   const filer = ["case-types/parkering.yaml", "workflows/inntak.yaml", "workflows/vedtak.yaml"];
   const ut = visTilstand(tilstanden({ repo: filer, neo: STANDARD, losninger: ["parkering"], refs: [REF], environment: { integrations: [], mailboxes: [] } }));
-  assert.match(ut, /^# Tilstanden\n\nRepoet: 3 filer i oppsett\/, og løsningen parkering\.\nSandkassen \(sandkasse\): 2 filer, ingen av dem i oppsett\/\.\n\nTilstand: gjenoppbygging\. Sandkassen har ingen av de 3 filene i oppsett\/ \(workflows 2, case-types 1\): den er satt opp på nytt, eller oppsettet er aldri gjennomført der\. De 2 filene den har, er ikke fra repoet: standardoppsettet/);
+  assert.match(ut, /^# Tilstanden\n\nRepoet: 3 filer i oppsett\/, og løsningen parkering\.\nSandkassen \(sandkasse\): 2 filer, ingen av dem i oppsett\/\.\n\nTilstand: gjenoppbygging\. Sandkassen har ingen av de 3 filene i oppsett\/ \(workflows 2, case-types 1\): den er laget på nytt, eller oppsettet er aldri gjennomført der\. De 2 filene den har, er ikke fra repoet: standardoppsettet/);
   assert.doesNotMatch(ut, /\btom\b/, "en sandkasse har standardoppsettet, så den er ikke tom");
   assert.match(ut, /1\. Integrasjonene filene bruker\..*\n   - KS_FIKS «Fiks»: mangler i sandkassen\. oppsett\/workflows\/inntak\.yaml peker på den\n   Hva hver trenger, og neste steg: oversikten over integrasjonene, integrasjoner\.mjs/);
   assert.match(ut, /\n2\. Plan og gjennomføring av oppsett\/.*\n3\. Det som gjøres i Neo-UI/);

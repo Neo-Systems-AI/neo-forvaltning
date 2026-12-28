@@ -8,7 +8,7 @@ import { dirs, entries, isMap, items, list, mdFiles, places, points, readYaml, t
 import { gyldigOrgnr } from "../shared/fnr.mjs";
 
 export const CHECKS = [
-  { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
+  { name: "kunde", about: "kunde.yaml har typen, kunden, den som eier valgene (godkjenner), forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per miljø, landskapet bare i felles/, og ingen oppsett/ i en løsning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, det et system har per miljø under <system>.byEnv.<miljø>, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
@@ -64,19 +64,20 @@ export const BEVIS = /\.(png|jpe?g|gif|webp|json|txt)$/i;
 const NAVN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EGEN_OPPSETT = "Konfigen står i oppsett/ i roten, slik Neo eksporterer den, og kravene peker på fila der (blir: fil: oppsett/…). En løsning og felles/ har ingen egen oppsett/. Flytt filene til oppsett/ i roten, og rett blir i kravene";
 
-// kunde.yaml: typen, kunden (eieren av oppsettet), godkjenneren (kan stå tom), forvalteren og versjonene repoet er
+// kunde.yaml: typen, kunden (eieren av oppsettet), den som eier valgene (`godkjenner`, kan stå tom), forvalteren og
+// versjonene repoet er
 // laget for.
 export function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
-  if (!existsSync(join(root, file))) return { type: undefined, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, og hvem som godkjenner og forvalter. Kjør /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
+  if (!existsSync(join(root, file))) return { type: undefined, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, hvem som eier valgene om løsningene (godkjenner), og hvem som forvalter. Kjør /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   const y = readYaml(root, file, "kunde", f);
   if (y === undefined) return { type: undefined, findings: f };
   if (!isMap(y)) return { type: undefined, findings: [{ check: "kunde", file, message: "kunde.yaml er tom eller ikke et kart. Kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   if (!TYPER.includes(y.type)) f.push({ check: "kunde", file, message: `type må være ${TYPER.join(" eller ")}. Sett type: kunde for én kommune eller virksomhet, type: standard for standardløsninger` });
   for (const k of ["kunde", "godkjenner", "forvalter"]) {
     if (!isMap(y[k])) f.push({ check: "kunde", file, message: `${k} mangler. Legg det inn i kunde.yaml, slik malen viser` });
-    // En tom godkjenner er et gyldig valg: kunden avgjør selv om noen godkjenner før merge.
+    // `godkjenner` er den som eier valgene om løsningene hos kunden. Feltet kan stå tomt.
     else if (k !== "godkjenner" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
@@ -359,7 +360,7 @@ export function checkIntegrasjoner(root, envs = []) {
 
 // Beviset på en oppgave hos kunden: når den ble verifisert, hvordan, og hva som ble sjekket. En oppgave står ikke som
 // ferdig uten det; et steg som ikke kan verifiseres, sier det med hvordan: kan-ikke.
-// Nøklene satt-opp.mjs i pluginen forvaltning gir radene sine: `<slag>:<navn>`. `malt` er det skriptet måler selv,
+// Nøklene etablert.mjs i pluginen forvaltning gir radene sine: `<slag>:<navn>`. `malt` er det skriptet måler selv,
 // `ulest` det maskinklienten ikke kan lese i Neo, der et bevis står inn (`dekker`). `avtrykk` er dem som gjelder en
 // fil: nøkkelen i beviset slutter med fingeravtrykket av fila, så beviset ikke gjelder etter at fila er endret.
 export const RADER = { malt: ["integrasjon", "strom", "flyt"], ulest: ["kartkilde", "kartkilder", "evne", "veiviser"], avtrykk: ["kartkilder", "veiviser"] };
@@ -368,7 +369,7 @@ const slaget = (v) => (typeof v === "string" ? /^([a-z]+):\S/.exec(v)?.[1] : und
 // En nøkkel et bevis dekker: et av slagene maskinklienten ikke kan lese, med fingeravtrykket der nøkkelen gjelder en
 // fil.
 export const dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v) === RADER.avtrykk.includes(slaget(v));
-// En nøkkel et steg kan følge: en rad satt-opp.mjs har, uten fingeravtrykk.
+// En nøkkel et steg kan følge: en rad etablert.mjs har, uten fingeravtrykk.
 export const folgerNokkel = (v) => [...RADER.malt, ...RADER.ulest].includes(slaget(v)) && !AVTRYKK.test(v);
 const VERIFISER = "Verifiser steget slik oppskriften sier";
 
@@ -385,7 +386,7 @@ export function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   if (bevis.verdier !== undefined && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
   if (bevis.dekker !== undefined) {
     const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
-    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik satt-opp.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
+    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
   }
   return out;
 }

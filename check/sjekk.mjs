@@ -41,9 +41,9 @@ export const unnagjort = struktur.unnagjort;
 export const lesPersonaer = struktur.lesPersonaer;
 // Systemene en persona kan ha en identitet i, til sjekken av manifestene i neo-forvaltning.
 export const IDENTITETER = struktur.IDENTITETER;
-// Stegene på kravene (blir: steg), og løsningens status, til satt-opp.mjs i forvaltning.
+// Stegene på kravene (blir: steg), og løsningens status, til etablert.mjs i forvaltning.
 export const kravSteg = (root) => krav.steps(root, places(root));
-// Nøklene radene i satt-opp.mjs har, og formen på en nøkkel i et bevis (dekker) og på et steg (folger).
+// Nøklene radene i etablert.mjs har, og formen på en nøkkel i et bevis (dekker) og på et steg (folger).
 export const RADER = struktur.RADER;
 export const dekkerNokkel = struktur.dekkerNokkel;
 export const folgerNokkel = struktur.folgerNokkel;

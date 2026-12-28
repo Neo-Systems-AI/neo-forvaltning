@@ -9,7 +9,7 @@
 //
 //   ny               repoet har ingen løsning og ingen filer i oppsettet. En ny kunde: forklar det sandkassen har, og
 //                    legg fram veivalget
-//   gjenoppbygging   sandkassen har ingen av filene i oppsettet: den er satt opp på nytt, eller oppsettet er aldri
+//   gjenoppbygging   sandkassen har ingen av filene i oppsettet: den er laget på nytt, eller oppsettet er aldri
 //                    gjennomført der. Rekkefølgen: integrasjonene filene bruker, så plan og gjennomføring, så det
 //                    som gjøres i Neo-UI
 //   fortsett         sandkassen har minst én av filene i oppsettet, eller løsningen er ikke bygget ennå. Arbeidet
@@ -69,7 +69,7 @@ export function tilstanden({ repo = [], neo = [], losninger = [], refs = [], env
   const tilstand = feil ? IKKE_LEST : !repo.length ? (losninger.length ? FORTSETT : NY) : mangler.length === repo.length ? GJENOPPBYGGING : FORTSETT;
   const bak = tilstand === FORTSETT && mangler.length > 0;
   const lest = environment && !environment.feil;
-  const integrasjoner = refs.map((r) => ({ ref: r.ref, hva: refHva(r), hvorfor: refHvorfor(r), system: r.system, files: r.files, iSandkassen: lest ? refFinnes(r, environment) : null }));
+  const integrasjoner = refs.map((r) => ({ ref: r.ref, hva: refHva(r), hvorfor: refHvorfor(r), system: r.system, files: r.files, iSandkassen: lest ? refFinnes(r, environment) : null, ...(r.kind === "steg-ukjent" ? { avgjores: false } : {}) }));
   return { tilstand, ...(feil ? { feil } : {}), bak, repo: repo.length, neo: neo.length, losninger, mangler, bareINeo, integrasjoner, ...(environment?.feil ? { integrasjonerFeil: environment.feil } : {}) };
 }
 
@@ -128,14 +128,14 @@ function visTilstanden(t, { miljo, dir }) {
   out.push(`Sandkassen (${miljo}): ${t.neo} filer${t.repo ? (har ? `, ${har} av dem i ${dir}/` : `, ingen av dem i ${dir}/`) : ""}.`, "");
   const linjer = (alle) => {
     const ut = [];
-    for (const i of alle) ut.push(`   - ${i.hva}: ${i.iSandkassen === null ? `sandkassen er ikke lest${t.integrasjonerFeil ? ` (${t.integrasjonerFeil})` : ""}` : i.iSandkassen ? "finnes i sandkassen" : "mangler i sandkassen"}. ${i.hvorfor}${i.system ? "" : ". Ingen plugin kjenner typen"}`);
+    for (const i of alle) ut.push(`   - ${i.hva}: ${i.avgjores === false ? "kan ikke avgjøres" : i.iSandkassen === null ? `sandkassen er ikke lest${t.integrasjonerFeil ? ` (${t.integrasjonerFeil})` : ""}` : i.iSandkassen ? "finnes i sandkassen" : "mangler i sandkassen"}. ${i.hvorfor}${i.avgjores === false ? ". Oppdater pluginen forvaltning (/forvaltning:oppdater)" : i.system ? "" : ". Ingen plugin kjenner typen"}`);
     return ut;
   };
   if (t.tilstand === NY) {
     out.push("Tilstand: ny. Repoet har ingen løsning og ingen filer i oppsettet.", "");
     out.push(`Neste: forklar det sandkassen har (${t.neo} filer, i snapshotet), og legg fram veivalget.`);
   } else if (t.tilstand === GJENOPPBYGGING) {
-    out.push(`Tilstand: gjenoppbygging. Sandkassen har ingen av de ${t.repo} filene i ${dir}/ (${perMappe(t.mangler)}): den er satt opp på nytt, eller oppsettet er aldri gjennomført der.${t.neo ? ` De ${t.neo} filene den har, er ikke fra repoet: standardoppsettet, eller noe som er laget i Neo.` : ""}`, "");
+    out.push(`Tilstand: gjenoppbygging. Sandkassen har ingen av de ${t.repo} filene i ${dir}/ (${perMappe(t.mangler)}): den er laget på nytt, eller oppsettet er aldri gjennomført der.${t.neo ? ` De ${t.neo} filene den har, er ikke fra repoet: standardoppsettet, eller noe som er laget i Neo.` : ""}`, "");
     out.push("Rekkefølgen:", "");
     if (t.integrasjoner.length) {
       out.push("1. Integrasjonene filene bruker. Planen kan ikke binde en flyt til en integrasjon som ikke finnes:", ...linjer(t.integrasjoner));

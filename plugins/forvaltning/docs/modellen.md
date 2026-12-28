@@ -47,7 +47,10 @@ En type er i bruk hos en kunde når ett av tre gjelder:
 - **Et steg i en flyt kaller med den:** en fil i `oppsett/` har en stegtype som kaller med en integrasjon, uten en
   peker til integrasjonen. Koblingen settes da i organisasjonen (`integrationId: org`). Hvilken type en stegtype kaller
   med, står under `steg.integrasjon` i `neo-typer.json`. Oversikten sier hvilke filer og hvilke steg, og at koblingen
-  settes i organisasjonen. Navnet på integrasjonen står ikke i fila, så en integrasjon av typen i sandkassen er nok.
+  settes i organisasjonen. Navnet på integrasjonen står ikke i fila, så typen er i bruk, og oversikten ser etter en
+  integrasjon av typen i sandkassen. At den finnes, sier ikke at steget er koblet til den: det sier planen fra Neo per
+  steg, og `etablert.mjs` viser hvert steg som står ukoblet. Et steg som verken har en peker eller `org`, avviser Neo
+  i planen.
 - **Kunderepoet sier det:** typen står under `neo.iBruk.<slag>` i `.claude/neo.config.json`. Det er for det ingen fil
   viser: innloggingen, provisjoneringen, en postboks som bare mottar, og en integrasjon som settes opp før flyten
   som bruker den, er bygget.
@@ -59,7 +62,7 @@ En type er i bruk hos en kunde når ett av tre gjelder:
 ```
 
 Ingenting annet gjør en type til i bruk. Begrepet står ett sted i koden (`refsIn` i `integrasjoner.mjs` og `iBruk` i
-`manifester.mjs`), og oversikten over integrasjonene, tilstanden og `satt-opp.mjs` bruker det samme. En postboks i bruk
+`manifester.mjs`), og oversikten over integrasjonene, tilstanden og `etablert.mjs` bruker det samme. En postboks i bruk
 trenger integrasjonen den kobles til gjennom, så den er også i bruk. Sandkassen sier hva som finnes, ikke hva kunden
 bruker: en type som finnes der uten å være i bruk, er til informasjon. Bare typer i bruk krever noe: klientene, verdiene
 og hemmelighetene deres, og utstederen når en klient i bruk er utstedt der.
@@ -98,7 +101,7 @@ med pluginen som må oppdateres, og er aldri grønn.
   av flere skrives som en liste i lista. Oversikten over integrasjonene sier før et steg starter om en persona med
   identiteten mangler, for organisasjonen klienten hører til.
 - **`evner`** (på en integrasjon) er det integrasjonen må være klar for utover «klar til bruk»: `id` slik Neo har den,
-  `navn`, `steg` (stegtypene i en flyt som bruker evnen) og `doc` (hva som leses i Neo). `satt-opp.mjs` lister evnene
+  `navn`, `steg` (stegtypene i en flyt som bruker evnen) og `doc` (hva som leses i Neo). `etablert.mjs` lister evnene
   flytene i `oppsett/` bruker. `scripts/check.mjs` holder stegene mot kopien av Neos steg i `neo-typer.json`, så en
   skrivefeil ikke gir en evne ingen flyt bruker.
 

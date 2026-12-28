@@ -103,8 +103,8 @@ kunden tar dem i bruk fra katalogen.
   `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken og i
   integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
   (`hvordan: kan-ikke`). Et steg på et krav (`blir: steg`) har også statusen og beviset per miljø, på steget, eller
-  følger raden `satt-opp.mjs` i pluginen `forvaltning` måler (`folger`). Et steg uten bevis er ikke ferdig. Rekkefølgen
-  er: sandkassen er satt opp (`satt-opp.mjs` er grønn; «Satt opp» i `docs/oppsettet.md` i `forvaltning`), så
+  følger raden `etablert.mjs` i pluginen `forvaltning` måler (`folger`). Et steg uten bevis er ikke ferdig. Rekkefølgen
+  er: sandkassen er etablert (`etablert.mjs` er grønn; «Etablert» i `docs/oppsettet.md` i `forvaltning`), så
   testrunden.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.

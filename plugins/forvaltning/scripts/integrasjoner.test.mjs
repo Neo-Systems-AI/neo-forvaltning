@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import * as integrasjonene from "./integrasjoner.mjs";
-import { analyse, handlerFor, main, parseRef, refsIn, render, tittel } from "./integrasjoner.mjs";
+import { analyse, groenn, handlerFor, main, parseRef, refsIn, render, tittel } from "./integrasjoner.mjs";
 import { iBruk, iMappa, les } from "./manifester.mjs";
 
 // Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
@@ -31,6 +31,16 @@ const ALLE = iMappa(process.env.NEO_FORVALTNING_MANIFESTER);
 const ref = (token, manifester = ALLE) => ({ ...parseRef(token, manifester), files: ["oppsett/workflows/a.yaml"] });
 const part = (r, system) => r.systems.find((s) => s.system === system);
 const rad = (r, system, re) => part(r, system)?.rader.find((x) => re.test(x.hva));
+
+// En flyt slik Neo skriver den: stegtypen og koblingen til integrasjonen står på noden.
+const flyt = (noder) => `apiVersion: neo-config/v1\nkind: workflow\nspec:\n  name: Flyt\n  definition:\n    nodes:\n${noder.map(([type, id], i) => `      - id: n${i}\n        data:\n          type: ${type}\n${id ? `          integrationId: "${id}"\n` : ""}`).join("")}`;
+const iRepo = (filer, manifester = ALLE) => {
+  const root = mkdtempSync(join(tmpdir(), "integrasjoner-"));
+  for (const [p, t] of Object.entries(filer)) write(root, p, t);
+  const refs = refsIn(root, "oppsett", manifester);
+  rmSync(root, { recursive: true });
+  return refs;
+};
 
 const task = (system, id, fields, title = id) => ({ system, id, title, ref: `${system}/${id}`, file: `integrasjoner/${system}/hos-kunden.md`, fields, etter: (fields.etter ?? []).map((e) => (e.includes("/") ? e : `${system}/${e}`)) });
 
@@ -155,7 +165,7 @@ test("CLI: leser repoet og sandkassen, og gir exit 1 når noe mangler", async ()
 
 const kjor = (o) => analyse({ data: DATA, refs: [], keyNames: new Set(), plugins: [], tasks: [], manifester: ALLE, ...o });
 
-test("i bruk: bare en peker i oppsettet eller neo.iBruk i config-fila, og sandkassen sier bare hva som finnes", () => {
+test("i bruk: en peker eller et steg i oppsettet, eller neo.iBruk i config-fila, og sandkassen sier bare hva som finnes", () => {
   const fiks = ALLE.fiks;
   assert.deepEqual([...iBruk(fiks, { data: DATA })], [], "en verdi som er satt, gjør ikke typen til i bruk");
   assert.deepEqual([...iBruk(fiks, { data: DATA, refs: [ref("ref:integration:KS_FIKS/Fiks")] })], ["integrasjoner:KS_FIKS"]);
@@ -179,36 +189,84 @@ test("i bruk: bare en peker i oppsettet eller neo.iBruk i config-fila, og sandka
 test("i bruk følger også av stegene: en flyt med et steg som kaller med en integrasjon, uten en peker til den", () => {
   // Koblingen til integrasjonen er satt i organisasjonen (integrationId: org), så fila har ingen peker. Stegtypen sier
   // typen (kopien av Neos typer), og typen er i bruk uten at kunderepoet fører den i neo.iBruk.
-  const flyt = (noder) => `apiVersion: neo-config/v1\nkind: workflow\nspec:\n  name: Arkiver\n  definition:\n    nodes:\n${noder.map(([type, id]) => `      - id: n\n        data:\n          type: ${type}\n${id ? `          integrationId: "${id}"\n` : ""}`).join("")}`;
-  const root = mkdtempSync(join(tmpdir(), "integrasjoner-"));
-  write(root, "oppsett/workflows/arkiver.yaml", flyt([["DocumasterOpprettJournalpost", "org"], ["DocumasterOpprettDokument", "org"], ["SetCaseStatus", null]]));
-  write(root, "oppsett/workflows/journal.yaml", flyt([["DocumasterOpprettJournalpost", "org"], ["OppslagKrr", "ref:integration:KRR/Kontaktregisteret"]]));
-  write(root, "oppsett/workflows/sok.yaml", flyt([["OppslagKrr", null]]));
-  const refs = refsIn(root, "oppsett", ALLE);
-  rmSync(root, { recursive: true });
-  assert.deepEqual(refs.map((r) => [r.kind, r.ref, r.system, r.files, r.stegtyper ?? null, r.org ?? null]), [
-    ["steg", "steg:DOCUMASTER", "documaster", ["oppsett/workflows/arkiver.yaml", "oppsett/workflows/journal.yaml"], ["DocumasterOpprettDokument", "DocumasterOpprettJournalpost"], true],
-    ["integration", "ref:integration:KRR/Kontaktregisteret", "krr", ["oppsett/workflows/journal.yaml"], null, null],
-    ["steg", "steg:KRR", "krr", ["oppsett/workflows/sok.yaml"], ["OppslagKrr"], false],
+  const refs = iRepo({
+    "oppsett/workflows/arkiver.yaml": flyt([["DocumasterOpprettJournalpost", "org"], ["DocumasterOpprettDokument", "org"], ["SetCaseStatus", null]]),
+    "oppsett/workflows/journal.yaml": flyt([["DocumasterOpprettJournalpost", "org"], ["OppslagKrr", "ref:integration:KRR/Kontaktregisteret"]]),
+  });
+  assert.deepEqual(refs.map((r) => [r.kind, r.ref, r.system, r.files, r.stegtyper ?? null]), [
+    ["steg", "steg:DOCUMASTER", "documaster", ["oppsett/workflows/arkiver.yaml", "oppsett/workflows/journal.yaml"], ["DocumasterOpprettDokument", "DocumasterOpprettJournalpost"]],
+    ["integration", "ref:integration:KRR/Kontaktregisteret", "krr", ["oppsett/workflows/journal.yaml"], null],
   ], "et steg med en peker teller gjennom pekeren; et steg som ikke kaller med en integrasjon, teller ikke");
   assert.deepEqual([...iBruk(ALLE.documaster, { data: {}, refs })], ["integrasjoner:DOCUMASTER"], "samme begrep som for en peker");
 
+  // Raden sier at typen finnes, ikke at stegene er koblet: det måler etablert.mjs med planen fra Neo.
   const doc = refs.filter((r) => r.type === "DOCUMASTER");
+  const typen = (integrations) => part(kjor({ refs: doc, ...(integrations ? { environment: { integrations, mailboxes: [] } } : {}), plugins: ["documaster"] }), "documaster").rader.filter((x) => /av typen DOCUMASTER/.test(x.hva)).map((x) => [x.status, x.hva]);
+  const en = { appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" };
+  assert.deepEqual(typen([]), [["mangler", "En integrasjon av typen DOCUMASTER i sandkassen"]]);
+  assert.deepEqual(typen([en]), [["ok", "Én integrasjon av typen DOCUMASTER finnes i sandkassen: «Arkivet». Om stegene er koblet til den, måler etablert.mjs"]]);
+  assert.deepEqual(typen([en, { ...en, name: "Prøve" }]), [["ok", "2 integrasjoner av typen DOCUMASTER finnes i sandkassen: «Arkivet», «Prøve». Om stegene er koblet til den, måler etablert.mjs"]]);
+  assert.deepEqual(typen(null), [["ukjent", "En integrasjon av typen DOCUMASTER i sandkassen"]], "sandkassen er ikke lest");
   const uten = kjor({ refs: doc, environment: { integrations: [], mailboxes: [] }, plugins: ["documaster"] });
   assert.deepEqual(part(uten, "documaster").hvorfor, ["DOCUMASTER, koblet i organisasjonen: oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml har stegene DocumasterOpprettDokument, DocumasterOpprettJournalpost, som kaller med typen. Ingen peker: koblingen til integrasjonen settes i organisasjonen (integrationId: org)"]);
-  const mangler = rad(uten, "documaster", /^En integrasjon av typen DOCUMASTER i sandkassen$/);
-  assert.deepEqual([mangler.status, mangler.neste], ["mangler", "Lag integrasjonen i sandkassen i Neo-UI, med typen DOCUMASTER, og kjør «Verifiser». Koble så stegene til den i Neo-UI (oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml: DocumasterOpprettDokument, DocumasterOpprettJournalpost)"]);
+  assert.equal(rad(uten, "documaster", /^En integrasjon av typen/).neste, "Lag integrasjonen i sandkassen i Neo-UI, med typen DOCUMASTER, og kjør «Verifiser». Koble så stegene til den i Neo-UI (oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml: DocumasterOpprettDokument, DocumasterOpprettJournalpost)");
   assert.equal(rad(uten, "documaster", /finnes i sandkassen, men er ikke i bruk/), undefined);
   assert.notEqual(part(uten, "documaster").neste, "Ingenting å gjøre: ikke i bruk");
-  // Navnet på integrasjonen står ikke i fila: en integrasjon av typen er nok.
-  const med = kjor({ refs: doc, environment: { integrations: [{ appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" }], mailboxes: [] }, plugins: ["documaster"] });
-  assert.equal(rad(med, "documaster", /^En integrasjon av typen DOCUMASTER i sandkassen$/).status, "ok");
-  assert.equal(rad(kjor({ refs: doc, plugins: ["documaster"] }), "documaster", /^En integrasjon av typen DOCUMASTER i sandkassen$/).status, "ukjent", "sandkassen er ikke lest");
-  // Et steg uten integrationId sier ikke hvor koblingen settes.
-  assert.match(part(kjor({ refs: refs.filter((r) => r.ref === "steg:KRR"), plugins: ["krr"] }), "krr").hvorfor[0], /^KRR, uten peker: oppsett\/workflows\/sok\.yaml har steget OppslagKrr, som kaller med typen\. Ingen peker: steget sier ikke hvilken integrasjon$/);
-  // En type ingen plugin kjenner, står som ukjent, som for en peker.
+});
+
+test("en type med både en peker og et steg uten peker har én rad, med begge grunnene, og står én gang som ukjent", () => {
+  const filer = { "oppsett/workflows/a.yaml": flyt([["DocumasterOpprettJournalpost", "ref:integration:DOCUMASTER/Arkivet"], ["DocumasterOpprettDokument", "org"]]) };
+  const refs = iRepo(filer);
+  assert.deepEqual(refs.map((r) => r.ref), ["ref:integration:DOCUMASTER/Arkivet", "steg:DOCUMASTER"]);
+  const iSandkassen = (integrations) => part(kjor({ refs, environment: { integrations, mailboxes: [] }, plugins: ["documaster"] }), "documaster").rader.filter((x) => /sandkassen/.test(x.hva)).map((x) => [x.status, x.hva]);
+  // Pekeren sier navnet: det er den raden som gjelder, også når en annen integrasjon av typen finnes.
+  assert.deepEqual(iSandkassen([]), [["mangler", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen"]]);
+  assert.deepEqual(iSandkassen([{ appName: "DOCUMASTER", name: "Annet", ref: "ref:integration:DOCUMASTER/Annet" }]), [["mangler", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen"]]);
+  assert.deepEqual(iSandkassen([{ appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" }]), [["ok", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen"]]);
+  assert.deepEqual(part(kjor({ refs, plugins: ["documaster"] }), "documaster").hvorfor.map((h) => h.split(":")[0]), ["DOCUMASTER «Arkivet»", "DOCUMASTER, koblet i organisasjonen"]);
+  // Ingen plugin kjenner typen: én linje, med filene.
   const { documaster: _, ...andre } = ALLE;
-  assert.deepEqual(kjor({ refs: doc.map((r) => ({ ...r, system: null })), plugins: [], manifester: andre }).ukjente.map((u) => [u.hva, u.hvor]), [["DOCUMASTER (integrasjoner)", "oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml"]]);
+  const ukjent = iRepo({ ...filer, "oppsett/workflows/b.yaml": flyt([["DocumasterOpprettDokument", "org"]]) }, { ...andre });
+  assert.deepEqual(kjor({ refs: ukjent, plugins: [], manifester: andre }).ukjente.map((u) => [u.hva, u.hvor]), [["DOCUMASTER (integrasjoner)", "oppsett/workflows/a.yaml, oppsett/workflows/b.yaml"]]);
+});
+
+test("et steg uten gyldig integrationId er rødt for seg, og endrer ikke ordlyden for stegene med org", () => {
+  // Neo avviser steget i planen, både uten integrationId og med en id som ikke er en peker.
+  const refs = iRepo({ "oppsett/workflows/c.yaml": flyt([["OppslagKrr", "org"], ["OppslagKrr", null]]), "oppsett/workflows/d.yaml": flyt([["SvarUtSend", "0b1f-en-id"]]) });
+  assert.deepEqual(refs.map((r) => [r.ref, r.files]), [["steg:KRR", ["oppsett/workflows/c.yaml"]], ["steg-ugyldig:KRR", ["oppsett/workflows/c.yaml"]], ["steg-ugyldig:KS_FIKS", ["oppsett/workflows/d.yaml"]]]);
+  const r = kjor({ refs, environment: { integrations: [{ appName: "KRR", name: "Kontaktregisteret", ref: "ref:integration:KRR/Kontaktregisteret" }], mailboxes: [] }, plugins: ["krr", "fiks"] });
+  assert.deepEqual(part(r, "krr").hvorfor, [
+    "KRR, koblet i organisasjonen: oppsett/workflows/c.yaml har steget OppslagKrr, som kaller med typen. Ingen peker: koblingen til integrasjonen settes i organisasjonen (integrationId: org)",
+    "KRR, uten gyldig integrationId: oppsett/workflows/c.yaml har steget OppslagKrr, som kaller med typen, uten en peker og uten org. Neo avviser steget i planen: integrationId er en peker eller org",
+  ]);
+  const ugyldig = rad(r, "krr", /har ikke en gyldig integrationId$/);
+  assert.deepEqual([ugyldig.status, ugyldig.hva, ugyldig.neste], ["mangler", "Steget OppslagKrr i oppsett/workflows/c.yaml har ikke en gyldig integrationId", "Sett integrationId på steget i fila: en peker (ref:integration:KRR/<navn>), eller org når koblingen settes i organisasjonen. Neo avviser steget i planen slik det står"]);
+  assert.equal(rad(r, "krr", /^Én integrasjon av typen KRR finnes/).status, "ok");
+  assert.equal(rad(r, "fiks", /SvarUtSend i oppsett\/workflows\/d\.yaml har ikke en gyldig integrationId$/).status, "mangler");
+  assert.deepEqual([...iBruk(ALLE.fiks, { data: {}, refs })], ["integrasjoner:KS_FIKS"], "typen er i bruk, så det den trenger, kreves");
+});
+
+test("integrationId: org på en stegtype kopien av Neos typer ikke har: kan ikke avgjøres, og er aldri grønt", () => {
+  const refs = iRepo({ "oppsett/workflows/b.yaml": flyt([["DocumasterNyttSteg", "org"]]) });
+  assert.deepEqual(refs.map((r) => [r.kind, r.ref, r.system, r.type, r.stegtyper]), [["steg-ukjent", "steg-ukjent:DocumasterNyttSteg", null, null, ["DocumasterNyttSteg"]]]);
+  assert.deepEqual([...iBruk(ALLE.documaster, { data: {}, refs })], [], "typen er ikke kjent, så ingenting kan kreves");
+  const r = kjor({ refs, environment: { integrations: [], mailboxes: [] }, plugins: ["documaster"] });
+  assert.deepEqual(r.ukjente, [{ ref: "steg-ukjent:DocumasterNyttSteg", hva: "steget DocumasterNyttSteg med integrationId: org", avgjores: false, files: ["oppsett/workflows/b.yaml"], hvor: "oppsett/workflows/b.yaml" }]);
+  assert.equal(groenn({ ...r, merknader: [] }), false);
+  assert.match(render(r), /\n◻️ Steget DocumasterNyttSteg med integrationId: org, oppsett\/workflows\/b\.yaml: kan ikke avgjøres hvilken integrasjon steget bruker: stegtypen står ikke i kopien av Neos typer i pluginen forvaltning\. Oppdater pluginen forvaltning \(\/forvaltning:oppdater\), og kjør på nytt\.$/);
+  // En node uten data, eller med noe annet enn tekst i feltene, stopper ikke lesingen.
+  assert.deepEqual(iRepo({ "oppsett/workflows/f.yaml": "kind: workflow\nspec:\n  name: F\n  definition:\n    nodes:\n      - null\n      - id: x\n      - id: y\n        data: null\n      - id: z\n        data: { type: OppslagKrr, integrationId: 5 }\n" }).map((x) => x.ref), ["steg-ugyldig:KRR"]);
+});
+
+test("en oppgave som er ferdig med et bevis som sier at den ikke kan verifiseres, har sitt eget merke", () => {
+  const steg = (bevis) => task("krr", "avtale", { hvem: "IT", miljo: { sandkasse: { status: "ferdig", ...(bevis ? { bevis } : {}) } } }, "Avtalen er inngått");
+  const kjorMedSteg = (bevis) => kjor({ refs: [ref("ref:integration:KRR/Kontaktregisteret")], plugins: ["krr"], tasks: [steg(bevis)] });
+  const r = kjorMedSteg({ dato: "2027-01-12", hvordan: "kan-ikke", hva: "Avtalen ligger hos kunden, og kan ikke leses herfra" });
+  const f = rad(r, "krr", /^krr\/avtale/);
+  assert.deepEqual([f.status, f.hva, f.neste], ["forbehold", "krr/avtale er ført som ferdig i sandkasse, men kan ikke verifiseres: Avtalen ligger hos kunden, og kan ikke leses herfra", undefined]);
+  assert.match(render(r), /\n- ❔ krr\/avtale er ført som ferdig i sandkasse, men kan ikke verifiseres/);
+  assert.equal(rad(kjorMedSteg({ dato: "2027-01-12", hvordan: "ui", hva: "lest" }), "krr", /^krr\/avtale/), undefined, "et bevis som er lest, gir ingen rad");
+  assert.equal(rad(kjorMedSteg(null), "krr", /^krr\/avtale/).status, "bevis");
 });
 
 test("en ny Fiks-integrasjon hos en kunde: bare kunderepoet endres, med en peker til", () => {

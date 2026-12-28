@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.9.1 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.9.2 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7610,7 +7610,7 @@ function gyldigOrgnr(orgnr) {
 
 // struktur.mjs
 var CHECKS = [
-  { name: "kunde", about: "kunde.yaml har typen, kunden, godkjenneren, forvalteren og versjonene" },
+  { name: "kunde", about: "kunde.yaml har typen, kunden, den som eier valgene (godkjenner), forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per milj\xF8, landskapet bare i felles/, og ingen oppsett/ i en l\xF8sning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, det et system har per milj\xF8 under <system>.byEnv.<milj\xF8>, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
@@ -7651,7 +7651,7 @@ var EGEN_OPPSETT = "Konfigen st\xE5r i oppsett/ i roten, slik Neo eksporterer de
 function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
-  if (!existsSync2(join2(root, file))) return { type: void 0, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, og hvem som godkjenner og forvalter. Kj\xF8r /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
+  if (!existsSync2(join2(root, file))) return { type: void 0, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, hvem som eier valgene om l\xF8sningene (godkjenner), og hvem som forvalter. Kj\xF8r /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   const y = readYaml(root, file, "kunde", f);
   if (y === void 0) return { type: void 0, findings: f };
   if (!isMap(y)) return { type: void 0, findings: [{ check: "kunde", file, message: "kunde.yaml er tom eller ikke et kart. Kopier den fra neo-forvaltning-mal og fyll den ut" }] };
@@ -7929,7 +7929,7 @@ function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   if (bevis.verdier !== void 0 && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
   if (bevis.dekker !== void 0) {
     const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
-    if (feil.length) out.push({ text: `bevis.dekker er en liste over n\xF8klene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet n\xF8yaktig slik satt-opp.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), s\xE5 beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
+    if (feil.length) out.push({ text: `bevis.dekker er en liste over n\xF8klene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet n\xF8yaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), s\xE5 beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
   }
   return out;
 }
@@ -8204,7 +8204,7 @@ function checkKrav(root, places2, { status = () => void 0, envs = [] } = {}) {
       if (Object.keys(b).some((x) => !felt.includes(x))) f.push({ ...at, message: `${r.id}: blir.${k} har bare ${lov}. Ta bort de andre feltene` });
       if (k === "steg" && b.folger !== void 0 && (!Array.isArray(b.folger) || !b.folger.length || !b.folger.every(folgerNokkel))) {
         const slag = [...RADER.malt, ...RADER.ulest].map((n) => `${n}:<navn>`).join(", ");
-        f.push({ ...at, message: `${r.id}: blir.steg.folger er en liste over radene i satt-opp.mjs steget f\xF8lger, med n\xF8kkelen raden har (${slag}), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis` });
+        f.push({ ...at, message: `${r.id}: blir.steg.folger er en liste over radene i etablert.mjs steget f\xF8lger, med n\xF8kkelen raden har (${slag}), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis` });
       }
       if (k === "steg" && b.miljo !== void 0) {
         const steget = `${r.id}: blir.steg \xAB${String(b.steg).slice(0, 40)}\xBB`;
@@ -8406,7 +8406,7 @@ function render(root, { miljo } = {}) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.9.1";
+  if (true) return "4.9.2";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;

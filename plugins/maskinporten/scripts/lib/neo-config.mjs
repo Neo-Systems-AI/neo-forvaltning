@@ -19,7 +19,8 @@
 // for ett miljø (standard: neo.defaultEnv): det under byEnv for miljøet er lagt over resten, så en verdi leses på den
 // samme stien uansett (`fiks.integrasjon`).
 //
-// `neo.iBruk` sier hva kunden bruker i Neo uten at en peker i oppsettet viser til det, per slag, med typen Neo har.
+// `neo.iBruk` sier hva kunden bruker i Neo uten at en peker eller et steg i oppsettet viser det, per slag, med typen
+// Neo har.
 //
 // Hva hver plugin leser, står i manifestet dens mot Neo, `neo-plugin.json` i plugin-mappa: `neo: true` når den snakker
 // med Neo, og verdiene relativt til pluginens del (`window` er `monitoring.window`), med en standard (`fallback`) der
@@ -40,7 +41,7 @@ export const VERSION = 1;
 export const SHARED = [
   { path: "neo.environments", doc: "Miljøene i Neo: sandkasse og produksjon" },
   { path: "neo.defaultEnv", fallback: "sandkasse", doc: "Miljøet som brukes når ingen er sagt" },
-  { path: "neo.iBruk", doc: "Typene kunden bruker i Neo uten at en peker i oppsettet viser til dem, per slag: { innlogging: [\"ENTRA_ID\"] }" },
+  { path: "neo.iBruk", doc: "Typene kunden bruker i Neo uten at en peker eller et steg i oppsettet viser det, per slag: { innlogging: [\"ENTRA_ID\"] }" },
   { path: "mcpServer", perEnv: true, doc: "Navnet på MCP-serveren for miljøet i .mcp.json" },
   { path: "url", perEnv: true, doc: "Adressen til API-et i Neo for miljøet (api-serveren, ikke nettsiden)" },
   { path: "webUrl", perEnv: true, doc: "Adressen til Neo i nettleseren for miljøet, der personen logger inn" },
