@@ -17,15 +17,21 @@
 //                    den vanlige løkka etter bygg, og planen er neste steg
 //   ikke-lest        Neo svarte ikke med filene for sandkassen. Grunnen står, og ingen vei velges
 //
+// Skriptet leser også de åpne PR-ene som endrer filer under <oppsettDir>, med gh mot verten der repoets origin ligger.
+// Oppsettet på main er ikke alltid det som skal bygges: en åpen PR kan ha en nyere versjon, og økta velger versjon før
+// planen. Uten gh eller uten tilgang sier raden at PR-ene ikke er lest.
+//
 //   node tilstand.mjs [--json]
 //
 // Exit: 0 tilstanden er lest · 1 sandkassen kunne ikke leses (tilstanden ikke-lest skrives ut) · 2 feil bruk eller
 // config.
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "./lib/neo-config.mjs";
 import { apiSettings, neoApi } from "./lib/neo-api.mjs";
+import { host } from "./check-setup.mjs";
 import { oppsettDir, refsIn } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
 
@@ -68,9 +74,50 @@ export function tilstanden({ repo = [], neo = [], losninger = [], refs = [], env
   return { tilstand, ...(feil ? { feil } : {}), bak, repo: repo.length, neo: neo.length, losninger, mangler, bareINeo, integrasjoner, ...(environment?.feil ? { integrasjonerFeil: environment.feil } : {}) };
 }
 
+// Repoet på verten, lest av adressen til origin: { vert, repo: "<eier>/<navn>" }, eller null når adressen ikke har dem.
+export function origin(url) {
+  const vert = host(url);
+  const m = /[/:]([^/:\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(String(url ?? "").trim());
+  return vert && m ? { vert, repo: m[1] } : null;
+}
+
+/**
+ * De åpne PR-ene som endrer oppsettet, regnet ut av det gh ga. Ren.
+ *
+ * - `prs`: de åpne PR-ene, hver med `number`, `title`, `head` (greina), `repo` (repoet greina ligger i), `url` og
+ *   `filer` (stiene PR-en endrer);
+ * - `dir`: mappa med oppsettet; `grein`: greina økta står på, eller null når økta ikke står på en grein (løs HEAD);
+ * - `repo`: repoet origin peker på. En PR fra en fork har greina i et annet repo, og er ikke greina økta står på;
+ * - `feil`: grunnen når PR-ene ikke kunne leses. Da er `lest` false, og ingen PR er vurdert.
+ */
+export function versjonene({ prs = [], dir = "oppsett", grein = null, repo = null, feil = null }) {
+  if (feil) return { lest: false, feil, prs: [] };
+  const under = (f) => String(f).startsWith(`${dir}/`);
+  const lik = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  const fork = (p) => !!(p.repo && repo && !lik(p.repo, repo));
+  const med = prs.map((p) => ({ number: p.number, title: p.title, head: p.head, ...(fork(p) ? { fork: p.repo } : {}), url: p.url, filer: (p.filer ?? []).filter(under).sort() })).filter((p) => p.filer.length).sort((a, b) => a.number - b.number);
+  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein && !p.fork })) };
+}
+
+// Raden om versjonen av oppsettet. Tom når ingen åpen PR endrer det.
+export function visVersjonene(v, { dir = "oppsett" } = {}) {
+  if (!v) return [];
+  if (!v.lest) return ["", `Åpne PR-er som endrer ${dir}/: ikke lest (${v.feil}). Se etter dem selv før planen: en åpen PR kan ha en nyere versjon av oppsettet enn greina du står på.`];
+  if (!v.prs.length) return [];
+  const ut = ["", `Åpne PR-er som endrer ${dir}/:`];
+  for (const p of v.prs) ut.push(`   - #${p.number} «${p.title}», greina ${p.head}${p.fork ? ` i forken ${p.fork}` : ""}${p.her ? " (den du står på)" : ""}: ${p.filer.length} ${p.filer.length === 1 ? "fil" : "filer"} i ${dir}/ (${filene(p.filer)}). ${p.url}`);
+  const her = v.prs.find((p) => p.her);
+  ut.push(her && v.prs.length === 1 ? `Du står på greina til #${her.number}: det er den versjonen planen bygger.` : `Velg versjonen av oppsettet før planen: ${v.grein ? `greina du står på (${v.grein})` : "commiten du står på (økta står ikke på en grein)"}, eller greina til en av PR-ene. Planen bygger filene slik de står i arbeidsmappa.`);
+  return ut;
+}
+
 const filene = (files) => (files.length > 3 ? `${files.slice(0, 3).join(", ")} og ${files.length - 3} til` : files.join(", "));
 
-export function render(t, { miljo = "sandkasse", dir = "oppsett" } = {}) {
+export function render(t, { miljo = "sandkasse", dir = "oppsett", versjoner = null } = {}) {
+  return [visTilstanden(t, { miljo, dir }), ...visVersjonene(versjoner, { dir })].join("\n");
+}
+
+function visTilstanden(t, { miljo, dir }) {
   const out = ["# Tilstanden", ""];
   out.push(`Repoet: ${t.repo} filer i ${dir}/${t.losninger.length ? `, og ${t.losninger.length === 1 ? "løsningen" : "løsningene"} ${t.losninger.join(", ")}` : ", og ingen løsning"}.`);
   if (t.tilstand === IKKE_LEST) {
@@ -110,11 +157,25 @@ export function render(t, { miljo = "sandkasse", dir = "oppsett" } = {}) {
   return out.join("\n");
 }
 
+const kjor = (name, args, cwd) => execFileSync(name, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60_000 }).trim();
+
+// De åpne PR-ene med filene de endrer, lest med gh mot verten der origin ligger. Kaster med grunnen når gh ikke svarer.
+export function lesPrs(root, { cmd = kjor } = {}) {
+  const o = origin(cmd("git", ["-C", root, "remote", "get-url", "origin"], root));
+  if (!o) throw new Error("adressen til origin har ikke verten og repoet");
+  const gh = (sti, jq) => cmd("gh", ["api", "--hostname", o.vert, "--paginate", sti, "--jq", jq], root);
+  const linjer = (t) => t.split("\n").filter(Boolean);
+  const prs = linjer(gh(`repos/${o.repo}/pulls?state=open&per_page=100`, ".[] | {number, title, head: .head.ref, repo: .head.repo.full_name, url: .html_url} | @json")).map((l) => JSON.parse(l));
+  return prs.map((p) => ({ ...p, filer: linjer(gh(`repos/${o.repo}/pulls/${p.number}/files?per_page=100`, ".[].filename")) }));
+}
+
 const mapper = (dir) => (existsSync(dir) ? readdirSync(dir).filter((n) => statSync(join(dir, n)).isDirectory()).sort() : []);
 
-export async function main(argv, { log = console.log, probe = {} } = {}) {
-  const ukjent = argv.filter((a) => a !== "--json");
-  if (ukjent.length) throw new Usage("Bruk: node tilstand.mjs [--json]");
+/**
+ * Det tilstanden bygger på, lest: filene i oppsettet, filene Neo skriver for sandkassen, og det sandkassen har av
+ * integrasjoner. `svar` er svaret fra `GET /api/config/export` når det kunne leses.
+ */
+export async function les({ probe = {} } = {}) {
   let root, data, miljo;
   try {
     ({ root, data, miljo } = load());
@@ -142,9 +203,38 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
       environment = { feil: grunn(e) };
     }
   }
-  const t = tilstanden({ repo, neo: feil ? [] : svar.files.map((f) => f.path), losninger, refs: refsIn(root, dir, probe.manifester), environment, feil });
-  if (argv.includes("--json")) log(JSON.stringify({ miljo, ...t }, null, 2));
-  else log(render(t, { miljo, dir }));
+  const refs = refsIn(root, dir, probe.manifester);
+  const t = tilstanden({ repo, neo: feil ? [] : svar.files.map((f) => f.path), losninger, refs, environment, feil });
+  return { root, data, miljo, dir, api, t, feil, refs, environment, svar: feil ? null : svar };
+}
+
+export async function main(argv, { log = console.log, probe = {} } = {}) {
+  const ukjent = argv.filter((a) => a !== "--json");
+  if (ukjent.length) throw new Usage("Bruk: node tilstand.mjs [--json]");
+  const { root, miljo, dir, t, feil } = await les({ probe });
+  const grunn = (e) => String(e?.stderr || e?.message || e).trim().split("\n")[0];
+  let versjoner;
+  try {
+    const cmd = probe.cmd ?? kjor;
+    let grein = null;
+    try {
+      // Uten en grein (løs HEAD) feiler kommandoen: da står økta på en commit, ikke på en grein.
+      grein = cmd("git", ["-C", root, "symbolic-ref", "--quiet", "--short", "HEAD"], root) || null;
+    } catch {
+      grein = null;
+    }
+    let repo = null;
+    try {
+      repo = origin(cmd("git", ["-C", root, "remote", "get-url", "origin"], root))?.repo ?? null;
+    } catch {
+      repo = null;
+    }
+    versjoner = versjonene({ prs: (probe.prs ?? lesPrs)(root, { cmd }), dir, grein, repo });
+  } catch (e) {
+    versjoner = versjonene({ feil: grunn(e) });
+  }
+  if (argv.includes("--json")) log(JSON.stringify({ miljo, ...t, versjoner }, null, 2));
+  else log(render(t, { miljo, dir, versjoner }));
   return feil ? 1 : 0;
 }
 

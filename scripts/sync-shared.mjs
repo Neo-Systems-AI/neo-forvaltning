@@ -5,6 +5,9 @@
 // importerer fra `shared/`. `shared/` er kilden; kjør denne etter en endring der, og `check` stopper en kopi som har
 // glidd, og en kopi ingen importerer.
 //
+// `neo-typer.json` i roten, kopien av Neos typer, følger samme regel: et skript som leser `lib/neo-typer.json`, får
+// en kopi av fila i roten. Roten er kilden.
+//
 // Det samme gjelder et avsnitt i `docs/` som en skill må ha ordrett foran seg, fordi en skill ikke viser til en annen
 // skill og agenten ikke alltid åpner dokumentet: skillen har en blokk
 //
@@ -20,6 +23,10 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpat
 import { fileURLToPath } from "node:url";
 import { join, relative } from "node:path";
 
+// Kopien av Neos typer: kilden står i roten, ikke i shared/.
+export const TYPER = "neo-typer.json";
+const kilden = (root, mod) => (mod === TYPER ? join(root, TYPER) : join(root, "shared", mod));
+
 const walk = (dir) => (existsSync(dir) ? readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)])) : []);
 const imports = (file) => [...readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1]);
 
@@ -33,6 +40,7 @@ export function needs(root, plugin) {
       const m = spec.match(/^(?:\.\/|\.\.\/)+lib\/([\w-]+\.mjs)$/);
       if (m) queue.push(m[1]);
     }
+    if (readFileSync(f, "utf8").includes(`lib/${TYPER}`)) queue.push(TYPER);
   }
   for (const f of walk(join(root, "plugins", plugin, "skills")).filter((f) => f.endsWith(".md"))) {
     for (const [, mod] of readFileSync(f, "utf8").matchAll(/scripts\/lib\/([\w-]+\.mjs)/g)) queue.push(mod);
@@ -59,7 +67,7 @@ export function plan(root) {
     const lib = join(root, "plugins", p, "scripts", "lib");
     const want = needs(root, p);
     for (const mod of want) {
-      const src = join(root, "shared", mod);
+      const src = kilden(root, mod);
       const dst = join(lib, mod);
       if (!existsSync(src)) out.push({ plugin: p, mod, missing: true });
       else out.push({ plugin: p, mod, src, dst, same: existsSync(dst) && readFileSync(src, "utf8") === readFileSync(dst, "utf8") });
@@ -124,14 +132,14 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const args = process.argv.slice(2);
   const root = args.includes("--root") ? args[args.indexOf("--root") + 1] : process.cwd();
   for (const i of plan(root)) {
-    if (i.missing) console.log(`✗ plugins/${i.plugin} importerer lib/${i.mod}, som ikke finnes i shared/`);
+    if (i.missing) console.log(`✗ plugins/${i.plugin} importerer lib/${i.mod}, som ikke finnes i ${i.mod === TYPER ? "roten" : "shared/"}`);
     else if (i.unused) {
       rmSync(i.dst);
       console.log(`fjernet: plugins/${i.plugin}/scripts/lib/${i.mod} (ingen importerer den)`);
     } else if (!i.same) {
       mkdirSync(join(i.dst, ".."), { recursive: true });
       copyFileSync(i.src, i.dst);
-      console.log(`kopiert: shared/${i.mod} → plugins/${i.plugin}`);
+      console.log(`kopiert: ${i.mod === TYPER ? "" : "shared/"}${i.mod} → plugins/${i.plugin}`);
     }
   }
   for (const b of blokker(root).filter((x) => x.missing)) console.log(`✗ ${relative(root, b.file)} kopierer ${b.doc}#${b.id}, som ikke finnes i plugins/${b.plugin}`);

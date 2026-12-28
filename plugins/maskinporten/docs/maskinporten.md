@@ -45,8 +45,10 @@ bemyndiget i virksomheten.
 
 Agenten velger innloggingen personaen sier, blant valgene siden viser når den står der:
 
-- **`innlogging: testid`,** en syntetisk person i test: agenten velger TestID, skriver fødselsnummeret fra personaen,
-  og velger virksomheten i `handler-for`.
+- **`innlogging: testid`,** en syntetisk person i test: agenten velger TestID og stopper ved feltet for
+  fødselsnummeret. Den gir fødselsnummeret fra personaen alene i en kodeblokk i samtalen, personen limer det inn, og
+  agenten velger virksomheten i `handler-for`. Agenten skriver aldri fødselsnummeret selv, slik
+  [En verdi personen limer inn](../../forvaltning/docs/oppsettet.md#en-verdi-personen-limer-inn) sier.
 - **`innlogging: egen`,** i test og i produksjon: personen logger inn selv, og agenten velger virksomheten etterpå.
 
 Etter innloggingen leser agenten organisasjonsnummeret selvbetjeningen viser, og holder det mot klientens

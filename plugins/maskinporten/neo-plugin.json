@@ -1,6 +1,12 @@
 {
   "format": 1,
   "plugin": "maskinporten",
+  "identiteter": [
+    [
+      "samarbeidsportalen",
+      "ansattporten"
+    ]
+  ],
   "utsteder": {
     "navn": "Maskinporten",
     "neo": [

@@ -39,6 +39,15 @@ export const tasks = struktur.tasks;
 export const iMiljo = struktur.iMiljo;
 export const unnagjort = struktur.unnagjort;
 export const lesPersonaer = struktur.lesPersonaer;
+// Systemene en persona kan ha en identitet i, til sjekken av manifestene i neo-forvaltning.
+export const IDENTITETER = struktur.IDENTITETER;
+// Stegene på kravene (blir: steg), og løsningens status, til klar.mjs i forvaltning.
+export const kravSteg = (root) => krav.steps(root, places(root));
+// Nøklene radene i klar.mjs har, og formen på en nøkkel i et bevis (dekker) og på et steg (folger).
+export const RADER = struktur.RADER;
+export const dekkerNokkel = struktur.dekkerNokkel;
+export const folgerNokkel = struktur.folgerNokkel;
+export const solutionStatus = struktur.solutionStatus;
 
 export const CHECKS = [...struktur.CHECKS, ...kilder.CHECKS, ...landskapet.CHECKS, ...krav.CHECKS, ...oppsett.CHECKS, ...avvik.CHECKS];
 
@@ -59,7 +68,7 @@ export function run(root, { base = "origin/main" } = {}) {
   const status = (navn) => struktur.solutionStatus(root, navn);
   f.push(...kilder.checkKilder(root, ps, { base }));
   f.push(...landskapet.checkLandskapet(root));
-  const k = krav.checkKrav(root, ps, { status });
+  const k = krav.checkKrav(root, ps, { status, envs: config.envs });
   f.push(...k.findings);
   f.push(...struktur.checkTester(root, k.ids));
   f.push(...struktur.checkTestplan(root, k.ids));

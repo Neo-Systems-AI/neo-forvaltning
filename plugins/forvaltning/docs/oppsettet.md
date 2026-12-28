@@ -1,23 +1,33 @@
 # Slik går oppsettet
 
 Det skillene i `forvaltning` har felles når agenten setter opp et repo sammen med en person: hvordan den snakker med
-personen, hvem som logger inn i et system, hvordan en plugin tas i bruk uten omstart, og hvordan det oppsettet skriver,
-kommer inn på `main`. Hvordan et menneskesteg gis, står i README-en til `solution`, under «Løkka», og hvordan en
-hemmelighet håndteres, i [hvelvet](hvelvet.md#når-et-system-viser-en-hemmelighet).
+personen, hvem som logger inn i et system, hvordan en verdi gis til personen, hvordan en plugin tas i bruk uten omstart,
+når oppsettet er ferdig, og hvordan det oppsettet skriver, kommer inn på `main`. Hvordan et menneskesteg gis, står i
+README-en til `solution`, under «Løkka», og hvordan en hemmelighet håndteres, i
+[hvelvet](hvelvet.md#når-et-system-viser-en-hemmelighet).
 
 ## Slik snakker du med personen
 
 Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øverst i skillene som bruker det.
 
-- **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget.
-- **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite»). Trappa og oversiktene er til deg.
-  Gjengi bare raden svaret handler om.
+- **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget. Et svar som går over seks
+  linjer, har med noe personen ikke skal handle på: ta det ut.
+- **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite», «verdt å kjenne til»). Trappa og
+  oversiktene er til deg. Gjengi bare raden svaret handler om.
+- **Bare det personen skal handle på.** Det du la merke til underveis, som personen ikke skal gjøre noe med nå, står
+  ikke i svaret. Før det som et funn der funn føres: funnlista i endringen, eller til forvalteren.
 - **Si rett ut hva du fant,** med ordene personen bruker: «sandkassen har ikke løsningen, og repoet har den», ikke en liste
   over det som er grønt.
+- **Ingen ord fra git eller GitHub.** Ikke commit, grein, PR, merge eller push, verken i et spørsmål eller i en
+  forklaring. Du lagrer selv, og sier det på én linje: «Endringene er lagret.» Lenken tar du med bare når personen har
+  bruk for den, for eksempel når en annen skal godkjenne.
+- **Spør aldri om lov til å lagre, eller til å gå videre med noe du kan gjøre selv.** Fortsett til målet er nådd, og
+  stopp bare for det et menneske må gjøre: en ekte identitet, en hemmelighet, eller et valg som er kundens.
 - **Ett spørsmål om gangen:** det som stopper neste steg.
 - **Spør bare om det personen kan svare på.** En id, et nummer eller en adresse leter du opp selv, der den står. Finner
   du den ikke, si hvor du lette, og spør om hvem som har den eller hvor den står, ikke om verdien.
-- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis.
+- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis. En verdi personen skal lime inn,
+  står alene i en kodeblokk, så den kan kopieres med ett klikk. En hemmelighet står aldri i samtalen.
 - **Resten bare når personen spør:** det som er grønt, det du gjorde underveis, og veiene du ikke valgte.
 
 Et godt svar:
@@ -25,30 +35,57 @@ Et godt svar:
 > Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen har bare standardoppsettet, mens repoet har
 > løsningen parkering med 31 filer, så sandkassen må bygges opp igjen.
 >
-> Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før planen kan gjennomføres. Jeg begynner med
-> klienten i Maskinporten. Skal jeg sette i gang?
+> Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før oppsettet kan legges inn. Jeg begynner med
+> klienten i Maskinporten, og sier fra når jeg trenger deg.
 
-Et dårlig svar har en tabell over alle trinnene, avsnittet «to ting du bør vite», og spørsmålet «hvilket
-organisasjonsnummer skal jeg logge inn med?». Tabellen gjentar det som er grønt, forbeholdet er noe personen ikke
-spurte om, og organisasjonsnummeret står i repoet.
+Et dårlig svar har en tabell over alle trinnene, avsnittet «to ting du bør vite», og spørsmålene «hvilket
+organisasjonsnummer skal jeg logge inn med?» og «skal jeg committe på greina, åpne PR-en og merge den?». Tabellen
+gjentar det som er grønt, forbeholdet er noe personen ikke spurte om, organisasjonsnummeret står i repoet, og
+lagringen gjør du selv.
 
 ## Innloggingen i et system
 
 Hvem som logger inn, følger identiteten, ikke systemet. Identitetene står i personaene i `test/personaer/`, én per
 system, og `innlogging` på identiteten sier hvilken regel som gjelder. Oppskriftene viser hit.
 
-- **`innlogging: testid`** er en syntetisk identitet i et testmiljø. Agenten logger inn selv når personen har bedt den
-  sette opp integrasjonene: den velger TestID blant valgene siden viser, skriver fødselsnummeret fra personaen, og går
-  videre. TestID har ikke
-  passord, og feltet husker ikke personen, så fødselsnummeret skrives hver gang.
+- **Agenten skriver aldri et fødselsnummer, et passord eller en engangskode inn i en innlogging,** heller ikke et
+  syntetisk fødselsnummer. Personen limer inn eller skriver det selv.
+- **`innlogging: testid`** er en syntetisk identitet i et testmiljø. Agenten klikker seg fram til feltet: åpner siden,
+  velger TestID blant valgene siden viser, og stopper med feltet for fødselsnummeret framme. Så gir den fødselsnummeret
+  fra personaen i samtalen, slik [En verdi personen limer inn](#en-verdi-personen-limer-inn) sier. Personen limer inn og
+  sier fra, og agenten tar resten. TestID har ikke passord, og feltet husker ikke personen, så det gjøres hver gang.
 - **`innlogging: egen`** er en ekte identitet: BankID, MinID, Ansattporten i produksjon, eller en konto i Entra.
-  Personen logger alltid inn selv. Agenten åpner siden og ber om innloggingen som et menneskesteg.
-- **Agenten skriver aldri et passord eller en engangskode.** En testbruker som logger inn med passord, for eksempel
-  MinID i test, føres som `egen`: personen logger inn.
+  Personen logger inn selv. Agenten åpner siden og ber om innloggingen som et menneskesteg. En testbruker som logger
+  inn med passord, for eksempel MinID i test, føres som `egen`.
 - **Valget av virksomhet kommer etter innloggingen,** uansett hvem som logget inn. Agenten velger virksomheten i
   `handler-for` på identiteten.
-- **Agenten leser hvem siden sier at den er logget inn for,** og holder organisasjonsnummeret mot `handler-for`. Det er
-  beviset for tilgangen (`ui`), og agenten leser det selv, også når personen logget inn.
+- **Agenten leser hvem siden sier at den er logget inn for,** og holder personen og organisasjonsnummeret mot
+  identiteten og `handler-for`. Det er beviset for tilgangen (`ui`), og agenten leser det selv.
+
+### En verdi personen limer inn
+
+Gjelder hver verdi et menneske skal lime inn i et felt agenten ikke får skrive i: et syntetisk fødselsnummer i en
+innlogging, og andre verdier som ikke er hemmelige.
+
+1. Agenten gjør alt fram til feltet, så feltet står framme og er det eneste som mangler.
+2. Agenten gir verdien i samtalen, alene i en kodeblokk, så den kan kopieres med ett klikk. Over blokka står én linje
+   som sier hvor verdien limes inn, og hva som trykkes etterpå.
+3. Personen limer inn, trykker, og sier fra.
+4. Agenten tar resten, og leser på siden at det ble riktig.
+
+Slik ser det ut:
+
+> Lim dette inn i feltet «<navnet feltet har på siden>» i fanen som er åpen, og trykk «<knappen>»:
+>
+> ```text
+> <verdien>
+> ```
+
+Navnet på feltet og knappen leser agenten av siden.
+
+Verdien henter agenten selv, fra personaen eller config-fila. Den spør aldri personen hvilket nummer som skal brukes.
+En hemmelighet vises aldri i samtalen: den går fra systemet til hvelvet, slik
+[Når et system viser en hemmelighet](hvelvet.md#når-et-system-viser-en-hemmelighet) sier.
 
 **Hvilken persona.** En klient hører til en organisasjon: `organisasjon` på klienten i utstederens del av
 `.claude/neo.config.json`, og ellers kundens (`kunde.yaml`). Agenten logger inn som personaen som handler for den
@@ -56,11 +93,13 @@ organisasjonen (`handler-for`), i systemet steget gjøres i. Oversikten over int
 personaen per klient. To klienter kan ha hver sin organisasjon, for eksempel når et scope ikke kan delegeres, så
 agenten spør aldri hvilken organisasjon det testes med.
 
-**Når identiteten mangler.** Agenten leter først i `test/personaer/` og i config-fila, og sier hvor den lette. Finnes
-ingen persona som handler for organisasjonen i systemet, spør den om rollen, ikke om et nummer: hvem hos kunden har
-rettigheten steget krever? For en ekte identitet er svaret en person som logger inn selv, og personaen får
-`innlogging: egen` uten fødselsnummer. For et testmiljø sier oppskriften for systemet hvordan en testidentitet skaffes
-der. Det agenten får vite, skriver den i personaen, og bruker den hver gang etter det.
+**Når identiteten mangler.** Oversikten over integrasjonene sier det før steget starter: hvert system stegene gjøres i,
+trenger en persona med identiteten der, for organisasjonen klienten hører til. Identiteten er kundens å oppgi. Agenten
+leter først i `test/personaer/` og i config-fila, og sier hvor den lette. Finnes ingen persona som handler for
+organisasjonen i systemet, spør den om rollen, ikke om et nummer: hvem hos kunden har rettigheten steget krever? For en
+ekte identitet er svaret en person som logger inn selv, og personaen får `innlogging: egen` uten fødselsnummer. For et
+testmiljø sier oppskriften for systemet hvordan en testidentitet skaffes der. Det agenten får vite, skriver den i
+personaen, og bruker den hver gang etter det.
 
 ## Pluginene
 
@@ -78,7 +117,50 @@ filer fra installasjonen, og skriptene kjører den derfra. Stien er `installPath
 Skråstrek-kommandoene og hookene til en ny plugin lastes først med `/reload-plugins`, eller neste gang Claude Code
 startes. Si det på én linje når oppsettet er ferdig, ikke som et steg på veien.
 
+## Klar for innsending
+
+Oppsettet av en løsning i sandkassen er ferdig når en sak kan sendes inn og gå gjennom løsningen. Det måles, med ett
+skript:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/klar.mjs"
+```
+
+Skriptet har ingen liste per løsning. Det regner ut hva sandkassen trenger av det filene i `oppsett/` peker på, og
+holder det mot sandkassen: integrasjonene, strømmene, filene, kartkildene, evnene integrasjonene må være klare for,
+flytene, veiviserne, og stegene på kravene. Det svarer «klar for innsending», eller lister det som mangler, med ett
+neste steg. Bare lesing.
+
+- **Agenten går til skriptet er grønt.** Den tar neste steg, kjører skriptet igjen, og tar det neste, uten å spørre
+  om lov for det den kan gjøre selv. Den stopper bare for det et menneske må gjøre: en ekte identitet, en hemmelighet,
+  eller et valg som er kundens. Imens fortsetter den med det som ikke venter på steget.
+- **Hver rad har en nøkkel,** `<slag>:<navn>`: `integrasjon`, `strom`, `flyt`, `kartkilde`, `kartkilder`, `evne` og
+  `veiviser`. Et bevis kan dekke en rad, og et steg kan følge en rad.
+- **◻️ kan ikke leses med maskinklienten:** kartkildene, evnene og veiviserne er bare åpne for en innlogget bruker i
+  Neo. Agenten leser det i Neo-UI med personens innlogging, retter det som mangler, og fører beviset på steget det
+  hører til, med `dekker` i beviset. Skriptet skriver ut verdien som skal føres, under raden: før den nøyaktig slik.
+  Da er raden grønn, og sier at den er ført med bevis.
+- **Et bevis som står inn for en fil, bærer fingeravtrykket av fila.** En veiviser, og kartkildene en fil gir som et
+  uttrykk, er utledet av fila. Nøkkelen i beviset slutter med `@` og tolv tegn. Er fila endret, er fingeravtrykket et
+  annet, og beviset gjelder ikke: raden sier hvorfor, og hva som føres nå. Etter en ny gjennomføring publiseres
+  veiviseren på nytt, med et nytt bevis.
+- **Et steg på et krav** (`blir: steg`) er gjort når det har status og bevis for miljøet, slik `felles/krav/README.md`
+  i repoet viser. Et steg uten bevis er ikke ferdig. Et steg som ikke er et steg i miljøet, har `gjelder-ikke` med
+  `hvorfor`.
+- **Et steg som er det samme som en rad, følger raden** (`folger` på steget, med nøklene). Det har da statusen til
+  radene, og trenger ikke eget bevis: en strøm som finnes, en flyt som er på. Skriptet foreslår nøkkelen når teksten
+  på steget nevner slaget og hele navnet på det raden måler. Ellers foreslår det ingenting.
+- **Det samme steget på flere krav er ett steg** i én løsning, og et steg i `felles/krav` er det samme som steget med
+  samme tekst i en løsning. To løsninger slås aldri sammen: et bevis gjelder løsningen det står i.
+- **Er repoet på en eldre mal enn pluginen er laget for,** er det første neste steget å oppdatere repoet. Sjekken i
+  repoet godtar ikke formen bevisene føres i før det.
+- **Sier en rad at noe ikke kan avgjøres,** er en systemplugin eldre enn `forvaltning`: oppdater pluginen raden
+  nevner.
+
 ## Etableringen
+
+Dette avsnittet er til agenten. Ordene fra git står her og i kommandoene, ikke i det agenten sier til personen: der
+heter det at endringene er lagret.
 
 Det oppsettet skriver i repoet, er etableringen: `kunde.yaml`, config-fila, pluginene som slås på, klient-ID-ene og
 verdiene som leses tilbake fra systemene, personaene for oppsettet, kildene fra intervjuet, og bevisene i

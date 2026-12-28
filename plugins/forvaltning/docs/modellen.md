@@ -83,6 +83,24 @@ Hver verdi i manifestet til et system eller en utsteder er ett av to:
 
 Oversiktene måler ett miljø, og sier hvilket.
 
+## Identitetene og evnene
+
+To felt i manifestet sier det `forvaltning` ellers ikke kan vite om et system. Begge står uttrykkelig, også som tom
+liste: et manifest uten feltet er fra før feltet fantes, og sier ikke «ingen». Da står raden som «kan ikke avgjøres»,
+med pluginen som må oppdateres, og er aldri grønn.
+
+- **`identiteter`** (på manifestet) er systemene stegene i oppskriften logger inn i, slik personaene navngir dem. Ett
+  av flere skrives som en liste i lista. Oversikten over integrasjonene sier før et steg starter om en persona med
+  identiteten mangler, for organisasjonen klienten hører til.
+- **`evner`** (på en integrasjon) er det integrasjonen må være klar for utover «klar til bruk»: `id` slik Neo har den,
+  `navn`, `steg` (stegtypene i en flyt som bruker evnen) og `doc` (hva som leses i Neo). `klar.mjs` lister evnene
+  flytene i `oppsett/` bruker. `scripts/check.mjs` holder stegene mot kopien av Neos steg i `neo-typer.json`, så en
+  skrivefeil ikke gir en evne ingen flyt bruker.
+
+`format` er ikke økt for de to feltene. En eldre `forvaltning` leser manifestet som før og ser bort fra dem, så
+systempluginene kan oppdateres først. Et nyere format ville den ikke lest i det hele tatt. Den andre veien, en ny
+`forvaltning` med en eldre systemplugin, fanges av regelen over: feltet mangler, og raden er ikke grønn.
+
 ## Hvor manifestene leses
 
 `forvaltning` leser manifestet til en plugin der pluginen er installert, så manifestet og oppskriften er samme

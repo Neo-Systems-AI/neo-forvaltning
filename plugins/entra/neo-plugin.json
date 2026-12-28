@@ -2,6 +2,9 @@
   "format": 1,
   "plugin": "entra",
   "system": "Microsoft 365",
+  "identiteter": [
+    "entra"
+  ],
   "utsteder": {
     "navn": "Entra ID",
     "neo": [
@@ -40,6 +43,7 @@
           ]
         }
       ],
+      "evner": [],
       "oppskrift": "docs/exchange.md#oppgavene"
     }
   ],

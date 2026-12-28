@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
+import { IDENTITETER } from "../plugins/forvaltning/scripts/sjekk.mjs";
 import { sammenlign } from "../plugins/forvaltning/scripts/versjoner.mjs";
 import { blokker, plan } from "./sync-shared.mjs";
 
@@ -146,8 +147,20 @@ export function checkManifest(root, p, m) {
   const feil = (message) => f.push({ check: "config", file: kf, message });
   if (m.plugin !== p) feil(`plugin er «${m.plugin}», mappa er «${p}»`);
   if (m.format !== FORMAT) feil(`format er ${JSON.stringify(m.format)}, og skal være ${FORMAT}: formatet på manifestet, så en eldre forvaltning ikke leser et format den ikke forstår`);
-  const extra = bare(m, ["format", "plugin", "neo", "neoApi", "system", "utsteder", "verdier", "hemmeligheter", ...SLAG]);
-  if (extra.length) feil(`Manifestet har format, plugin, neo, neoApi, system, utsteder, verdier, hemmeligheter og slagene (${SLAG.join(", ")}), ikke ${extra.join(", ")}`);
+  const extra = bare(m, ["format", "plugin", "neo", "neoApi", "system", "utsteder", "identiteter", "verdier", "hemmeligheter", ...SLAG]);
+  if (extra.length) feil(`Manifestet har format, plugin, neo, neoApi, system, utsteder, identiteter, verdier, hemmeligheter og slagene (${SLAG.join(", ")}), ikke ${extra.join(", ")}`);
+  // Systemene stegene i oppskriften gjøres i, med innlogging: hvert trenger en persona med identiteten der.
+  // Feltet står uttrykkelig, også som tom liste: forvaltning skiller «ingen» fra et manifest fra før feltet fantes.
+  if (m.identiteter === undefined && (m.system !== undefined || m.utsteder !== undefined)) feil("identiteter mangler: systemene stegene i oppskriften logger inn i, slik personaene navngir dem, eller [] når ingen steg logger inn. Feltet står uttrykkelig, så forvaltning ikke leser et manifest uten feltet som «ingen»");
+  if (m.identiteter !== undefined) {
+    const alternativer = Array.isArray(m.identiteter) ? m.identiteter.map((i) => (Array.isArray(i) ? i : [i])) : null;
+    if (!alternativer || alternativer.some((a) => !a.length || !strenger(a))) feil("identiteter er en liste over systemene stegene i oppskriften logger inn i, slik personaene navngir dem. Ett av flere skrives som en liste i lista, for eksempel [[\"samarbeidsportalen\", \"ansattporten\"]]");
+    else {
+      const ukjente = alternativer.flat().filter((i) => !IDENTITETER.includes(i));
+      if (ukjente.length) feil(`identiteter har ${ukjente.join(", ")}, som ikke er et system personaene kjenner (${IDENTITETER.join(", ")})`);
+      if (m.system === undefined && m.utsteder === undefined) feil("identiteter står bare i en plugin for et system eller en utsteder: det er stegene i oppskriften som logger inn");
+    }
+  }
   if (m.neoApi !== undefined && (m.neoApi !== true || m.neo !== true)) feil("neoApi er true når pluginen kaller Neo med maskinklienten, og da er neo også true");
   if (m.neo !== undefined && m.neo !== true) feil("neo er true når pluginen snakker med Neo, ellers står den ikke");
 
@@ -206,8 +219,17 @@ export function checkManifest(root, p, m) {
       if (!/^[A-Z][A-Z0-9_]*$/.test(String(o?.type ?? ""))) feil(`${slag}: hver oppføring har type, med navnet Neo bruker (for eksempel KS_FIKS): ${JSON.stringify(o?.type)}`);
       if (typer.has(o?.type)) feil(`${hvor} står to ganger`);
       typer.add(o?.type);
-      const ukjent = bare(o, ["type", "klienter", "verdier", "hemmeligheter", "oppskrift", ...(slag === "postbokser" ? ["integrasjon"] : [])]);
-      if (ukjent.length) feil(`${hvor} har ${ukjent.join(", ")}. En oppføring har type, klienter, verdier, hemmeligheter og oppskrift${slag === "postbokser" ? ", og integrasjon" : ""}`);
+      const ukjent = bare(o, ["type", "klienter", "verdier", "hemmeligheter", "evner", "oppskrift", ...(slag === "postbokser" ? ["integrasjon"] : [])]);
+      if (ukjent.length) feil(`${hvor} har ${ukjent.join(", ")}. En oppføring har type, klienter, verdier, hemmeligheter, evner og oppskrift${slag === "postbokser" ? ", og integrasjon" : ""}`);
+      // En evne integrasjonen må være klar for, utover «klar til bruk»: stegene i en flyt som bruker den, og hva som
+      // leses i Neo.
+      if (slag === "integrasjoner" && o?.evner === undefined) feil(`${hvor}: evner mangler: evnene integrasjonen må være klar for utover «klar til bruk», eller [] når den ikke har noen. Feltet står uttrykkelig, så forvaltning ikke leser et manifest uten feltet som «ingen»`);
+      if (o?.evner !== undefined) {
+        const evner = Array.isArray(o.evner) ? o.evner : null;
+        const ok = (e) => e && typeof e === "object" && !Array.isArray(e) && !bare(e, ["id", "navn", "steg", "doc"]).length && /^[a-z][a-z0-9_]*$/.test(String(e.id ?? "")) && typeof e.navn === "string" && e.navn.trim() && strenger(e.steg) && e.steg.length && e.steg.every((s) => /^[A-Z][A-Za-z0-9]*$/.test(s)) && typeof e.doc === "string" && e.doc.trim();
+        if (!evner || !evner.every(ok)) feil(`${hvor}: evner er en liste med { id, navn, steg, doc }: id-en Neo har på evnen (for eksempel send_correspondence), navnet, stegtypene i en flyt som bruker den, slik Neo skriver dem i fila (data.type), og hva som leses i Neo for å se at den er klar`);
+        else if (new Set(evner.map((e) => e.id)).size !== evner.length) feil(`${hvor}: en evne står to ganger`);
+      }
       if (!OPPSKRIFT.test(String(o?.oppskrift ?? ""))) feil(`${hvor}: oppskrift mangler: hvor stegene står, som docs/<fil>.md#<overskrift>`);
       if (slag === "integrasjoner" && !Array.isArray(o?.klienter)) feil(`${hvor}: klienter mangler. En integrasjon lister klientene den logger inn med, slik Neo har dem: [{ rolle, auth, utstedere }]. Lista er tom bare når Neo ikke har en klient for typen`);
       if (slag === "postbokser" && o?.integrasjon !== undefined && !(m.integrasjoner ?? []).some((i) => i.type === o.integrasjon)) feil(`${hvor}: integrasjon er «${o.integrasjon}», som ikke er en type under integrasjoner i samme manifest. Det er typen integrasjon postboksen kobles til gjennom`);
@@ -300,6 +322,21 @@ export function checkModell(root, manifester = manifestene(root)) {
       if (har.length > 1) feil(kf(har[1]), `${slag}: ${t} står i flere plugins (${har.join(", ")}). Én type har én plugin`);
       if (har.length && t in unntak) feil(TYPER, `${slag}: ${t} har en plugin (${har[0]}), og står likevel som unntak. Ta den bort fra unntakene`);
       if (!har.length && !(t in unntak)) feil(TYPER, `${slag}: ${t} er en type i Neo uten plugin. Legg typen inn i manifestet til systemet den hører til (${MANIFEST}), med stegene i oppskriften, eller før den under udekket med en grunn. Se «Et nytt system, en ny utsteder, en ny type» i README.md`);
+    }
+    // Stegene en evne nevner, er steg Neo har, og de kaller med typen evnen står på. En skrivefeil ga ellers stille
+    // grønt.
+    if (slag === "integrasjoner") {
+      const steg = liste.steg?.integrasjon;
+      if (!steg || typeof steg !== "object" || Array.isArray(steg)) feil(TYPER, "steg.integrasjon mangler: stegtypene i en flyt som kaller med en integrasjon, med typen (NODE_CONNECTOR i Neo)");
+      else {
+        for (const [navn, t] of Object.entries(steg)) if (!l.typer.includes(t)) feil(TYPER, `steg.integrasjon: ${navn} kaller med ${t}, som ikke er en type i lista`);
+        for (const [p, m] of systemer) for (const o of Array.isArray(m[slag]) ? m[slag] : []) for (const e of Array.isArray(o.evner) ? o.evner : []) for (const st of Array.isArray(e?.steg) ? e.steg : []) {
+          if (!(st in steg)) feil(kf(p), `${slag}: ${o.type}, evnen ${e.id}: ${st} er ikke et steg i Neo som kaller med en integrasjon (${TYPER}, steg.integrasjon). Bruk navnet slik Neo skriver det i fila (data.type)`);
+          else if (steg[st] !== o.type) feil(kf(p), `${slag}: ${o.type}, evnen ${e.id}: steget ${st} kaller med ${steg[st]}, ikke ${o.type}. Evnen står på typen steget kaller med`);
+        }
+      }
+      const kart = liste.steg?.kartkilde;
+      if (!kart || typeof kart !== "object" || Array.isArray(kart) || Object.values(kart).some((v) => typeof v !== "string" || !v.trim())) feil(TYPER, "steg.kartkilde mangler: stegtypene som slår opp i én kartkilde, med feltet i inputs som bærer nøkkelen");
     }
     for (const [p, m] of systemer) for (const o of Array.isArray(m[slag]) ? m[slag] : []) if (!l.typer.includes(o.type)) feil(kf(p), `${slag}: ${o.type} er ikke en type i Neo (${TYPER}). Bruk navnet Neo har, eller legg typen inn i lista når Neo har fått den`);
   }
@@ -586,7 +623,7 @@ export function run(root) {
       const at = `plugins/${i.plugin}/scripts/lib/${i.mod}`;
       if (i.missing) f.push({ check: "config", file: `plugins/${i.plugin}`, message: `Importerer lib/${i.mod}, som ikke finnes i shared/` });
       else if (i.unused) f.push({ check: "config", file: at, message: "Ingen skript eller skill i pluginen bruker den. Kjør node scripts/sync-shared.mjs" });
-      else if (!i.same) f.push({ check: "config", file: at, message: `Ikke lik shared/${i.mod}. Kjør node scripts/sync-shared.mjs` });
+      else if (!i.same) f.push({ check: "config", file: at, message: `Ikke lik ${i.mod === "neo-typer.json" ? "" : "shared/"}${i.mod}. Kjør node scripts/sync-shared.mjs` });
     }
   }
   f.push(...checkMalenJson(root));

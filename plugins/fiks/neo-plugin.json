@@ -2,6 +2,10 @@
   "format": 1,
   "plugin": "fiks",
   "system": "KS Fiks",
+  "identiteter": [
+    "fiks-forvaltning",
+    "altinn"
+  ],
   "utsteder": {
     "navn": "KS Fiks",
     "neo": [
@@ -69,6 +73,7 @@
           "doc": "Rollen i Fiks register som gir hjemmel og bestemmer hvilke opplysninger oppslaget får"
         }
       ],
+      "evner": [],
       "oppskrift": "docs/fiks.md#svarut-og-fiks-folkeregister"
     },
     {
@@ -101,6 +106,7 @@
           ]
         }
       ],
+      "evner": [],
       "oppskrift": "docs/fiks.md#svarinn"
     }
   ],

@@ -39,6 +39,11 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
   lesing.
 - `tilstand.mjs` holder filene i `oppsett/` mot filene Neo skriver for sandkassen, og sier om repoet er nytt, om
   sandkassen må bygges opp igjen fra repoet, eller om arbeidet fortsetter. Bare lesing; `start` velger vei med den.
+  Den lister også de åpne PR-ene som endrer `oppsett/`, så versjonen velges før planen.
+- `klar.mjs` sier om sandkassen er klar for innsending: det filene i `oppsett/` peker på (integrasjonene, strømmene,
+  kartkildene, evnene, flytene, veiviserne og stegene på kravene), holdt mot sandkassen, med ett neste steg. Det
+  maskinklienten ikke kan lese, står som «kan ikke leses» til et bevis dekker det. Bare lesing; exit 0 bare når alt er
+  grønt.
 - `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og godkjenneren
   i `kunde.yaml`. Bare lesing.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som

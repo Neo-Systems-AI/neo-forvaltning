@@ -2,6 +2,9 @@
   "format": 1,
   "plugin": "esignering",
   "system": "eSignering",
+  "identiteter": [
+    "altinn"
+  ],
   "integrasjoner": [
     {
       "type": "ESIGNERING",
@@ -19,6 +22,7 @@
           "doc": "Miljøet hos Posten signering: test eller produksjon"
         }
       ],
+      "evner": [],
       "oppskrift": "docs/esignering.md#oppgavene"
     }
   ]

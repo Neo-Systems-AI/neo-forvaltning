@@ -162,7 +162,10 @@ oppdateres.
 1. Legg typen inn i [`neo-typer.json`](./neo-typer.json), under slaget, med navnet Neo har.
 2. Legg en oppføring i manifestet til systemet (`plugins/<system>/neo-plugin.json`): `type`, `klienter` (hver med
    `rolle`, `auth`, `utstedere` og scopene, verdiene og hemmelighetene den bærer), `verdier`, `hemmeligheter` og
-   `oppskrift`.
+   `oppskrift`. En integrasjon har også `evner`, uttrykkelig: det den må være klar for utover «klar til bruk», hver
+   med `id` slik Neo har den, `navn`, `steg` (stegtypene i en flyt som bruker evnen, slik de står under `steg` i
+   `neo-typer.json`) og `doc` (hva som leses i Neo for å se at den er klar). Har den ingen, står `evner: []`.
+   `klar.mjs` i `forvaltning` lister evnene flytene bruker.
 3. Skriv stegene i oppskriften (`plugins/<system>/docs/`), under overskriften `oppskrift` viser til.
 4. Bump pluginen.
 
@@ -170,7 +173,10 @@ oppdateres.
 
 1. `plugins/<system>/.claude-plugin/plugin.json`, og oppføringen i `.claude-plugin/marketplace.json`.
 2. `plugins/<system>/neo-plugin.json`: `format`, `plugin`, `system` (navnet på den eksterne parten), og typene som over.
-   Utsteder systemet klienter selv, har manifestet også `utsteder`.
+   Utsteder systemet klienter selv, har manifestet også `utsteder`. Systemene stegene i oppskriften logger inn i, står
+   i `identiteter`, slik personaene navngir dem; ett av flere skrives som en liste i lista. Feltet står uttrykkelig:
+   `identiteter: []` når ingen steg logger inn. Oversikten over integrasjonene sier før et steg starter om en persona
+   med identiteten mangler.
 3. `plugins/<system>/docs/<system>.md`, med formen oppskriftene har: «Hvem gjør hva», «Tilgangen» med tabellen
    (Tilgangen, Sjekken, Mangler den), stegene som `###` med **Hvem**, **Leser tilbake**, **Ferdig når** og
    **Verifiseres** med kanalen, så «Verdiene», «I Neo» og «Slik prøves det».
@@ -184,6 +190,9 @@ en plugin som over, med `utsteder` i manifestet i stedet for `system`: `navn`, `
 `oppskrift` (stegene for å lage en klient der), verdiene og hemmelighetene for klientene, og `klienter` når klientene
 står med navn i utstederens del av config-fila. Systemene som kan bruke den, nevner den i `utstedere` på klienten.
 Ingen annen plugin endres.
+
+**Et nytt steg i Neo** som kaller med en integrasjon, eller som slår opp i en kartkilde: legg det inn under `steg` i
+`neo-typer.json`, og kjør `node scripts/sync-shared.mjs`. `klar.mjs` i `forvaltning` leser kopien i pluginen.
 
 **Sjekken fanger det som mangler.** `node scripts/check.mjs` er rød når en type eller en utsteder i `neo-typer.json`
 ikke har en plugin, når et manifest har en type, en rolle, en autentisering eller en utsteder Neo ikke har, når en

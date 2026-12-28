@@ -144,3 +144,67 @@ test("CLI: gh kalles alltid med verten til repoets origin", () => {
   assert.throws(() => hvemMain([], { log: () => {}, cwd: root, cmd: (name) => { if (name === "git") return "https://github.com/kunde/oppsett.git"; throw Object.assign(new Error("x"), { stderr: "HTTP 401: Bad credentials" }); } }), /gh svarte ikke for github\.com: HTTP 401: Bad credentials\. Logg inn med gh auth login --hostname github\.com/);
   rmSync(root, { recursive: true });
 });
+
+test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina, og økta velger før planen", async () => {
+  const { lesPrs, origin, versjonene, visVersjonene } = await import("./tilstand.mjs");
+  assert.deepEqual(origin("git@github.com:eier/repo.git"), { vert: "github.com", repo: "eier/repo" });
+  assert.deepEqual(origin("https://ghe.example.no/eier/repo"), { vert: "ghe.example.no", repo: "eier/repo" });
+  assert.equal(origin("repo"), null);
+
+  const prs = [
+    { number: 7, title: "Rydder README", head: "rydd", url: "https://github.com/eier/repo/pull/7", filer: ["README.md"] },
+    { number: 5, title: "Ny runde", head: "parkering/runde-2", url: "https://github.com/eier/repo/pull/5", filer: ["oppsett/workflows/inntak.yaml", "oppsett/case-types/parkering.yaml", "losninger/parkering/krav/forlop.md"] },
+  ];
+  const v = versjonene({ prs, grein: "main" });
+  assert.deepEqual(v.prs.map((p) => [p.number, p.head, p.filer, p.her]), [[5, "parkering/runde-2", ["oppsett/case-types/parkering.yaml", "oppsett/workflows/inntak.yaml"], false]], "bare PR-ene som endrer oppsett/");
+  const ut = visVersjonene(v).join("\n");
+  assert.match(ut, /Åpne PR-er som endrer oppsett\/:\n   - #5 «Ny runde», greina parkering\/runde-2: 2 filer i oppsett\/ \(oppsett\/case-types\/parkering\.yaml, oppsett\/workflows\/inntak\.yaml\)\. https:\/\/github\.com\/eier\/repo\/pull\/5\nVelg versjonen av oppsettet før planen: greina du står på \(main\), eller greina til en av PR-ene\./);
+  assert.match(visVersjonene(versjonene({ prs, grein: "parkering/runde-2" })).join("\n"), /greina parkering\/runde-2 \(den du står på\).*\nDu står på greina til #5: det er den versjonen planen bygger\./);
+  assert.deepEqual(visVersjonene(versjonene({ prs: [prs[0]], grein: "main" })), [], "ingen PR endrer oppsettet: ingen rad");
+  // En PR fra en fork kan ha samme greinnavn: den er ikke greina økta står på. Og løs HEAD er ikke en grein.
+  const fork = versjonene({ prs: [{ ...prs[1], repo: "annen/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" });
+  assert.deepEqual([fork.prs[0].her, fork.prs[0].fork], [false, "annen/repo"]);
+  assert.match(visVersjonene(fork).join("\n"), /greina parkering\/runde-2 i forken annen\/repo: 2 filer.*\nVelg versjonen av oppsettet før planen: greina du står på \(parkering\/runde-2\)/);
+  assert.equal(versjonene({ prs: [{ ...prs[1], repo: "eier/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" }).prs[0].her, true, "samme repo, uansett store og små bokstaver");
+  assert.match(visVersjonene(versjonene({ prs, grein: null })).join("\n"), /Velg versjonen av oppsettet før planen: commiten du står på \(økta står ikke på en grein\), eller greina til en av PR-ene/);
+  assert.deepEqual(versjonene({ prs: [{ ...prs[1], filer: ["oppsettet/x.yaml"] }] }).prs, [], "en annen mappe som begynner likt, er ikke oppsettet");
+  const ulest = versjonene({ feil: "gh: command not found" });
+  assert.equal(ulest.lest, false);
+  assert.match(visVersjonene(ulest).join("\n"), /Åpne PR-er som endrer oppsett\/: ikke lest \(gh: command not found\)\. Se etter dem selv før planen/);
+
+  // gh kalles med verten til origin, og filene leses per PR.
+  const kall = [];
+  const cmd = (name, args) => {
+    kall.push([name, ...args].join(" "));
+    if (name === "git") return "https://ghe.example.no/eier/repo.git";
+    return args[4].includes("/files") ? "oppsett/workflows/inntak.yaml\nREADME.md" : JSON.stringify({ number: 5, title: "Ny runde", head: "runde-2", repo: "eier/repo", url: "u" });
+  };
+  assert.deepEqual(lesPrs("/repo", { cmd }), [{ number: 5, title: "Ny runde", head: "runde-2", repo: "eier/repo", url: "u", filer: ["oppsett/workflows/inntak.yaml", "README.md"] }]);
+  assert.ok(kall.slice(1).every((k) => k.startsWith("gh api --hostname ghe.example.no --paginate repos/eier/repo/pulls")), kall.join("\n"));
+
+  // Skriptet sier det når gh ikke svarer, og tilstanden leses likevel.
+  const root = repo({ ".claude/neo.config.json": CONFIG, "oppsett/workflows/inntak.yaml": FLYT });
+  const api = { get: async (p) => (p === "/api/config/export" ? { ok: true, files: [{ path: "workflows/inntak.yaml" }] } : { integrations: [], mailboxes: [] }) };
+  const cwd = process.cwd();
+  process.chdir(root);
+  try {
+    const linjer = [];
+    const kode = await tilstandMain([], { log: (l) => linjer.push(l), probe: { api, prs: () => { throw new Error("gh svarte ikke"); } } });
+    assert.equal(kode, 0);
+    assert.match(linjer.join("\n"), /Tilstand: fortsett\.[\s\S]*Åpne PR-er som endrer oppsett\/: ikke lest \(gh svarte ikke\)/);
+    linjer.length = 0;
+    await tilstandMain(["--json"], { log: (l) => linjer.push(l), probe: { api, prs: () => prs } });
+    assert.deepEqual(JSON.parse(linjer.join("\n")).versjoner.prs.map((p) => p.number), [5]);
+    // Greina leses som en grein, ikke som «HEAD»: uten en grein feiler kommandoen, og økta står på en commit.
+    linjer.length = 0;
+    const git = (name, args) => {
+      if (args.includes("symbolic-ref")) throw new Error("fatal: ref HEAD is not a symbolic ref");
+      return "https://github.com/eier/repo.git";
+    };
+    await tilstandMain(["--json"], { log: (l) => linjer.push(l), probe: { api, cmd: git, prs: () => [{ ...prs[1], head: "HEAD", repo: "eier/repo" }] } });
+    assert.deepEqual([JSON.parse(linjer.join("\n")).versjoner.grein, JSON.parse(linjer.join("\n")).versjoner.prs[0].her], [null, false]);
+  } finally {
+    process.chdir(cwd);
+    rmSync(root, { recursive: true });
+  }
+});

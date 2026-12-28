@@ -297,6 +297,24 @@ export function iMiljo(fields, env) {
 // Et steg som er ferdig i miljøet, eller som ikke gjelder der, holder ikke noe annet tilbake.
 export const unnagjort = (status) => status === "ferdig" || status === GJELDER_IKKE;
 
+// Statusen og beviset per miljø på et steg (`miljo: { <miljø>: { status, bevis } }`), slik oppgavene hos kunden og
+// stegene på kravene har dem. Gir meldingene uten id-en foran: { text, warn }.
+export function checkMiljo(miljo, miljoer = MILJOER, { verifiser = VERIFISER } = {}) {
+  const out = [];
+  for (const [env, m] of Object.entries(miljo)) {
+    const hvor = `, miljo.${env}`;
+    if (!miljoer.includes(env)) out.push({ text: `: ${env} er ikke et miljø i Neo (${miljoer.join(", ")}). Rett navnet under miljo` });
+    if (!isMap(m)) {
+      out.push({ text: `${hvor} er et kart: { status, bevis }` });
+      continue;
+    }
+    if (!STATUS_I_MILJO.includes(m.status)) out.push({ text: `${hvor}: status må være ${STATUS_I_MILJO.join(", ")}. Sett den som gjelder` });
+    if (m.status === GJELDER_IKKE && !text(m.hvorfor)) out.push({ text: `${hvor}: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i ${env}` });
+    for (const b of checkBevis(m.bevis, m.status, { verifiser })) out.push({ ...(b.warn ? { warn: true } : {}), text: `${hvor}: ${b.text}` });
+  }
+  return out;
+}
+
 export function checkIntegrasjoner(root, envs = []) {
   const f = [];
   const miljoer = envs.length ? envs : MILJOER;
@@ -328,17 +346,7 @@ export function checkIntegrasjoner(root, envs = []) {
     } else if (!isMap(t.fields.miljo)) f.push({ ...at, message: `${t.id}: miljo er et kart per miljø i Neo: { sandkasse: { status: ferdig, bevis: { … } }, produksjon: { status: ikke-startet } }` });
     else {
       for (const k of ["status", "bevis"]) if (t.fields[k] !== undefined) f.push({ ...at, message: `${t.id}: ${k} står både på steget og under miljo. Flytt ${k} under miljøet det gjelder (miljo.<miljø>.${k}), og ta det bort fra steget` });
-      for (const [env, m] of Object.entries(t.fields.miljo)) {
-        const hvor = `, miljo.${env}`;
-        if (!miljoer.includes(env)) f.push({ ...at, message: `${t.id}: ${env} er ikke et miljø i Neo (${miljoer.join(", ")}). Rett navnet under miljo` });
-        if (!isMap(m)) {
-          f.push({ ...at, message: `${t.id}${hvor} er et kart: { status, bevis }` });
-          continue;
-        }
-        if (!STATUS_I_MILJO.includes(m.status)) f.push({ ...at, message: `${t.id}${hvor}: status må være ${STATUS_I_MILJO.join(", ")}. Sett den som gjelder` });
-        if (m.status === GJELDER_IKKE && !text(m.hvorfor)) f.push({ ...at, message: `${t.id}${hvor}: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i ${env}` });
-        bevis(m.bevis, m.status, hvor);
-      }
+      for (const m of checkMiljo(t.fields.miljo, miljoer)) f.push({ ...at, ...(m.warn ? { level: "warn" } : {}), message: `${t.id}${m.text}` });
     }
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gjør det` });
     if (t.fields.gjor == null) f.push({ ...at, level: "warn", message: `${t.id}: gjor mangler. Sett gjor: agent eller gjor: menneske; lista hos kunden viser bare menneskestegene` });
@@ -351,10 +359,23 @@ export function checkIntegrasjoner(root, envs = []) {
 
 // Beviset på en oppgave hos kunden: når den ble verifisert, hvordan, og hva som ble sjekket. En oppgave står ikke som
 // ferdig uten det; et steg som ikke kan verifiseres, sier det med hvordan: kan-ikke.
-export function checkBevis(bevis, status) {
+// Nøklene klar.mjs i pluginen forvaltning gir radene sine: `<slag>:<navn>`. `malt` er det skriptet måler selv,
+// `ulest` det maskinklienten ikke kan lese i Neo, der et bevis står inn (`dekker`). `avtrykk` er dem som gjelder en
+// fil: nøkkelen i beviset slutter med fingeravtrykket av fila, så beviset ikke gjelder etter at fila er endret.
+export const RADER = { malt: ["integrasjon", "strom", "flyt"], ulest: ["kartkilde", "kartkilder", "evne", "veiviser"], avtrykk: ["kartkilder", "veiviser"] };
+const AVTRYKK = /@[0-9a-f]{12}$/;
+const slaget = (v) => (typeof v === "string" ? /^([a-z]+):\S/.exec(v)?.[1] : undefined);
+// En nøkkel et bevis dekker: et av slagene maskinklienten ikke kan lese, med fingeravtrykket der nøkkelen gjelder en
+// fil.
+export const dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v) === RADER.avtrykk.includes(slaget(v));
+// En nøkkel et steg kan følge: en rad klar.mjs har, uten fingeravtrykk.
+export const folgerNokkel = (v) => [...RADER.malt, ...RADER.ulest].includes(slaget(v)) && !AVTRYKK.test(v);
+const VERIFISER = "Verifiser steget slik oppskriften sier";
+
+export function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   const out = [];
   if (bevis == null) {
-    if (status === "ferdig") out.push({ warn: true, text: "ferdig uten bevis. Verifiser steget slik oppskriften sier, og før bevis: { dato, hvordan, hva }" });
+    if (status === "ferdig") out.push({ warn: true, text: `ferdig uten bevis. ${verifiser}, og før bevis: { dato, hvordan, hva }` });
     return out;
   }
   if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: ÅÅÅÅ-MM-DD, hvordan, hva }" }];
@@ -362,6 +383,10 @@ export function checkBevis(bevis, status) {
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan må være ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
   if (bevis.verdier !== undefined && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
+  if (bevis.dekker !== undefined) {
+    const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
+    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik klar.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
+  }
   return out;
 }
 
