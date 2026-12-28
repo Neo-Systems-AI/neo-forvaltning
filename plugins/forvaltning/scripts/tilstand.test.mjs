@@ -52,7 +52,7 @@ test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: in
   assert.match(ut, /\n2\. Plan og gjennomføring av oppsett\/.*\n3\. Det som gjøres i Neo-UI/);
   assert.match(visTilstand(tilstanden({ repo: filer, neo: [], losninger: ["parkering"] })), /1\. Integrasjonene: ingen fil i oppsett\/ bruker en integrasjon eller en postboks/);
   const ny = visTilstand(tilstanden({ repo: [], neo: STANDARD, losninger: [] }));
-  assert.match(ny, /Repoet: 0 filer i oppsett\/, og ingen løsning\.\nSandkassen \(sandkasse\): 2 filer\.\n\nTilstand: ny\..*\n\nNeste: forklar det sandkassen har \(2 filer, i snapshotet\), og legg fram veivalget\./);
+  assert.match(ny, /Repoet: 0 filer i oppsett\/, og ingen løsning\.\nSandkassen \(sandkasse\): 2 filer\.\n\nTilstand: ny\..*\n\nEtableringen: repoet har ingenting sandkassen skal ha ennå, så den merges når trappa er grønn og intervjuet er ført[^\n]*Løsningen starter så på sin egen grein fra main\.\n\nNeste: forklar det sandkassen har \(2 filer, i snapshotet\), og legg fram veivalget\./);
   assert.doesNotMatch(ny, /ta snapshotet/, "snapshotet er tatt før tilstanden leses");
   const bak = visTilstand(tilstanden({ repo: filer, neo: ["case-types/parkering.yaml", ...STANDARD], losninger: ["parkering"], refs: [REF], environment: { integrations: [], mailboxes: [] } }));
   assert.match(bak, /Sandkassen \(sandkasse\): 3 filer, 1 av dem i oppsett\/\.\n\nTilstand: fortsett\. Sandkassen er bak repoet: den har 1 av 3 filer i oppsett\/, og mangler 2 \(workflows 2\)\. Det er løkka etter bygg, ikke en gjenoppbygging\.\n\nNeste: fortsett der arbeidet står: overleveringen i løsningens push\/, og åpne PR-er\. Planen \(\/forvaltning:plan\) viser det som mangler/);
@@ -173,15 +173,26 @@ test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina,
   assert.equal(versjonene({ prs: [{ ...prs[1], repo: "eier/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" }).prs[0].her, true, "samme repo, uansett store og små bokstaver");
   assert.match(visVersjonene(versjonene({ prs, grein: null })).join("\n"), /Velg versjonen av oppsettet før planen: commiten du står på \(økta står ikke på en grein\), eller greina til en av PR-ene/);
   assert.deepEqual(versjonene({ prs: [{ ...prs[1], filer: ["oppsettet/x.yaml"] }] }).prs, [], "en annen mappe som begynner likt, er ikke oppsettet");
-  // Etableringen: en åpen PR på greina etablering står der, også når den ikke endrer oppsett/, så økta fortsetter på den.
+  // Etableringen: en grein etablering eller etablering/<noe> står der, også når PR-en ikke endrer oppsett/, når greina
+  // ikke har en PR, og når PR-ene ikke kunne leses. Da fortsetter økta på den.
   const etab = { number: 9, title: "Etablering", head: "etablering", repo: "eier/repo", url: "https://github.com/eier/repo/pull/9", filer: ["integrasjoner/arkiv/hos-kunden.md"] };
-  const apen = versjonene({ prs: [prs[0], etab], grein: "main", repo: "eier/repo" });
-  assert.deepEqual([apen.prs, apen.etablering], [[], { number: 9, url: "https://github.com/eier/repo/pull/9", her: false }]);
-  assert.deepEqual(visVersjonene(apen), ["", "Etableringen er åpen: #9 på greina etablering. https://github.com/eier/repo/pull/9", "Fortsett på den greina: commit og push dit, og merge når sandkassen er etablert."]);
+  const apen = versjonene({ prs: [prs[0], etab], grein: "main", repo: "eier/repo", greiner: ["etablering"] });
+  assert.deepEqual([apen.prs, apen.etableringer], [[], [{ grein: "etablering", pr: { number: 9, url: "https://github.com/eier/repo/pull/9" }, her: false }]]);
+  assert.deepEqual(visVersjonene(apen), ["", "Etableringen er åpen: #9 på greina etablering. https://github.com/eier/repo/pull/9", "Fortsett på den greina (git switch etablering): commit og push dit. Når den merges, står i «Etableringen» i docs/oppsettet.md."]);
   const paa = visVersjonene(versjonene({ prs: [{ ...etab, filer: ["oppsett/tables/arkiv.yaml"] }], grein: "etablering", repo: "eier/repo" })).join("\n");
-  assert.match(paa, /^\nEtableringen er åpen: #9 på greina etablering \(den du står på\)\. [^\n]+\nFortsett på den greina[^\n]+\n\nÅpne PR-er som endrer oppsett\/:\n   - #9 «Etablering», greina etablering \(den du står på\): 1 fil i oppsett\/[^\n]+\nDu står på greina til #9/);
-  assert.equal(versjonene({ prs: [{ ...etab, repo: "annen/repo" }], grein: "main", repo: "eier/repo" }).etablering, null, "en fork sin grein er ikke etableringen");
-  assert.equal(versjonene({ prs, grein: "main" }).etablering, null);
+  assert.match(paa, /^\nEtableringen er åpen: #9 på greina etablering \(den du står på\)\. [^\n]+\nFortsett på den greina: commit og push dit\.[^\n]+\n\nÅpne PR-er som endrer oppsett\/:\n   - #9 «Etablering», greina etablering \(den du står på\): 1 fil i oppsett\/[^\n]+\nDu står på greina til #9/);
+  // Et navn under etablering/ er også etableringen, og en grein uten PR vises.
+  const under = versjonene({ prs: [{ ...etab, head: "etablering/runde-2" }], grein: "main", repo: "eier/repo", greiner: ["etablering/runde-2"] });
+  assert.deepEqual(under.etableringer.map((e) => [e.grein, e.pr?.number]), [["etablering/runde-2", 9]]);
+  assert.deepEqual(visVersjonene(versjonene({ prs: [], grein: "main", greiner: ["etablering/ny-kunde"] })), ["", "Etableringen er åpen: greina etablering/ny-kunde ligger på origin, uten en åpen PR. Åpne PR-en når du har pushet.", "Fortsett på den greina (git switch etablering/ny-kunde): commit og push dit. Når den merges, står i «Etableringen» i docs/oppsettet.md."]);
+  // gh svarer ikke: greina fra origin står der likevel.
+  assert.match(visVersjonene(versjonene({ feil: "gh svarte ikke", grein: "main", greiner: ["etablering"] })).join("\n"), /^\nEtableringen er åpen: greina etablering ligger på origin\. PR-ene er ikke lest\.\nFortsett på den greina \(git switch etablering\)[^\n]+\n\nÅpne PR-er som endrer oppsett\/: ikke lest/);
+  // Flere: alle vises, ingen avvises.
+  const to = visVersjonene(versjonene({ prs: [etab], grein: "main", repo: "eier/repo", greiner: ["etablering", "etablering-gammel", "etablering/x"].filter((g) => g !== "etablering-gammel").concat("etablering/y") })).join("\n");
+  assert.match(to, /#9 på greina etablering\. [^\n]+\nEtableringen er åpen: greina etablering\/x ligger på origin, uten en åpen PR[^\n]+\nEtableringen er åpen: greina etablering\/y [^\n]+\nDet skal bare være én åpen etablering\./);
+  assert.deepEqual(versjonene({ prs: [{ ...etab, repo: "annen/repo" }], grein: "main", repo: "eier/repo" }).etableringer, [], "en fork sin grein er ikke etableringen");
+  assert.deepEqual(versjonene({ prs: [{ ...etab, head: "etableringen" }, { ...etab, head: "x/etablering" }], grein: "main" }).etableringer, [], "bare etablering og etablering/<noe>");
+  assert.deepEqual(versjonene({ prs, grein: "main" }).etableringer, []);
   const ulest = versjonene({ feil: "gh: command not found" });
   assert.equal(ulest.lest, false);
   assert.match(visVersjonene(ulest).join("\n"), /Åpne PR-er som endrer oppsett\/: ikke lest \(gh: command not found\)\. Se etter dem selv før planen/);

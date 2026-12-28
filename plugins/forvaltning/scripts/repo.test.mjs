@@ -161,6 +161,55 @@ test("kunde.yaml fra malen, uten origin og uten kilder, er rødt med det som ret
   assert.match(by.kilder.neste, /Intervjuet er den første kilden/);
 });
 
+test("et repo med det gamle feltet godkjenner sendes til oppdateringen, ikke til intervjuet", async () => {
+  const gammelt = "type: kunde\nkunde: { navn: Oppdiktet kommune }\ngodkjenner: { navn: G, github: g }\nforvalter: { navn: F, github: f }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n";
+  const rad = (await trappa({ root: ferdig({ "kunde.yaml": gammelt }), probe: verden().probe })).find((x) => x.id === "repo").rader.find((r) => r.hva === "kunde.yaml er fylt ut");
+  assert.equal(rad.status, "rod");
+  assert.match(rad.verdi, /godkjenner|losningseier/);
+  assert.equal(rad.handling, "Repoet er på en eldre mal: /forvaltning:oppdater tar inn malen, og gir feltet det nye navnet");
+  // Et felt som bare mangler en verdi, er fortsatt intervjuets.
+  const tomt = (await trappa({ root: ferdig({ "kunde.yaml": "type: kunde\nkunde: { navn: Eksempel kommune }\nlosningseier: { navn: G }\nforvalter: { navn: F }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n" }), probe: verden().probe })).find((x) => x.id === "repo").rader.find((r) => r.hva === "kunde.yaml er fylt ut");
+  assert.equal(tomt.handling, "Intervjuet fyller ut kunde.yaml: /forvaltning:start");
+});
+
+test("en åpen etablering står i trappa før den er grønn: greina på origin, med eller uten PR", async () => {
+  const { etableringsgreinene, erEtablering } = await import("./check-setup.mjs");
+  assert.deepEqual(["etablering", "etablering/runde-2", "etableringen", "x/etablering", "etablering/", "main"].filter(erEtablering), ["etablering", "etablering/runde-2"]);
+  const A = "a".repeat(40);
+  const B = "b".repeat(40);
+  const C = "c".repeat(40);
+  // origin svarer: greinene derfra. En grein som alt er merget inn i main, er ikke åpen.
+  const git = ({ fjern = true, merget = [] } = {}) => (name, args) => {
+    if (args.includes("ls-remote")) return fjern ? { ok: true, out: `${A}\trefs/heads/etablering/ny-kunde\n${B}\trefs/heads/etablering/ferdig` } : { ok: false, out: "Could not resolve host" };
+    if (args.includes("for-each-ref")) return { ok: true, out: `${C} refs/remotes/origin/etablering\n${C} refs/remotes/origin/etablering-gammel` };
+    if (args.includes("merge-base")) return { ok: merget.includes(args[args.indexOf("--is-ancestor") + 1]), out: "" };
+    return { ok: true, out: "" };
+  };
+  assert.deepEqual(etableringsgreinene("/repo", git()), { fraOrigin: true, greiner: ["etablering/ferdig", "etablering/ny-kunde"] });
+  assert.deepEqual(etableringsgreinene("/repo", git({ merget: [B] })).greiner, ["etablering/ny-kunde"]);
+  // origin svarer ikke: det som sist ble hentet.
+  assert.deepEqual(etableringsgreinene("/repo", git({ fjern: false })), { fraOrigin: false, greiner: ["etablering"] });
+
+  // Trappa: raden er gul med greina å bytte til, også når kunde.yaml ikke er fylt ut ennå.
+  const v = verden();
+  const cmd = (name, args) => {
+    if (name === "git" && args.includes("ls-remote")) return { ok: true, out: `${A}\trefs/heads/etablering/ny-kunde` };
+    if (name === "git" && args.includes("merge-base")) return { ok: false, out: "" };
+    if (name === "git" && args.includes("symbolic-ref")) return { ok: true, out: "main" };
+    return v.probe.cmd(name, args);
+  };
+  const ny = ferdig({ "kunde.yaml": "type: kunde\nkunde: { navn: Eksempel kommune }\nlosningseier: { navn: G }\nforvalter: { navn: F }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n" });
+  const repoTrinn = (await trappa({ root: ny, probe: { ...v.probe, cmd } })).find((x) => x.id === "repo");
+  const rad = repoTrinn.rader.find((r) => r.hva.startsWith("Etableringen er åpen"));
+  assert.deepEqual([rad.hva, rad.status, rad.handling], ["Etableringen er åpen på greina etablering/ny-kunde", "gul", "Fortsett der: git switch etablering/ny-kunde"]);
+  assert.equal(repoTrinn.status, "rod", "trappa er ikke grønn ennå, og raden står der likevel");
+  // Står økta på greina, er raden grønn.
+  const paa = (await trappa({ root: ferdig(), probe: { ...v.probe, cmd: (n, a) => (n === "git" && a.includes("symbolic-ref") ? { ok: true, out: "etablering/ny-kunde" } : cmd(n, a)) } })).find((x) => x.id === "repo").rader.find((r) => r.hva === "Etableringen er åpen");
+  assert.deepEqual([paa.status, paa.verdi], ["ok", "du står på greina etablering/ny-kunde"]);
+  // Ingen grein: ingen rad.
+  assert.equal((await trappa({ root: ferdig(), probe: v.probe })).find((x) => x.id === "repo").rader.some((r) => r.hva.startsWith("Etableringen")), false);
+});
+
 test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avslår, er rødt", async () => {
   const mangler = await trappa({ root: ferdig(), probe: verden({ nokler: [] }).probe });
   const mk = mangler.find((x) => x.id === "maskinklient");

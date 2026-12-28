@@ -186,13 +186,21 @@ Det oppsettet skriver i repoet, er etableringen: `kunde.yaml`, config-fila, plug
 verdiene som leses tilbake fra systemene, personaene for oppsettet, kildene fra intervjuet, og bevisene i
 `hos-kunden.md`. Det går inn slik:
 
-1. **Se først etter en åpen etablering.** `tilstand.mjs` sier om etableringen er åpen, med nummeret og greina.
-   `gh pr list --head etablering --state open` viser det samme. Finnes en, fortsetter agenten på den greina.
-2. **Alt går på én grein,** `etablering`, fra `main`, med én åpen PR. Ikke én PR per verdi, og ikke én per økt. Agenten
-   committer og pusher etter hver verdi som er verifisert, så det som er gjort, ligger på GitHub.
-3. **Agenten merger én gang: når sandkassen er etablert** (`etablert.mjs` er grønn), og sjekken av repoet (`check` i
-   `.claude/method.json`) er grønn. En økt som stopper før det, lar PR-en stå åpen, med det som er pushet. Neste økt
-   finner den i steg 1 og fortsetter der.
+1. **Se først etter en åpen etablering.** Trappa (`check-setup.mjs`) viser den i trinn 3, også før trappa er grønn:
+   en grein på origin som heter `etablering` eller `etablering/<noe>`, med eller uten PR. `tilstand.mjs` viser det
+   samme, med nummeret på PR-en. Finnes en, bytter agenten til den greina (`git switch <greina>`) og fortsetter der.
+2. **Alt går på én grein,** `etablering` eller `etablering/<noe>`, fra `main`, med én åpen PR. Ikke én PR per verdi, og
+   ikke én per økt. Agenten committer og pusher etter hver verdi som er verifisert, så det som er gjort, ligger på
+   origin.
+3. **Agenten merger én gang.** Når, følger tilstanden `tilstand.mjs` sier:
+   - **Ny** (repoet har ingen løsning og ingen filer i `oppsett/`): når trappa er grønn og intervjuet er ført. Repoet
+     sier ikke at sandkassen skal ha noe ennå, så `etablert.mjs` har ingenting å måle og blir ikke grønn. Løsningen
+     starter etterpå på sin egen grein fra `main`.
+   - **Gjenoppbygging eller fortsett** (repoet har filer i `oppsett/`): når sandkassen er etablert (`etablert.mjs` er
+     grønn).
+
+   Sjekken av repoet (`check` i `.claude/method.json`) er grønn før merge. En økt som stopper før det, lar PR-en stå
+   åpen, med det som er pushet. Neste økt finner den i steg 1 og fortsetter der.
 4. **Etter merge er etableringen ferdig.** Det som endres senere, går som endringen det hører til, slik løkka sier.
 
 Til personen heter det fortsatt bare at endringene er lagret, også mens PR-en står åpen.
@@ -216,7 +224,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" ta-inn <sti> [<sti> …] [--erst
   sammenlignes ikke: nesten hver fil skiller seg i kommentarer, rekkefølge og standardverdier.
 - **Agenten velger hva som hører til oppsettet,** og skriptet kopierer. Det løsningene bruker, hører til.
   Standardoppsettet Neo gir hver org, og det andre har laget for noe annet, gjør det ikke.
-- **`ta-inn`** kopierer bare filene som er navngitt, fra snapshotet til samme sti i `oppsett/`. Finnes fila fra før,
+- **`ta-inn`** kopierer bare filene som er navngitt, fra snapshotet til samme sti i `oppsett/`. Det tar bare inn en
+  fil som er lik det sandkassen har nå, og stopper ellers: ta da snapshotet på nytt. Finnes fila fra før,
   sier skriptet hva som erstattes, og krever `--erstatt`: fila blir slik Neo skriver den, og kommentarene går tapt.
 - **Etterpå:** les filene, lag planen, og ta dem med i den samme endringen.
 

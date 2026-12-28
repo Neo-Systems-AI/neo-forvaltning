@@ -7,8 +7,9 @@
 //
 // En plugin kan ligge i flere versjoner på maskinen: en eldre i hurtiglageret, en for et annet repo, en for personen.
 // Mappene sier ikke hvilken som gjelder, og den siste i en sortert liste er ikke den nyeste (0.9.0 står etter 0.13.5).
-// Skriptet velger installasjonen som gjelder repoet det kjøres i: den som er installert for repoet (project, local)
-// går foran den som er installert for personen (user, managed). Står flere igjen, gjelder den nyeste versjonen.
+// Skriptet velger installasjonen som gjelder repoet det kjøres i, i rekkefølgen Claude Code selv bruker når den samme
+// pluginen står i flere scope: managed, så local, så project, så user (code.claude.com/docs/en/plugins/loading.md,
+// «Find where a plugin is enabled»). Står flere igjen i samme scope, gjelder den nyeste versjonen.
 // Agenten bruker stien herfra når den leser en skill, en oppskrift eller et skript i en annen plugin, eller i en plugin
 // som nettopp er installert eller oppdatert. Hver plugin som viser til en annen, har en kopi i scripts/lib/.
 //
@@ -50,6 +51,10 @@ export function installasjoner(liste, roots) {
   return (liste ?? []).filter((x) => String(x.id).endsWith(`@${MARKET}`) && (["user", "managed"].includes(x.scope) || (["project", "local"].includes(x.scope) && x.projectPath && her.has(ekte(x.projectPath)))));
 }
 
+// Rekkefølgen mellom scopene: det høyeste gjelder når pluginen står i flere. Et scope skriptet ikke kjenner, står sist.
+export const SCOPE = ["managed", "local", "project", "user"];
+export const rang = (x) => (SCOPE.includes(x.scope) ? SCOPE.indexOf(x.scope) : SCOPE.length);
+
 // Versjonene som tall, del for del: 0.13.5 er nyere enn 0.9.0. Positivt når a er nyere enn b.
 const nyere = (a, b) => {
   const [x, y] = [a, b].map((v) => String(v ?? "").split(".").map((n) => Number.parseInt(n, 10) || 0));
@@ -65,13 +70,12 @@ const nyere = (a, b) => {
  * - `finnes`: om en mappe finnes (for testene).
  */
 export function installasjonen({ liste, plugin, roots, finnes = existsSync }) {
-  const rang = (x) => (["project", "local"].includes(x.scope) ? 0 : 1);
   const mine = installasjoner(liste, roots)
     .filter((x) => x.id === `${plugin}@${MARKET}` && x.enabled !== false && typeof x.installPath === "string")
     .sort((a, b) => rang(a) - rang(b) || nyere(b.version, a.version));
   if (!mine.length) return { feil: `${plugin}@${MARKET} er ikke installert for dette repoet. Installer den med «claude plugin install ${plugin}@${MARKET} --scope project», og kjør på nytt` };
   const x = mine[0];
-  if (!finnes(x.installPath)) return { feil: `${plugin}@${MARKET} ${x.version} står i installasjonslista, men mappa ${x.installPath} finnes ikke. Installer pluginen på nytt («claude plugin install ${plugin}@${MARKET} --scope ${rang(x) ? "user" : "project"}»)` };
+  if (!finnes(x.installPath)) return { feil: `${plugin}@${MARKET} ${x.version} står i installasjonslista, men mappa ${x.installPath} finnes ikke. Installer pluginen på nytt («claude plugin install ${plugin}@${MARKET} --scope ${["user", "project", "local"].includes(x.scope) ? x.scope : "project"}»)` };
   return { plugin, versjon: x.version, scope: x.scope, sti: x.installPath, andre: mine.slice(1).map((y) => ({ versjon: y.version, scope: y.scope })) };
 }
 

@@ -26,6 +26,13 @@ test("installasjonen som gjelder repoet, ikke den siste mappa i en sortert liste
   assert.deepEqual([finn("forvaltning").versjon, finn("forvaltning").andre], ["0.13.0", [{ versjon: "0.9.0", scope: "user" }]]);
   // Et worktree: pluginen står på hovedrepoet.
   assert.equal(installasjonen({ liste: LISTE, plugin: "solution", roots: ["/hjem/kode/kunderepo-wt", REPO], finnes: () => true }).versjon, "0.13.5");
+  // Samme plugin i flere scope: local går foran project, project foran user, og managed foran alle.
+  const flere = [inst("data", "0.5.0", "user"), inst("data", "0.6.0", "project", REPO), inst("data", "0.5.9", "local", REPO)];
+  const valgt = (l) => installasjonen({ liste: l, plugin: "data", roots: [REPO], finnes: () => true });
+  assert.deepEqual([valgt(flere).scope, valgt(flere).versjon, valgt(flere).andre], ["local", "0.5.9", [{ versjon: "0.6.0", scope: "project" }, { versjon: "0.5.0", scope: "user" }]]);
+  assert.equal(valgt([...flere].reverse()).scope, "local", "uansett rekkefølgen i lista");
+  assert.equal(valgt(flere.slice(0, 2)).scope, "project");
+  assert.equal(valgt([...flere, inst("data", "0.4.0", "managed")]).scope, "managed");
   // En installasjon som er slått av, gjelder ikke.
   assert.equal(installasjonen({ liste: [inst("solution", "0.14.0", "project", REPO, { enabled: false }), ...LISTE], plugin: "solution", roots: [REPO], finnes: () => true }).versjon, "0.13.5");
 });

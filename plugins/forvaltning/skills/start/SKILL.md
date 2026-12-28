@@ -14,7 +14,9 @@ kan kjøres igjen når som helst, og fortsetter der personen slapp.
 Hver gang start kjøres:
 
 1. **Les trappa** (`check-setup.mjs`), og gå til det laveste røde trinnet. Trappa sier om repoet er klart.
-2. **Finn ut hvem personen er** (`hvem.mjs`), og se etter en åpen etablering.
+2. **Finn ut hvem personen er** (`hvem.mjs`), og se etter en åpen etablering: trappa viser den i trinn 3 som
+   «Etableringen er åpen på greina …», også før trappa er grønn. Står den der, bytt til greina
+   (`git switch <greina>`) før du gjør noe annet, og fortsett der.
 3. **Gjør det røde trinnet,** og intervjuet som mangler.
 4. **Når trappa er grønn:** ta snapshotet, les tilstanden (`tilstand.mjs`), og si veien. Tilstanden er repoet holdt mot
    sandkassen.
@@ -154,8 +156,9 @@ repoet, sandkassen, maskinklienten, hvelvet.
 - **«Etablert»:** definisjonen av tilstanden. Sandkassen er etablert når `etablert.mjs` er grønn, og agenten går dit
   uten å spørre om lov for stegene den kan gjøre selv.
 - **«Etableringen»:** det oppsettet skriver, går på én grein med én åpen PR. Agenten committer og pusher underveis, og
-  merger én gang, når sandkassen er etablert. En økt som stopper før det, lar PR-en stå, og neste økt fortsetter på
-  den. Til personen heter det at endringene er lagret.
+  merger én gang. Når den merges, står bare der: det er ulikt for en ny kunde og for et repo som alt har et oppsett.
+  En økt som stopper før det, lar PR-en stå, og neste økt fortsetter på den. Til personen heter det at endringene er
+  lagret.
 - **«Det som er endret i Neo»:** `konfig.mjs forskjell` viser hva som skiller sandkassen fra `oppsett/`, og
   `konfig.mjs ta-inn <sti>` tar de navngitte filene inn fra snapshotet.
 
@@ -368,7 +371,8 @@ Når trappa er grønn, velger ikke agenten vei selv. Den leser tilstanden:
    endringen, ikke på greina. Sier raden at PR-ene ikke er lest, se etter dem selv (`gh pr list --state open`).
 3. **Si til personen hva du fant,** kort: hva sandkassen har, hva repoet har, og hvilken vei det gir.
 4. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Sier skriptet at etableringen er
-   åpen, bytt til greina `etablering` og fortsett der. Når PR-en med etableringen merges, står i `oppsettet.md`.
+   åpen, bytt til greina det nevner, og fortsett der. Når PR-en med etableringen merges, står i «Etableringen» i
+   `oppsettet.md`, for hver tilstand.
 
 | Tilstanden | Betyr | Veien |
 |---|---|---|
@@ -393,6 +397,9 @@ den er:
 
 De to første skriver landskapet i `felles/landskapet/`; den tredje går rett til løsningen. Hvor research på kunden
 (01) står i forhold til veivalget, står i løypa i README-en til `solution`.
+
+Når trappa er grønn og intervjuet er ført, merges etableringen, slik «Etableringen» i `oppsettet.md` sier for en ny
+kunde. Løsningen starter så på sin egen grein fra `main`.
 
 ### Sandkassen bygges opp igjen
 
@@ -463,8 +470,8 @@ det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når alt e
 5. **Sier første rad at repoet er på en eldre mal,** oppdater repoet før noe bevis føres. **Sier en rad at noe ikke
    kan avgjøres,** oppdater pluginen raden nevner.
 6. **Når skriptet er grønt,** skriv om testplanen, funnlista og overleveringen til løsningene det gjelder, i den
-   samme endringen, slik «Etableringen» i `oppsettet.md` viser til. Merge så PR-en med etableringen, én gang, og si på
-   én linje at sandkassen er etablert. Det sier ikke at løsningen er riktig: neste steg er testrunden, slik løypa i
+   samme endringen, slik «Etableringen» i `oppsettet.md` viser til. Merge så PR-en med etableringen, slik det
+   avsnittet sier, og si på én linje at sandkassen er etablert. Det sier ikke at løsningen er riktig: neste steg er testrunden, slik løypa i
    pluginen `solution` sier.
 
 ## Regler
@@ -478,4 +485,4 @@ det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når alt e
 - **Ingen research før veivalget,** og intet veivalg når repoet alt har en løsning.
 - **Velg versjonen av oppsettet før planen,** når en åpen PR endrer `oppsett/`.
 - **Gå til `etablert.mjs` er grønn.** Spør ikke om lov til å lagre, eller til et steg du kan gjøre selv.
-- **Én PR for etableringen.** Push underveis, og merge når sandkassen er etablert.
+- **Én PR for etableringen.** Push underveis, og merge når «Etableringen» i `oppsettet.md` sier det.

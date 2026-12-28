@@ -47,7 +47,8 @@ snapshotet er tatt:
 
    Skriptet lister det som bare finnes i sandkassen, det som bare finnes i `oppsett/`, og filene med ulikt innhold.
    Neos plan avgjør om innholdet er ulikt. Teksten i filene sammenlignes ikke, for nesten hver fil skiller seg i
-   kommentarer, rekkefølge og standardverdier. Exit 1 når `oppsett/` og sandkassen er ulike; det sandkassen har
+   kommentarer, rekkefølge og standardverdier. Sier det «ta snapshot først» på en fil, er snapshotet eldre enn
+   endringen i Neo. Exit 1 når `oppsett/` og sandkassen er ulike; det sandkassen har
    utenom `oppsett/`, gir ikke exit 1.
 2. Velg hva som hører til oppsettet. Det løsningene bruker, hører til. Standardoppsettet Neo gir hver org, og det
    som er laget for noe annet, gjør det ikke. Er du i tvil om en fil er kundens, spør med navnet på det den er i Neo.
@@ -57,8 +58,11 @@ snapshotet er tatt:
    node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" ta-inn <sti> [<sti> …]
    ```
 
-   Skriptet kopierer bare filene som er navngitt, fra snapshotet til samme sti i `oppsett/`. Det stopper uten å
-   skrive noe når snapshotet mangler en fil, eller en sti går ut av mappa. Finnes fila fra før i `oppsett/`, sier det
+   Skriptet kopierer bare filene som er navngitt, fra snapshotet til samme sti i `oppsett/`. Det leser sandkassen
+   først, og tar bare inn en fil som er lik det sandkassen har nå. Det sier når snapshotet er fra. Det stopper uten å
+   skrive noe når snapshotet er eldre enn sandkassen, når sandkassen ikke kan leses, når snapshotet mangler en fil,
+   eller når en sti går ut av mappa, gjennom en symlenke, eller har andre store og små bokstaver enn fila. Ta da
+   snapshotet på nytt. Finnes fila fra før i `oppsett/`, sier det
    hva som erstattes, og krever `--erstatt`: fila blir slik Neo skriver den, og kommentarene i den går tapt. Les
    derfor fila i `oppsett/` først, og legg kommentarene som skal stå, tilbake etterpå.
 4. Les filene som kom inn, lag planen (`/forvaltning:plan`), og ta dem med i den samme endringen. Planen skal si

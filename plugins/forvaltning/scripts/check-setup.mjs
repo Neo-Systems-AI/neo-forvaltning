@@ -188,6 +188,25 @@ export const INFO = "info";
 const LOYPA = ["forvaltning", "solution"];
 
 // Det skriptet spør verden om. Testene gir sine egne.
+// Greinene etableringen går på: `etablering`, eller `etablering/<noe>` («Etableringen» i docs/oppsettet.md).
+export const erEtablering = (grein) => /^etablering(\/[^\s]+)?$/.test(String(grein ?? ""));
+
+/**
+ * Etableringene som står åpne: greinene på origin som heter `etablering` eller `etablering/<noe>`, og som ikke alt er
+ * merget inn i main. Leser origin (`git ls-remote`); svarer ikke origin, brukes det som sist ble hentet. `cmd` er
+ * `(navn, args) => { ok, out }`. Bare lesing.
+ */
+export function etableringsgreinene(root, cmd) {
+  const treff = (r, re) => (r.ok ? r.out.split("\n").map((l) => re.exec(l.trim())).filter(Boolean) : []);
+  const fjern = cmd("git", ["-C", root, "ls-remote", "--heads", "origin", "etablering", "etablering/*"]);
+  const funnet = fjern.ok
+    ? treff(fjern, /^([0-9a-f]{40,})\s+refs\/heads\/(\S+)$/).map((m) => ({ sha: m[1], grein: m[2] }))
+    : treff(cmd("git", ["-C", root, "for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes/origin/etablering"]), /^([0-9a-f]{40,})\s+refs\/remotes\/origin\/(\S+)$/).map((m) => ({ sha: m[1], grein: m[2] }));
+  // En grein som alt er merget inn i main (med en merge-commit), er ikke åpen. Kan det ikke avgjøres, vises den.
+  const merget = (sha) => cmd("git", ["-C", root, "merge-base", "--is-ancestor", sha, "refs/remotes/origin/main"]).ok;
+  return { fraOrigin: fjern.ok, greiner: funnet.filter((x) => erEtablering(x.grein) && !merget(x.sha)).map((x) => x.grein).sort() };
+}
+
 export const PROBE = {
   cmd(name, args) {
     try {
@@ -329,10 +348,19 @@ export async function trappa({ root = null, probe = {} } = {}) {
   else {
     repo.push(row("Et git-repo", OK, { verdi: root }));
     repo.push(origin.ok ? row("origin", OK, { verdi: origin.out }) : row("origin", ROD, { handling: "git remote add origin <adressen til repoet>, og git push -u origin main" }));
+    // En åpen etablering vises her, før trappa er grønn: en ny økt står på main, og ser den ellers ikke.
+    if (origin.ok) {
+      const staar = p.cmd("git", ["-C", root, "symbolic-ref", "--quiet", "--short", "HEAD"]);
+      const her = staar.ok ? staar.out.trim() : null;
+      for (const g of etableringsgreinene(root, p.cmd).greiner)
+        repo.push(g === her ? row("Etableringen er åpen", OK, { verdi: `du står på greina ${g}` }) : row(`Etableringen er åpen på greina ${g}`, GUL, { handling: `Fortsett der: git switch ${g}` }));
+    }
     const kunde = existsSync(join(root, "kunde.yaml")) ? readKunde(root) : null;
     const navn = kunde?.data?.kunde?.navn;
     const feil = !kunde ? "mangler" : kunde.findings[0]?.message ?? (!navn || navn === "Eksempel kommune" ? "kunde.navn er ikke fylt ut" : null);
-    repo.push(feil ? row("kunde.yaml er fylt ut", ROD, { verdi: feil, handling: "Intervjuet fyller ut kunde.yaml: /forvaltning:start" }) : row("kunde.yaml er fylt ut", OK, { verdi: `${kunde.type}: ${navn}` }));
+    // Det gamle navnet på et felt er ikke noe intervjuet retter: malen tas inn, og feltet får det nye navnet.
+    const gammeltFelt = kunde?.data?.godkjenner !== undefined;
+    repo.push(feil ? row("kunde.yaml er fylt ut", ROD, { verdi: feil, handling: gammeltFelt ? "Repoet er på en eldre mal: /forvaltning:oppdater tar inn malen, og gir feltet det nye navnet" : "Intervjuet fyller ut kunde.yaml: /forvaltning:start" }) : row("kunde.yaml er fylt ut", OK, { verdi: `${kunde.type}: ${navn}` }));
     try {
       data = load(root).data;
       repo.push(row(CONFIG, OK));
