@@ -30,19 +30,26 @@ test("et tomt standardrepo uten felles/kilder er grønt", () => {
   rmSync(root, { recursive: true });
 });
 
-test("kunde.yaml: typen, kunden, godkjenneren, forvalteren og versjonene, og repo.yaml er blitt kunde.yaml", () => {
+test("kunde.yaml: typen, kunden, løsningseieren, forvalteren og versjonene, og repo.yaml er blitt kunde.yaml", () => {
   const root = repo({ ...GOOD(), "kunde.yaml": "type: kommune\nkunde: { navn: K }\nforvalter: { navn: \"\" }\n", "repo.yaml": "type: kunde\n" });
   assert.deepEqual(msgs(check(root), "kunde"), [
     "kunde.yaml: forvalter.navn er ikke fylt ut",
-    "kunde.yaml: godkjenner mangler. Legg det inn i kunde.yaml, slik malen viser",
+    "kunde.yaml: losningseier mangler. Legg det inn i kunde.yaml, slik malen viser",
     "kunde.yaml: type må være kunde eller standard. Sett type: kunde for én kommune eller virksomhet, type: standard for standardløsninger",
     "kunde.yaml: verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }",
   ]);
   assert.deepEqual(msgs(check(root), "repo"), ["repo.yaml: Fila heter kunde.yaml, med type (kunde eller standard). Gi den nytt navn til kunde.yaml, og legg til type"]);
   rmSync(root, { recursive: true });
-  const tom = repo({ ...GOOD(), "kunde.yaml": KUNDE().replace("godkjenner: { navn: G, github: g }", 'godkjenner: { navn: "", github: "" }') });
-  assert.deepEqual(msgs(check(tom), "kunde"), [], "en tom godkjenner er et gyldig valg, og gir ingen rad");
+  const tom = repo({ ...GOOD(), "kunde.yaml": KUNDE().replace("losningseier: { navn: G, github: g }", 'losningseier: { navn: "", github: "" }') });
+  assert.deepEqual(msgs(check(tom), "kunde"), [], "en tom løsningseier er et gyldig valg, og gir ingen rad");
   rmSync(tom, { recursive: true });
+  // Det gamle navnet på feltet godtas ikke.
+  const gammel = repo({ ...GOOD(), "kunde.yaml": KUNDE().replace("losningseier:", "godkjenner:") });
+  assert.deepEqual(msgs(check(gammel), "kunde"), [
+    "kunde.yaml: godkjenner heter losningseier: den som eier valgene om løsningene. Gi feltet det nye navnet, eller ta inn malen med /forvaltning:oppdater",
+    "kunde.yaml: losningseier mangler. Legg det inn i kunde.yaml, slik malen viser",
+  ]);
+  rmSync(gammel, { recursive: true });
 });
 
 test("strukturen: konfigen i oppsett/ i roten, mappene har navn, ikke tall, og det som ikke har en form, finnes ikke", () => {

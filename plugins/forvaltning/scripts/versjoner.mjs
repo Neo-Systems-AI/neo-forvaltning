@@ -4,10 +4,10 @@
 // Repoet:  `verktoy` i kunde.yaml (malen og forvaltning), og sjekken som er låst i .claude/method.json.
 // Pluginen: malen.json i pluginens mappe, med versjonen av malen og sjekken pluginen er laget for.
 // Pluginene: det `claude plugin list --json` gir, holdt mot markedsplassen; den som kaller, gir lista.
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { execFileSync } from "node:child_process";
-import { basename, dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installasjoner, MARKET, rotene } from "./lib/plugin-sti.mjs";
 
 export const MALEN_JSON = join(dirname(fileURLToPath(import.meta.url)), "..", "malen.json");
 
@@ -98,32 +98,9 @@ export function linje(a) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Pluginene: det `claude plugin list --json` gir, holdt mot markedsplassen og pluginene som er på i repoet.
 
-export const MARKET = "neo-forvaltning";
-
-const ekte = (p) => {
-  try {
-    return realpathSync(p);
-  } catch {
-    return p;
-  }
-};
-
-// Mappene som er repoet: roten, og hovedrepoet når roten er et worktree. En plugin installert i prosjektet står på
-// hovedrepoet, og gjelder i hvert worktree av det.
-export function rotene(root) {
-  const ut = [root];
-  try {
-    const felles = execFileSync("git", ["-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    if (basename(felles) === ".git") ut.push(dirname(felles));
-  } catch {}
-  return [...new Set(ut.map(ekte))];
-}
-
-// Installasjonene som gjelder repoet: for personen (user, managed), og for repoet (project, local).
-export function installasjoner(liste, roots) {
-  const her = new Set((Array.isArray(roots) ? roots : [roots]).map(ekte));
-  return (liste ?? []).filter((x) => String(x.id).endsWith(`@${MARKET}`) && (["user", "managed"].includes(x.scope) || (["project", "local"].includes(x.scope) && x.projectPath && her.has(ekte(x.projectPath)))));
-}
+// Markedsplassen, mappene som er repoet, og installasjonene som gjelder repoet, står i lib/plugin-sti.mjs, som også
+// gir stien til en plugin. Herfra går de videre til dem som leser versjonene.
+export { installasjoner, MARKET, rotene };
 
 // Funnene for pluginene, hvert med en type:
 //   bak              installasjonen er eldre enn markedsplassen

@@ -73,6 +73,13 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
 - **I Neo bruker agenten brukerens innlogging.** Brukeren logger inn i nettleseren til Claude med rollen testplanen
   sier. Har brukeren en annen rolle enn personaen (for eksempel administrator i stedet for saksbehandler), står det i
   nullpunktet, og punktene som prøver tilgangen, er ikke prøvd.
+- **Testbrukerne er et menneskesteg.** En sandkasse som er koblet til organisasjonen, har ingen egne medlemmer: de
+  speiles fra organisasjonen, med de samme rollene. Hver persona runden bruker i Neo, må derfor finnes som medlem i
+  organisasjonen med rollen personaen har, og være valgt inn i sandkassen. Det gjør en administrator i organisasjonen,
+  innlogget i Neo, i utvalget organisasjonen har for sandkassen, eller gjennom gruppa organisasjonen har valgt i Entra.
+  Agenten gjør det ikke med maskinklienten. Før runden ser agenten i medlemslista i sandkassen, med brukerens
+  innlogging, at hver persona står der med rollen. Mangler en, gir agenten administratoren navnet, e-posten og rollen
+  fra personaen, og punktene som bruker personaen, står i nullpunktet som ikke prøvd til det er gjort.
 - **Feltene som fylles ut på forhånd** (mobil og e-post fra kontaktregisteret) tømmes før agenten skriver.
 
 ## 5. Integrasjonene, stegene utenfor filene og menneskestegene
@@ -83,7 +90,9 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
   med brukerens innlogging, og tar snapshot etterpå.
 - **Sandkassen er etablert** før runden: `etablert.mjs` i pluginen `forvaltning` er grønn. Den måler alt repoet sier
   sandkassen skal ha: integrasjonene, strømmene, kartkildene, flytene, veiviserne og stegene på kravene. Definisjonen
-  står i «Etablert» i `docs/oppsettet.md` der. Etablert sier ikke at løsningen er riktig: det viser runden. Det
+  står i «Etablert» i `docs/oppsettet.md` der. Stien til skriptet gir
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/plugin-sti.mjs" forvaltning scripts/etablert.mjs`; let ikke etter den i
+  mappene selv. Etablert sier ikke at løsningen er riktig: det viser runden. Det
   skriptet lister, gjøres før runden starter, eller står i nullpunktet som ikke prøvd.
 - **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier. Hva et menneske gjør, står
   i README-en til `solution`, under «Løkka».

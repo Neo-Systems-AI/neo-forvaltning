@@ -266,6 +266,30 @@ test("en versjon uten tag: basen er den nærmeste taggen under, og det står hva
   assert.match(r.notater.join("\n"), /Pluginen er laget for malen 1\.2\.0, men den nyeste taggen i malen er v1\.1\.0/);
 });
 
+test("et felt i kunde.yaml som har fått nytt navn i malen, byttes hos kunden med verdiene den har", () => {
+  const fil = (felt, navn, github, mal, forv, kommentar) => `type: kunde\nkunde:\n  navn: "Eksempel kommune"\n\n# ${kommentar}\n${felt}:\n  navn: "${navn}"\n  github: "${github}"\n\n# Den som forvalter.\nforvalter:\n  navn: ""\n\nverktoy:\n  mal: "${mal}"\n  forvaltning: "${forv}"\n`;
+  const mal = lagMal();
+  const versjon = (v, forv, felt, kommentar) => {
+    skrivFiler(mal, { VERSION: `${v}\n`, "kunde.yaml": fil(felt, "", "", v, forv, kommentar) });
+    g(mal, "add", "-A");
+    g(mal, "commit", "-qm", `Malen ${v}`);
+    g(mal, "tag", `v${v}`);
+  };
+  versjon("1.2.0", "0.3.0", "godkjenner", "Den som godkjenner.");
+  versjon("1.3.0", "0.4.0", "losningseier", "Løsningseieren: den som eier valgene.");
+  const root = tmp();
+  // Kunden har fylt ut feltet. Linjene med verdiene står rett under linja malen endrer.
+  skrivFiler(root, { ...Object.fromEntries(Object.entries(V2).filter(([, t]) => t !== null)), VERSION: "1.2.0\n", "kunde.yaml": fil("godkjenner", "Kari Eier", "kari-eier", "1.2.0", "0.3.0", "Den som godkjenner.") });
+  const r = undersok({ root, mal, kilde: lagMal(), probe: { claude: () => [] } });
+  assert.equal(r.mal.feil, undefined, r.mal.feil);
+  const kunde = r.mal.endringer.find((e) => e.fil === "kunde.yaml");
+  assert.equal(kunde.handling, "slås sammen", "ingen konflikt");
+  assert.equal(kunde.tekst.toString(), fil("losningseier", "Kari Eier", "kari-eier", "1.3.0", "0.4.0", "Løsningseieren: den som eier valgene."), "navnet og kommentaren er malens, verdiene er kundens");
+  // Et repo som alt har det nye navnet, slås sammen som før.
+  skrivFiler(root, { "kunde.yaml": fil("losningseier", "Kari Eier", "kari-eier", "1.2.0", "0.3.0", "Den som godkjenner.") });
+  assert.doesNotMatch(undersok({ root, mal, kilde: lagMal(), probe: { claude: () => [] } }).mal.endringer.find((e) => e.fil === "kunde.yaml").tekst.toString(), /godkjenner:/);
+});
+
 test("filene står på ulike versjoner: hver fil har basen sin, og filene fra eldre versjoner kommer med", () => {
   const mal = lagMal();
   // 1.2.0 endrer bare README-en; repoet sier 1.1.0, men noen filer står igjen på 1.0.0.

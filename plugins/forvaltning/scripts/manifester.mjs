@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FORMAT, flat, get, klientene, oppforinger, repoRoot, SLAG } from "./lib/neo-config.mjs";
 import { installasjoner, MARKET, rotene } from "./versjoner.mjs";
+import { rang } from "./lib/plugin-sti.mjs";
 
 export { FORMAT, flat, klientene, oppforinger, SLAG };
 
@@ -41,10 +42,9 @@ export function markedsplassen(configDir = claudeDir()) {
 }
 
 // Mappene pluginene fra markedsplassen er installert i, for repoet (project, local) og for personen (user, managed):
-// { <plugin>: installPath }. Det som er installert for repoet, går foran.
+// { <plugin>: installPath }. Står pluginen i flere scope, gjelder rekkefølgen i lib/plugin-sti.mjs.
 export function installert(configDir = claudeDir(), roots = []) {
   const alle = Object.entries(json(join(configDir, "plugins", "installed_plugins.json"))?.plugins ?? {}).flatMap(([id, v]) => (Array.isArray(v) ? v : []).map((x) => ({ id, ...x })));
-  const rang = (x) => (["project", "local"].includes(x.scope) ? 0 : 1);
   const ut = {};
   for (const x of installasjoner(alle, roots).sort((a, b) => rang(a) - rang(b))) {
     const navn = x.id.split("@")[0];

@@ -144,8 +144,10 @@ Strømmene skriver Neo ikke som fil ennå. Til da er en strøm et steg i Neo-UI,
 ## Stegene, utstederen først, så systemet
 
 Oppskriften for hvert system og hver utsteder står i `docs/` i pluginen, og skriptet sier hvilken fil og overskrift
-som gjelder typene kunden bruker. Stien til pluginen gir `claude plugin list --json` (`installPath`); oppskriften
-leses som en fil derfra, også for en plugin som nettopp er installert. For hvert steg sier oppskriften hvem som gjør det, siden i test og
+som gjelder typene kunden bruker. Stien til fila gir
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/plugin-sti.mjs" <plugin> docs/<fil>`; oppskriften leses som en fil derfra,
+også for en plugin som nettopp er installert. Let ikke etter stien i mappene selv: en plugin ligger ofte i flere
+versjoner. For hvert steg sier oppskriften hvem som gjør det, siden i test og
 produksjon, hva som fylles ut og fra hvilken sti, hva som leses tilbake og til hvilken sti, «Ferdig når», og hvordan
 det verifiseres.
 

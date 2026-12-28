@@ -32,7 +32,7 @@ export const CONFIG = JSON.stringify({
     byEnv: { sandkasse: { mcpServer: "neo-sandkasse", url: "https://neo.test" }, produksjon: { mcpServer: "neo-produksjon", url: "https://neo.test" } },
   },
 });
-export const KUNDE = (type = "kunde") => `type: ${type}\nkunde: { navn: Eksempel kommune, organisasjonsnummer: "" }\ngodkjenner: { navn: G, github: g }\nforvalter: { navn: F, github: f }\nverktoy: { mal: "0.5.0", forvaltning: "0.3.0" }\n`;
+export const KUNDE = (type = "kunde") => `type: ${type}\nkunde: { navn: Eksempel kommune, organisasjonsnummer: "" }\nlosningseier: { navn: G, github: g }\nforvalter: { navn: F, github: f }\nverktoy: { mal: "0.5.0", forvaltning: "0.3.0" }\n`;
 export const krav = (id, blir = "") => `## ${id} Et krav\n\n\`\`\`yaml\nflyt: deterministisk\nhvorfor: Det står i kilden.\nkilde: [K1]\n${blir}\`\`\`\n`;
 export const LOSNING = (status = "utkast") => `formal: Behandle søknader om parkering\neier: Kunden\nstatus: ${status}\nintegrasjoner: []\nbygger-pa: egen\n`;
 export const REGISTER = "| Id | Hva | Lagret |\n|---|---|---|\n| K1 | Forskriften | [`filer/K1_forskriften.md`](filer/K1_forskriften.md) |\n";

@@ -17,6 +17,8 @@
 //                    den vanlige løkka etter bygg, og planen er neste steg
 //   ikke-lest        Neo svarte ikke med filene for sandkassen. Grunnen står, og ingen vei velges
 //
+// Skriptet sier også om etableringen er åpen: en grein `etablering` eller `etablering/<noe>` på origin, med eller
+// uten PR, så økta fortsetter på den. Trappa (check-setup.mjs) viser det samme, før tilstanden kan leses.
 // Skriptet leser også de åpne PR-ene som endrer filer under <oppsettDir>, med gh mot verten der repoets origin ligger.
 // Oppsettet på main er ikke alltid det som skal bygges: en åpen PR kan ha en nyere versjon, og økta velger versjon før
 // planen. Uten gh eller uten tilgang sier raden at PR-ene ikke er lest.
@@ -31,7 +33,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "./lib/neo-config.mjs";
 import { apiSettings, neoApi } from "./lib/neo-api.mjs";
-import { host } from "./check-setup.mjs";
+import { byttTil, etableringsgreinene, origin, ORIGIN_GRENSE } from "./check-setup.mjs";
 import { oppsettDir, refFinnes, refHva, refHvorfor, refsIn } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
 
@@ -73,12 +75,7 @@ export function tilstanden({ repo = [], neo = [], losninger = [], refs = [], env
   return { tilstand, ...(feil ? { feil } : {}), bak, repo: repo.length, neo: neo.length, losninger, mangler, bareINeo, integrasjoner, ...(environment?.feil ? { integrasjonerFeil: environment.feil } : {}) };
 }
 
-// Repoet på verten, lest av adressen til origin: { vert, repo: "<eier>/<navn>" }, eller null når adressen ikke har dem.
-export function origin(url) {
-  const vert = host(url);
-  const m = /[/:]([^/:\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(String(url ?? "").trim());
-  return vert && m ? { vert, repo: m[1] } : null;
-}
+export { origin };
 
 /**
  * De åpne PR-ene som endrer oppsettet, regnet ut av det gh ga. Ren.
@@ -89,21 +86,40 @@ export function origin(url) {
  * - `repo`: repoet origin peker på. En PR fra en fork har greina i et annet repo, og er ikke greina økta står på;
  * - `feil`: grunnen når PR-ene ikke kunne leses. Da er `lest` false, og ingen PR er vurdert.
  */
-export function versjonene({ prs = [], dir = "oppsett", grein = null, repo = null, feil = null }) {
-  if (feil) return { lest: false, feil, prs: [] };
+export function versjonene({ prs = [], dir = "oppsett", grein = null, repo = null, feil = null, etableringer = [], fraOrigin = true }) {
+  // Etableringene: greinene på origin med om de er åpne (etableringsgreinene), også når PR-ene ikke kunne leses.
+  const e = { etableringer: etableringer.map((x) => ({ ...x, her: grein === x.grein })), fraOrigin };
+  if (feil) return { lest: false, feil, prs: [], ...e };
   const under = (f) => String(f).startsWith(`${dir}/`);
   const lik = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const fork = (p) => !!(p.repo && repo && !lik(p.repo, repo));
   const med = prs.map((p) => ({ number: p.number, title: p.title, head: p.head, ...(fork(p) ? { fork: p.repo } : {}), url: p.url, filer: (p.filer ?? []).filter(under).sort() })).filter((p) => p.filer.length).sort((a, b) => a.number - b.number);
-  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein && !p.fork })) };
+  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein && !p.fork })), ...e };
 }
+
+// Radene om etableringen: hver grein `etablering` eller `etablering/<noe>` på origin, med PR-en når den har en.
+const visEtableringene = (v) => {
+  const es = v.etableringer ?? [];
+  const ut = [];
+  for (const e of es) {
+    const hvor = `greina ${e.grein}${e.her ? " (den du står på)" : ""}`;
+    if (e.status === "uviss") ut.push(`Greina ${e.grein} ligger på origin, og kan være merget: gh svarte ikke. Se etter før du fortsetter der (gh pr list --head ${e.grein} --state all). Er PR-en merget, er etableringen ferdig.`);
+    else if (e.pr) ut.push(`Etableringen er åpen: #${e.pr.number} på ${hvor}. ${e.pr.url}`);
+    else ut.push(`Etableringen er åpen: ${hvor} ligger på origin, uten en åpen PR. Åpne PR-en når du har pushet.`);
+  }
+  const apne = es.filter((e) => e.status !== "uviss");
+  if (apne.length === 1) ut.push(`Fortsett på den greina${apne[0].her ? "" : ` (${byttTil(apne[0].grein)})`}: commit og push dit. Når den merges, står i «Etableringen» i docs/oppsettet.md.`);
+  else if (apne.length > 1) ut.push("Det skal bare være én åpen etablering. Fortsett på den som er nyest, og spør personen om de andre før du rører dem.");
+  if (v.fraOrigin === false) ut.push(`origin svarte ikke innen ${ORIGIN_GRENSE.timeout / 1000} s, så en åpen etablering kan mangle her. Se etter når origin svarer: git ls-remote --heads origin etablering 'etablering/*'`);
+  return ut.length ? ["", ...ut] : [];
+};
 
 // Raden om versjonen av oppsettet. Tom når ingen åpen PR endrer det.
 export function visVersjonene(v, { dir = "oppsett" } = {}) {
   if (!v) return [];
-  if (!v.lest) return ["", `Åpne PR-er som endrer ${dir}/: ikke lest (${v.feil}). Se etter dem selv før planen: en åpen PR kan ha en nyere versjon av oppsettet enn greina du står på.`];
-  if (!v.prs.length) return [];
-  const ut = ["", `Åpne PR-er som endrer ${dir}/:`];
+  if (!v.lest) return [...visEtableringene(v), "", `Åpne PR-er som endrer ${dir}/: ikke lest (${v.feil}). Se etter dem selv før planen: en åpen PR kan ha en nyere versjon av oppsettet enn greina du står på.`];
+  if (!v.prs.length) return visEtableringene(v);
+  const ut = [...visEtableringene(v), "", `Åpne PR-er som endrer ${dir}/:`];
   for (const p of v.prs) ut.push(`   - #${p.number} «${p.title}», greina ${p.head}${p.fork ? ` i forken ${p.fork}` : ""}${p.her ? " (den du står på)" : ""}: ${p.filer.length} ${p.filer.length === 1 ? "fil" : "filer"} i ${dir}/ (${filene(p.filer)}). ${p.url}`);
   const her = v.prs.find((p) => p.her);
   ut.push(her && v.prs.length === 1 ? `Du står på greina til #${her.number}: det er den versjonen planen bygger.` : `Velg versjonen av oppsettet før planen: ${v.grein ? `greina du står på (${v.grein})` : "commiten du står på (økta står ikke på en grein)"}, eller greina til en av PR-ene. Planen bygger filene slik de står i arbeidsmappa.`);
@@ -133,6 +149,7 @@ function visTilstanden(t, { miljo, dir }) {
   };
   if (t.tilstand === NY) {
     out.push("Tilstand: ny. Repoet har ingen løsning og ingen filer i oppsettet.", "");
+    out.push(`Etableringen: ${dir}/ har ingen filer, så den merges når trappa er grønn og intervjuet er ført («Etableringen» i docs/oppsettet.md). Det som kommer etterpå, starter på sin egen grein fra main.`, "");
     out.push(`Neste: forklar det sandkassen har (${t.neo} filer, i snapshotet), og legg fram veivalget.`);
   } else if (t.tilstand === GJENOPPBYGGING) {
     out.push(`Tilstand: gjenoppbygging. Sandkassen har ingen av de ${t.repo} filene i ${dir}/ (${perMappe(t.mangler)}): den er laget på nytt, eller oppsettet er aldri gjennomført der.${t.neo ? ` De ${t.neo} filene den har, er ikke fra repoet: standardoppsettet, eller noe som er laget i Neo.` : ""}`, "");
@@ -228,7 +245,26 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
     } catch {
       repo = null;
     }
-    versjoner = versjonene({ prs: (probe.prs ?? lesPrs)(root, { cmd }), dir, grein, repo });
+    // Greinene for etableringen leses fra origin selv, så de står der også når gh ikke svarer.
+    const ok = (name, args, { timeout, env = {} } = {}) => {
+      try {
+        return { ok: true, out: (probe.cmd ? probe.cmd(name, args, root) : execFileSync(name, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: timeout ?? 60_000, env: { ...process.env, ...env } }).trim()) };
+      } catch (e) {
+        return { ok: false, out: grunn(e) };
+      }
+    };
+    let url = null;
+    try {
+      url = cmd("git", ["-C", root, "remote", "get-url", "origin"], root);
+    } catch {
+      url = null;
+    }
+    const e = probe.etableringer ? probe.etableringer() : etableringsgreinene(root, ok, { url });
+    try {
+      versjoner = versjonene({ prs: (probe.prs ?? lesPrs)(root, { cmd }), dir, grein, repo, etableringer: e.greiner, fraOrigin: e.fraOrigin });
+    } catch (err) {
+      versjoner = versjonene({ feil: grunn(err), grein, etableringer: e.greiner, fraOrigin: e.fraOrigin });
+    }
   } catch (e) {
     versjoner = versjonene({ feil: grunn(e) });
   }

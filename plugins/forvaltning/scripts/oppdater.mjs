@@ -182,6 +182,12 @@ export function jsonTreveis(dere, base, malen) {
   return { tekst: Buffer.from(`${jsonTekst(sammen, stier)}\n`), konflikter: 0 };
 }
 
+// Feltene i kunde.yaml som har fått nytt navn i malen: det gamle navnet, og det nye. Et repo på en eldre mal får
+// navnet byttet når malen tas inn, med verdiene det har.
+export const NYE_NAVN = { godkjenner: "losningseier" };
+const felt = (tekst, navn) => new RegExp(`^${navn}:`, "m").test(tekst);
+const nyttNavn = (tekst, gammelt, nytt) => tekst.replace(new RegExp(`^${gammelt}:`, "m"), `${nytt}:`);
+
 // Hva som skjer med hver fil, fra versjonen fila står på i repoet til malen nå. Hver fil holdes mot alle taggene opp
 // til `til`: står den helt lik en av dem, er den nyeste av dem versjonen fila er på, og den byttes. Er den endret i
 // repoet, er basen malen på `fra` (verktoy.mal, eller den nærmeste taggen under), og den slås sammen.
@@ -260,8 +266,15 @@ export function planMal({ root, malDir, fra, til, versjoner = tagger(malDir) }) 
       continue;
     }
     let d = dere;
-    const base = vis(malDir, `v${fra}`, fil);
+    let base = vis(malDir, `v${fra}`, fil);
     if (fil === "kunde.yaml" && base) {
+      // Et felt malen har gitt nytt navn, får navnet hos dere og i basen før sammenslåingen: verdiene under er deres,
+      // og linja med navnet er da ikke endret av noen.
+      for (const [gammelt, nytt] of Object.entries(NYE_NAVN)) {
+        if (!felt(malen.toString("utf8"), nytt) || felt(malen.toString("utf8"), gammelt) || felt(d.toString("utf8"), nytt)) continue;
+        d = Buffer.from(nyttNavn(d.toString("utf8"), gammelt, nytt));
+        base = Buffer.from(nyttNavn(base.toString("utf8"), gammelt, nytt));
+      }
       // verktoy er malens: repoets verdier settes til basens, så sammenslåingen tar malens nye.
       const v = verktoy(base.toString("utf8"));
       try {

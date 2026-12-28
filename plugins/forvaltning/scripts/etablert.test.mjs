@@ -230,6 +230,16 @@ test("et repo uten filer, men med neo.iBruk, måles på det det har", () => {
   assert.deepEqual([rod.etablert, rod.neste.del, rod.neste.gjor], [false, "Integrasjonene", "Lag appregistreringen"]);
 });
 
+test("filer som bare finnes i sandkassen, er til informasjon og gjør ikke tilstanden rød", () => {
+  const stier = Object.keys(FILER).map((p) => p.replace("oppsett/", ""));
+  const eksport = { ...EKSPORT, files: [...stier.map((path) => ({ path })), { path: "workflows/laget-i-neo.yaml" }, { path: "inbox-tags/standard.yaml" }] };
+  const k = etablert({ ...ALT(), eksport, stier });
+  assert.deepEqual([k.etablert, k.bareINeo], [true, ["inbox-tags/standard.yaml", "workflows/laget-i-neo.yaml"]]);
+  assert.match(render(k), /\nℹ️ Sandkassen har 2 filer som ikke står i oppsettet: inbox-tags\/standard\.yaml, workflows\/laget-i-neo\.yaml\. Det er standardoppsettet, eller noe som er laget i Neo\. «node konfig\.mjs forskjell» lister dem, og «ta-inn» tar inn dem som hører til oppsettet\.\n/);
+  assert.deepEqual(etablert({ ...ALT(), eksport: { ...EKSPORT, files: stier.map((path) => ({ path })) }, stier }).bareINeo, []);
+  assert.deepEqual(etablert({ ...ALT(), eksport: { feil: "fetch failed" }, stier }).bareINeo, [], "ikke lest: ingenting sies");
+});
+
 test("filene: grønt bare når planen svarer «unchanged» for hver fil som ble sendt", () => {
   const filene = (plan, sendt = plan.length) => etablert({ ...ALT(), plan, sendt }).deler.find((d) => d.navn === "Filene").rader.map((r) => [r.status, r.hva]);
   assert.deepEqual(filene(PLAN), [["ok", "Alle 4 filene i oppsett/ er i sandkasse, uendret i planen"]]);

@@ -52,7 +52,7 @@ test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: in
   assert.match(ut, /\n2\. Plan og gjennomføring av oppsett\/.*\n3\. Det som gjøres i Neo-UI/);
   assert.match(visTilstand(tilstanden({ repo: filer, neo: [], losninger: ["parkering"] })), /1\. Integrasjonene: ingen fil i oppsett\/ bruker en integrasjon eller en postboks/);
   const ny = visTilstand(tilstanden({ repo: [], neo: STANDARD, losninger: [] }));
-  assert.match(ny, /Repoet: 0 filer i oppsett\/, og ingen løsning\.\nSandkassen \(sandkasse\): 2 filer\.\n\nTilstand: ny\..*\n\nNeste: forklar det sandkassen har \(2 filer, i snapshotet\), og legg fram veivalget\./);
+  assert.match(ny, /Repoet: 0 filer i oppsett\/, og ingen løsning\.\nSandkassen \(sandkasse\): 2 filer\.\n\nTilstand: ny\..*\n\nEtableringen: oppsett\/ har ingen filer, så den merges når trappa er grønn og intervjuet er ført[^\n]*Det som kommer etterpå, starter på sin egen grein fra main\.\n\nNeste: forklar det sandkassen har \(2 filer, i snapshotet\), og legg fram veivalget\./);
   assert.doesNotMatch(ny, /ta snapshotet/, "snapshotet er tatt før tilstanden leses");
   const bak = visTilstand(tilstanden({ repo: filer, neo: ["case-types/parkering.yaml", ...STANDARD], losninger: ["parkering"], refs: [REF], environment: { integrations: [], mailboxes: [] } }));
   assert.match(bak, /Sandkassen \(sandkasse\): 3 filer, 1 av dem i oppsett\/\.\n\nTilstand: fortsett\. Sandkassen er bak repoet: den har 1 av 3 filer i oppsett\/, og mangler 2 \(workflows 2\)\. Det er løkka etter bygg, ikke en gjenoppbygging\.\n\nNeste: fortsett der arbeidet står: overleveringen i løsningens push\/, og åpne PR-er\. Planen \(\/forvaltning:plan\) viser det som mangler/);
@@ -115,7 +115,7 @@ test("CLI: leser oppsettet i repoet og filene Neo skriver for sandkassen; et kal
 });
 
 const ROLLER = "# Roller og tilgang\n\n## De som forvalter oppsettet\n\n- `kari-forvalter` er forvalteren. Hun kan GitHub og terminalen, ikke Neo. [E1]\n\n## Rollene i Neo\n\n- `ola-saksbehandler` er saksbehandler. [E1]\n";
-const KUNDE = { forvalter: { navn: "Kari Forvalter", github: "kari-forvalter" }, godkjenner: { navn: "Gro", github: "gro-godkjenner" } };
+const KUNDE = { forvalter: { navn: "Kari Forvalter", github: "kari-forvalter" }, losningseier: { navn: "Gro", github: "gro-eier" } };
 
 test("hvem personen er: forvalteren i kunde.yaml og dem under «De som forvalter oppsettet»; start spør bare når ingen av dem stemmer", () => {
   assert.equal(under(ROLLER).trim(), "- `kari-forvalter` er forvalteren. Hun kan GitHub og terminalen, ikke Neo. [E1]");
@@ -126,15 +126,15 @@ test("hvem personen er: forvalteren i kunde.yaml og dem under «De som forvalter
   const utenOverskrift = hvem({ login: "kari-forvalter", kunde: KUNDE, roller: "# Roller\n" });
   assert.deepEqual([utenOverskrift.spor, utenOverskrift.overskriften], [false, "mangler"]);
   assert.match(visHvem(utenOverskrift, { vert: "github.com" }), /→ Spør ikke om hvem personen er: kunde\.yaml sier at kari-forvalter er forvalteren\. Lag overskriften «De som forvalter oppsettet» i felles\/forstaelse\/roller-og-tilgang\.md, og skriv kari-forvalter inn, med rollen fra kunde\.yaml\./);
-  assert.equal(hvem({ login: "gro-godkjenner", kunde: KUNDE, roller: null }).rolle, "godkjenneren");
+  assert.equal(hvem({ login: "gro-eier", kunde: KUNDE, roller: null }).rolle, "løsningseieren");
   const annen = hvem({ login: "ola-saksbehandler", kunde: KUNDE, roller: ROLLER });
   assert.deepEqual([annen.spor, annen.overskriften], [true, "staar-ikke"], "å stå et annet sted i fila er ikke å forvalte oppsettet");
-  assert.match(visHvem(annen, { vert: "github.com" }), /→ Spør én gang om rollen, og hva personen kan fra før: ola-saksbehandler er ikke forvalteren \(kari-forvalter\) eller godkjenneren i kunde\.yaml/);
+  assert.match(visHvem(annen, { vert: "github.com" }), /→ Spør én gang om rollen, og hva personen kan fra før: ola-saksbehandler er ikke forvalteren \(kari-forvalter\) eller løsningseieren i kunde\.yaml/);
   assert.match(hvem({ login: "kari", kunde: {}, roller: ROLLER }).hvorfor, /forvalter\.github står ikke i kunde\.yaml/, "kari er ikke kari-forvalter");
 });
 
 test("CLI: gh kalles alltid med verten til repoets origin", () => {
-  const root = repo({ "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\ngodkjenner: { navn: \"\", github: \"\" }\nforvalter: { navn: Kari Forvalter, github: kari-forvalter }\nverktoy: { mal: \"0.13.0\", forvaltning: \"0.14.0\" }\n" });
+  const root = repo({ "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\nlosningseier: { navn: \"\", github: \"\" }\nforvalter: { navn: Kari Forvalter, github: kari-forvalter }\nverktoy: { mal: \"0.13.0\", forvaltning: \"0.14.0\" }\n" });
   const kall = [];
   const cmd = (name, args) => {
     kall.push([name, ...args].join(" "));
@@ -173,6 +173,25 @@ test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina,
   assert.equal(versjonene({ prs: [{ ...prs[1], repo: "eier/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" }).prs[0].her, true, "samme repo, uansett store og små bokstaver");
   assert.match(visVersjonene(versjonene({ prs, grein: null })).join("\n"), /Velg versjonen av oppsettet før planen: commiten du står på \(økta står ikke på en grein\), eller greina til en av PR-ene/);
   assert.deepEqual(versjonene({ prs: [{ ...prs[1], filer: ["oppsettet/x.yaml"] }] }).prs, [], "en annen mappe som begynner likt, er ikke oppsettet");
+  // Etableringen: greinene på origin står der, også når PR-en ikke endrer oppsett/, når greina ikke har en PR, og når
+  // PR-ene ikke kunne leses. Da fortsetter økta på den, og greina hentes før økta bytter til den.
+  const medPr = { grein: "etablering", status: "apen", pr: { number: 9, url: "https://github.com/eier/repo/pull/9" } };
+  const apen = versjonene({ prs: [prs[0]], grein: "main", etableringer: [medPr] });
+  assert.deepEqual([apen.prs, apen.etableringer], [[], [{ ...medPr, her: false }]]);
+  assert.deepEqual(visVersjonene(apen), ["", "Etableringen er åpen: #9 på greina etablering. https://github.com/eier/repo/pull/9", "Fortsett på den greina (git fetch origin && git switch etablering): commit og push dit. Når den merges, står i «Etableringen» i docs/oppsettet.md."]);
+  const paa = visVersjonene(versjonene({ prs: [{ number: 9, title: "Etablering", head: "etablering", url: "u", filer: ["oppsett/tables/arkiv.yaml"] }], grein: "etablering", etableringer: [medPr] })).join("\n");
+  assert.match(paa, /^\nEtableringen er åpen: #9 på greina etablering \(den du står på\)\. [^\n]+\nFortsett på den greina: commit og push dit\.[^\n]+\n\nÅpne PR-er som endrer oppsett\/:\n   - #9 «Etablering», greina etablering \(den du står på\): 1 fil i oppsett\/[^\n]+\nDu står på greina til #9/);
+  const utenPr = { grein: "etablering/ny-kunde", status: "apen", pr: null };
+  assert.deepEqual(visVersjonene(versjonene({ grein: "main", etableringer: [utenPr] })), ["", "Etableringen er åpen: greina etablering/ny-kunde ligger på origin, uten en åpen PR. Åpne PR-en når du har pushet.", "Fortsett på den greina (git fetch origin && git switch etablering/ny-kunde): commit og push dit. Når den merges, står i «Etableringen» i docs/oppsettet.md."]);
+  // gh svarte ikke: det kan ikke avgjøres om greina er merget. Raden sier «se etter», ikke «fortsett der».
+  const uviss = visVersjonene(versjonene({ feil: "gh svarte ikke", grein: "main", etableringer: [{ grein: "etablering", status: "uviss", pr: null }] })).join("\n");
+  assert.match(uviss, /^\nGreina etablering ligger på origin, og kan være merget: gh svarte ikke\. Se etter før du fortsetter der \(gh pr list --head etablering --state all\)\. Er PR-en merget, er etableringen ferdig\.\n\nÅpne PR-er som endrer oppsett\/: ikke lest/);
+  assert.doesNotMatch(uviss, /Fortsett på den greina/);
+  // Flere: alle vises, ingen avvises.
+  assert.match(visVersjonene(versjonene({ grein: "main", etableringer: [medPr, { ...utenPr, grein: "etablering/x" }] })).join("\n"), /#9 på greina etablering\. [^\n]+\nEtableringen er åpen: greina etablering\/x ligger på origin, uten en åpen PR[^\n]+\nDet skal bare være én åpen etablering\./);
+  // origin svarte ikke: en egen rad, også når ingen grein er funnet.
+  assert.deepEqual(visVersjonene(versjonene({ grein: "main", fraOrigin: false })), ["", "origin svarte ikke innen 10 s, så en åpen etablering kan mangle her. Se etter når origin svarer: git ls-remote --heads origin etablering 'etablering/*'"]);
+  assert.deepEqual(versjonene({ prs, grein: "main" }).etableringer, []);
   const ulest = versjonene({ feil: "gh: command not found" });
   assert.equal(ulest.lest, false);
   assert.match(visVersjonene(ulest).join("\n"), /Åpne PR-er som endrer oppsett\/: ikke lest \(gh: command not found\)\. Se etter dem selv før planen/);

@@ -111,8 +111,16 @@ claude plugin install <plugin>@neo-forvaltning --scope project
 
 Kommandoen installerer pluginen og skriver den under `enabledPlugins` i `.claude/settings.json`. Ingen omstart trengs
 for å gå videre: trappa og skriptene leser den nye pluginen med en gang. Skillen og oppskriften leser agenten som
-filer fra installasjonen, og skriptene kjører den derfra. Stien er `installPath` i `claude plugin list --json`:
-`<installPath>/skills/<skill>/SKILL.md`, `<installPath>/docs/` og `<installPath>/scripts/`.
+filer fra installasjonen, og skriptene kjører den derfra. Stien gir skriptet, ikke mappene på disken:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/plugin-sti.mjs" <plugin> [<sti under pluginen>]
+```
+
+Skriptet leser `claude plugin list --json` og gir installasjonen som gjelder repoet. En plugin ligger ofte i flere
+versjoner på maskinen, og den siste mappa i en sortert liste er ikke den nyeste. Let derfor aldri etter stien selv.
+Under den ligger `skills/<skill>/SKILL.md`, `docs/` og `scripts/`. Det samme gjelder når en skill viser til en fil i
+en annen plugin.
 
 Skråstrek-kommandoene og hookene til en ny plugin lastes først med `/reload-plugins`, eller neste gang Claude Code
 startes. Si det på én linje når oppsettet er ferdig, ikke som et steg på veien.
@@ -178,15 +186,52 @@ Det oppsettet skriver i repoet, er etableringen: `kunde.yaml`, config-fila, plug
 verdiene som leses tilbake fra systemene, personaene for oppsettet, kildene fra intervjuet, og bevisene i
 `hos-kunden.md`. Det går inn slik:
 
-1. **Se først etter en åpen etablering.** `gh pr list --head etablering --state open` viser PR-en, og
-   `git branch -a --list "*etablering*"` greina. Finnes en, fortsetter agenten på den. Er den ferdig og grønn, merger
-   agenten den før noe nytt.
-2. **Verdiene committes på én grein,** `etablering`, fra `main`, med én PR. Ikke én PR per verdi. Agenten pusher etter
-   hver verdi som er verifisert.
-3. **Agenten merger PR-en hver gang den gir fra seg til personen:** når økta slutter, eller når neste steg venter på et
-   menneske utenfor økta. Sjekken av repoet (`check` i `.claude/method.json`) er grønn før merge. Da har `main` alltid
-   det som er verifisert, og en ny økt starter riktig.
-4. **Neste verdi går på en ny grein** `etablering` fra `main`. Det er aldri mer enn én åpen om gangen.
+1. **Se først etter en åpen etablering.** Trappa (`check-setup.mjs`) viser den i trinn 3, også før trappa er grønn:
+   en grein på origin som heter `etablering` eller `etablering/<noe>`, med eller uten PR. `tilstand.mjs` viser det
+   samme, med nummeret på PR-en. Finnes en, henter agenten greina og bytter til den
+   (`git fetch origin && git switch <greina>`), og fortsetter der. Sier raden at greina kan være merget, ser agenten
+   etter først.
+2. **Alt går på én grein,** `etablering` eller `etablering/<noe>`, fra `main`, med én åpen PR. Ikke én PR per verdi, og
+   ikke én per økt. Agenten committer og pusher etter hver verdi som er verifisert, så det som er gjort, ligger på
+   origin. Det første snapshotet av sandkassen er med i etableringen.
+3. **Agenten merger én gang.** Når, følger om `oppsett/` har filer:
+   - **Uten filer i `oppsett/`:** når trappa er grønn og intervjuet er ført. Repoet sier ikke at sandkassen skal ha
+     noe ennå, så `etablert.mjs` har ingenting å måle og blir ikke grønn.
+   - **Med filer i `oppsett/`:** når sandkassen er etablert (`etablert.mjs` er grønn).
+
+   `neo.iBruk` i config-fila endrer ikke regelen. Sjekken av repoet (`check` i `.claude/method.json`) er grønn før
+   merge, og greina slettes i samme kommando: `gh pr merge --merge --delete-branch`. En økt som stopper før det, lar
+   PR-en stå åpen, med det som er pushet. Neste økt finner den i steg 1 og fortsetter der.
+4. **Etter merge er etableringen ferdig.** Det som kommer etterpå, går på sin egen grein fra `main`: landskapet,
+   research på kunden (01), og hver løsning. Det som endres senere, går som endringen det hører til, slik løkka sier.
+
+Til personen heter det fortsatt bare at endringene er lagret, også mens PR-en står åpen.
+
+Er noe etablert eller endret i sandkassen, skrives testplanen, funnlista og overleveringen til løsningene det gjelder,
+om i den samme endringen, slik `solution` sier (`skills/05-write-tests/SKILL.md`, under «Når testplanen skrives om»).
+En testplan som sier at noe ikke kan prøves, stemmer ikke lenger når det er satt opp.
+
+### Det som er endret i Neo
+
+Oppsettet endres også i Neo: en katalogløsning tas i bruk, en tabell fylles, kunden retter en flyt. Etter en slik
+endring, under etableringen og i løkka:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" export       # snapshotet: filene slik Neo skriver dem
+node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" forskjell    # bare i sandkassen, bare i oppsett/, og ulikt i begge
+node "${CLAUDE_PLUGIN_ROOT}/scripts/konfig.mjs" ta-inn <sti> [<sti> …] [--erstatt]
+```
+
+- **`forskjell`** leser bare. Neos plan avgjør om en fil som finnes begge steder, har ulikt innhold. Teksten i filene
+  sammenlignes ikke: nesten hver fil skiller seg i kommentarer, rekkefølge og standardverdier.
+- **Agenten velger hva som hører til oppsettet,** og skriptet kopierer. Det løsningene bruker, hører til.
+  Standardoppsettet Neo gir hver org, og det andre har laget for noe annet, gjør det ikke.
+- **`ta-inn`** kopierer bare filene som er navngitt, fra snapshotet til samme sti i `oppsett/`. Det tar bare inn en
+  fil som er lik det sandkassen har nå, og stopper ellers: ta da snapshotet på nytt. Finnes fila fra før,
+  sier skriptet hva som erstattes, og krever `--erstatt`: fila blir slik Neo skriver den, og kommentarene går tapt.
+- **Etterpå:** les filene, lag planen, og ta dem med i den samme endringen.
+
+Filer som bare finnes i sandkassen, gjør ikke `etablert.mjs` rød. Skriptet viser dem til informasjon.
 
 Agenten merger selv. Styringen er kundens, og settes i GitHub: bare en godkjenning GitHub krever, stopper en merge.
 Da ber agenten om godkjenningen, og merger når den er gitt. Agenten spør ikke kunden om styring. Det samme gjelder

@@ -14,7 +14,10 @@ kan kjøres igjen når som helst, og fortsetter der personen slapp.
 Hver gang start kjøres:
 
 1. **Les trappa** (`check-setup.mjs`), og gå til det laveste røde trinnet. Trappa sier om repoet er klart.
-2. **Finn ut hvem personen er** (`hvem.mjs`), og se etter en åpen etablering.
+2. **Finn ut hvem personen er** (`hvem.mjs`), og se etter en åpen etablering: trappa viser den i trinn 3 som
+   «Etableringen er åpen på greina …», også før trappa er grønn. Står den der, hent greina og bytt til den
+   (`git fetch origin && git switch <greina>`) før du gjør noe annet, og fortsett der. Sier raden at greina kan være
+   merget, se etter først, slik raden sier.
 3. **Gjør det røde trinnet,** og intervjuet som mangler.
 4. **Når trappa er grønn:** ta snapshotet, les tilstanden (`tilstand.mjs`), og si veien. Tilstanden er repoet holdt mot
    sandkassen.
@@ -118,11 +121,11 @@ Finn ut hvem personen er, uten å spørre om det repoet vet:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/hvem.mjs"
 ```
 
-Skriptet spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot `forvalter` og `godkjenner` i
+Skriptet spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot `forvalter` og `losningseier` i
 `kunde.yaml` og mot dem som står under «De som forvalter oppsettet» i `felles/forstaelse/roller-og-tilgang.md`. Siste
 linje sier hva agenten gjør:
 
-- **Personen er forvalteren eller godkjenneren i `kunde.yaml`, eller står under overskriften:** spør ikke. Står hen
+- **Personen er forvalteren eller løsningseieren i `kunde.yaml`, eller står under overskriften:** spør ikke. Står hen
   ikke under overskriften ennå, skriv hen inn der med brukernavnet og rollen fra `kunde.yaml`, i etableringen. Mangler
   overskriften, lag den.
 - **Ellers:** spør én gang om rollen, og hva hen kan fra før (Claude Code, GitHub, terminalen, Neo, metoden). Svaret
@@ -148,11 +151,17 @@ repoet, sandkassen, maskinklienten, hvelvet.
   feltet, og skriver aldri et fødselsnummer, et passord eller en engangskode inn i en innlogging.
 - **«En verdi personen limer inn»:** verdien står alene i en kodeblokk i samtalen, med én linje om hvor den limes og
   hva som trykkes etterpå.
-- **«Pluginene»:** en plugin installeres og tas i bruk i den samme økta, uten omstart.
+- **«Pluginene»:** en plugin installeres og tas i bruk i den samme økta, uten omstart. Stien til en plugin gir
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/plugin-sti.mjs" <plugin> [<sti under pluginen>]`, også når en skill viser
+  til en fil i en annen plugin. Let aldri etter stien i mappene selv.
 - **«Etablert»:** definisjonen av tilstanden. Sandkassen er etablert når `etablert.mjs` er grønn, og agenten går dit
   uten å spørre om lov for stegene den kan gjøre selv.
-- **«Etableringen»:** det oppsettet skriver, går på én grein med én PR, som agenten merger selv når den gir fra seg
-  til personen. Til personen heter det at endringene er lagret.
+- **«Etableringen»:** det oppsettet skriver, går på én grein med én åpen PR. Agenten committer og pusher underveis, og
+  merger én gang. Når den merges, står bare der: det følger om `oppsett/` har filer.
+  En økt som stopper før det, lar PR-en stå, og neste økt fortsetter på den. Til personen heter det at endringene er
+  lagret.
+- **«Det som er endret i Neo»:** `konfig.mjs forskjell` viser hva som skiller sandkassen fra `oppsett/`, og
+  `konfig.mjs ta-inn <sti>` tar de navngitte filene inn fra snapshotet.
 
 ## Menneskestegene
 
@@ -222,10 +231,10 @@ linje, når oppsettet er ferdig, at neste økt startes med `claude` i `<repo>`.
 
 Så intervjuet (under), og det som skrives fra det:
 
-- **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `godkjenner`, `forvalter`, og versjonene under
+- **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `losningseier`, `forvalter`, og versjonene under
   `verktoy` (malen fra `VERSION`, og `forvaltning`).
 - **Godkjenningen** er kundens, og settes i GitHub: om noen godkjenner før merge, hvem, og hvordan (regler for
-  `main`, CODEOWNERS eller annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `godkjenner` i
+  `main`, CODEOWNERS eller annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `losningseier` i
   `kunde.yaml` er den som eier valgene om løsningene. Feltet fylles ut når kunden har sagt hvem det er, og står ellers
   tomt. Det er ikke en regel for merge.
 - **Pluginene som skal på,** installert slik «Pluginene» i `oppsettet.md` sier. `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med personens egen
@@ -327,7 +336,7 @@ selv (Enhetsregisteret, kommunens nettsider, GitHub-organisasjonen), og spør om
 | Delen | Hva | Blir |
 |---|---|---|
 | Personen | Rollen, og hva hen kan fra før | Hvor mye som forklares; brukernavnet, rollen og det hen kan, i `felles/forstaelse/roller-og-tilgang.md`, under «De som forvalter oppsettet» |
-| Kommunen | Typen (`kunde` eller `standard`), navnet og organisasjonsnummeret, eieren, den som eier valgene om løsningene (`godkjenner`), org-admin i Neo og i GitHub, forvalteren | `kunde.yaml`, og rollene i `felles/forstaelse/roller-og-tilgang.md` |
+| Kommunen | Typen (`kunde` eller `standard`), navnet og organisasjonsnummeret, eieren, den som eier valgene om løsningene (`losningseier`), org-admin i Neo og i GitHub, forvalteren | `kunde.yaml`, og rollene i `felles/forstaelse/roller-og-tilgang.md` |
 | Målet | Hva som gjør vondt, og hva som er godt nok | `felles/landskapet/malene.md` |
 | Rammene | Systemene, tilgangene (hvelvet, Neo, GitHub), og det som ikke kan gjøres | `felles/forstaelse/systemer.md`, config-fila, og koblingene |
 
@@ -362,8 +371,9 @@ Når trappa er grønn, velger ikke agenten vei selv. Den leser tilstanden:
    beskrivelsen av PR-en; går det ikke fram, spør personen hvilken versjon som skal inn i sandkassen, med navnet på
    endringen, ikke på greina. Sier raden at PR-ene ikke er lest, se etter dem selv (`gh pr list --state open`).
 3. **Si til personen hva du fant,** kort: hva sandkassen har, hva repoet har, og hvilken vei det gir.
-4. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Når PR-en med etableringen merges,
-   står i `oppsettet.md`.
+4. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Sier skriptet at etableringen er
+   åpen, hent greina og bytt til den (`git fetch origin && git switch <greina>`), og fortsett der. Når PR-en med
+   etableringen merges, står i «Etableringen» i `oppsettet.md`.
 
 | Tilstanden | Betyr | Veien |
 |---|---|---|
@@ -388,6 +398,9 @@ den er:
 
 De to første skriver landskapet i `felles/landskapet/`; den tredje går rett til løsningen. Hvor research på kunden
 (01) står i forhold til veivalget, står i løypa i README-en til `solution`.
+
+Når trappa er grønn og intervjuet er ført, merges etableringen, slik «Etableringen» i `oppsettet.md` sier for et repo
+uten filer i `oppsett/`. Veien personen valgte, starter så på sin egen grein fra `main`.
 
 ### Sandkassen bygges opp igjen
 
@@ -431,7 +444,8 @@ Si hvor arbeidet står, og fortsett der: neste steg øverst i `overlevering.md` 
 oppsettet skriptet viser. Er sandkassen bak repoet, er planen (`/forvaltning:plan`) neste steg, etter integrasjonene
 skriptet sier mangler. Har repoet filer i `oppsett/`, er målet at sandkassen er
 [etablert](#etablert). Har sandkassen filer som ikke står i `oppsett/`, si
-det: det som er laget i Neo, er like gyldig, og tas inn i `oppsett/` slik `/forvaltning:snapshot` sier.
+det: det som er laget i Neo, er like gyldig. `konfig.mjs forskjell` lister filene, og de som hører til oppsettet, tas
+inn med `konfig.mjs ta-inn`, slik `/forvaltning:snapshot` sier.
 
 ## Etablert
 
@@ -456,8 +470,10 @@ det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når alt e
    steg i sandkassen, får `gjelder-ikke` med `hvorfor`.
 5. **Sier første rad at repoet er på en eldre mal,** oppdater repoet før noe bevis føres. **Sier en rad at noe ikke
    kan avgjøres,** oppdater pluginen raden nevner.
-6. **Når skriptet er grønt,** si på én linje at sandkassen er etablert. Det sier ikke at løsningen er riktig: neste
-   steg er testrunden, slik løypa i pluginen `solution` sier.
+6. **Når skriptet er grønt,** skriv om testplanen, funnlista og overleveringen til løsningene det gjelder, i den
+   samme endringen, slik «Etableringen» i `oppsettet.md` viser til. Merge så PR-en med etableringen, slik det
+   avsnittet sier, og si på én linje at sandkassen er etablert. Det sier ikke at løsningen er riktig: neste steg er testrunden, slik løypa i
+   pluginen `solution` sier.
 
 ## Regler
 
@@ -470,3 +486,4 @@ det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når alt e
 - **Ingen research før veivalget,** og intet veivalg når repoet alt har en løsning.
 - **Velg versjonen av oppsettet før planen,** når en åpen PR endrer `oppsett/`.
 - **Gå til `etablert.mjs` er grønn.** Spør ikke om lov til å lagre, eller til et steg du kan gjøre selv.
+- **Én PR for etableringen.** Push underveis, og merge når «Etableringen» i `oppsettet.md` sier det.

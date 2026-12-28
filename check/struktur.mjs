@@ -8,7 +8,7 @@ import { dirs, entries, isMap, items, list, mdFiles, places, points, readYaml, t
 import { gyldigOrgnr } from "../shared/fnr.mjs";
 
 export const CHECKS = [
-  { name: "kunde", about: "kunde.yaml har typen, kunden, den som eier valgene (godkjenner), forvalteren og versjonene" },
+  { name: "kunde", about: "kunde.yaml har typen, kunden, løsningseieren, forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per miljø, landskapet bare i felles/, og ingen oppsett/ i en løsning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med miljøene sandkasse og produksjon, adressen, maskinklienten og hvelvet, det et system har per miljø under <system>.byEnv.<miljø>, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
@@ -64,21 +64,23 @@ export const BEVIS = /\.(png|jpe?g|gif|webp|json|txt)$/i;
 const NAVN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EGEN_OPPSETT = "Konfigen står i oppsett/ i roten, slik Neo eksporterer den, og kravene peker på fila der (blir: fil: oppsett/…). En løsning og felles/ har ingen egen oppsett/. Flytt filene til oppsett/ i roten, og rett blir i kravene";
 
-// kunde.yaml: typen, kunden (eieren av oppsettet), den som eier valgene (`godkjenner`, kan stå tom), forvalteren og
+// kunde.yaml: typen, kunden (eieren av oppsettet), løsningseieren (`losningseier`, kan stå tom), forvalteren og
 // versjonene repoet er
 // laget for.
 export function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
-  if (!existsSync(join(root, file))) return { type: undefined, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, hvem som eier valgene om løsningene (godkjenner), og hvem som forvalter. Kjør /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
+  if (!existsSync(join(root, file))) return { type: undefined, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, hvem som eier valgene om løsningene (losningseier), og hvem som forvalter. Kjør /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   const y = readYaml(root, file, "kunde", f);
   if (y === undefined) return { type: undefined, findings: f };
   if (!isMap(y)) return { type: undefined, findings: [{ check: "kunde", file, message: "kunde.yaml er tom eller ikke et kart. Kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   if (!TYPER.includes(y.type)) f.push({ check: "kunde", file, message: `type må være ${TYPER.join(" eller ")}. Sett type: kunde for én kommune eller virksomhet, type: standard for standardløsninger` });
-  for (const k of ["kunde", "godkjenner", "forvalter"]) {
+  // Feltet het `godkjenner` før. Det gamle navnet godtas ikke.
+  if (y.godkjenner !== undefined) f.push({ check: "kunde", file, message: "godkjenner heter losningseier: den som eier valgene om løsningene. Gi feltet det nye navnet, eller ta inn malen med /forvaltning:oppdater" });
+  for (const k of ["kunde", "losningseier", "forvalter"]) {
     if (!isMap(y[k])) f.push({ check: "kunde", file, message: `${k} mangler. Legg det inn i kunde.yaml, slik malen viser` });
-    // `godkjenner` er den som eier valgene om løsningene hos kunden. Feltet kan stå tomt.
-    else if (k !== "godkjenner" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
+    // `losningseier` er den som eier valgene om løsningene hos kunden. Feltet kan stå tomt.
+    else if (k !== "losningseier" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
   return { type: TYPER.includes(y.type) ? y.type : undefined, data: y, findings: f };

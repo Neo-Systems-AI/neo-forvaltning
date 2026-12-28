@@ -71,7 +71,7 @@ kunden tar dem i bruk fra katalogen.
 - **Styringen er kundens, og settes i GitHub.** Agenten merger selv når runden er ren og sjekken er grønn. Krever
   GitHub en godkjenning (kundens egne regler for greina; `gh pr view <nr> --json reviewDecision` gir
   `REVIEW_REQUIRED`), ber agenten om den, og merger når den er gitt. Agenten legger ikke på mer styring enn kunden har
-  satt i GitHub, og spør ikke om det. `godkjenner` i `kunde.yaml` sier hvem som eier valgene om løsningen, og er ikke
+  satt i GitHub, og spør ikke om det. `losningseier` i `kunde.yaml` sier hvem som eier valgene om løsningen, og er ikke
   en regel for merge. Hvordan kunden skrur til, står i README-en i kunderepoet, under «Godkjenningen».
 - **Signalene er like mye verdt:** det personen sier og gjør, ført ordrett; det skjermen viser; og det Neo gjør i
   bakgrunnen. Agenten har sin egen menneskelinse, og personen ser opptakene når det passer.
@@ -138,7 +138,7 @@ Skillene bruker strukturen fra malen [`neo-forvaltning-mal`](https://github.com/
 Formen på hver mappe står i README.md i mappa, og sjekken holder den. Hele treet finnes fra start, tomt.
 
 ```text
-kunde.yaml                    typen (kunde eller standard: hvem som eier løsningene), godkjenneren, forvalteren, versjonene
+kunde.yaml                    typen (kunde eller standard: hvem som eier løsningene), løsningseieren, forvalteren, versjonene
 felles/                       det som gjelder hele org-en, med de samme leddene som en løsning
   kilder/ forstaelse/         det som er felles: kunden, eller målgruppen og feltet for standardløsninger
   landskapet/                 målene, kandidatene per område og rekkefølgen (malene.md og én fil per område)
