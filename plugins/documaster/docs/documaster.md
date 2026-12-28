@@ -160,6 +160,11 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
 Ferdig når «Verifiser» i Neo henter token og leser arkivdelene, og en saksbehandler kan logge inn mot Documaster fra Neo.
 Svarer `/documaster:api arkivdeler` mens Neo er rød, er feilen i Neo: før den som et funn til forvalteren.
 
+## Neste steg: løsningen som arkiverer
+
+Integrasjonen virker, men ingenting arkiveres før en løsning bruker den. Neste steg står i mønsteret
+`arkiv-fra-katalogen` i pluginen `solution` (`docs/monstre/11-integrasjoner.md`).
+
 ## Når arkivet er i drift
 
 - Client secret byttes før utløpsdatoen.

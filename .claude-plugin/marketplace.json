@@ -46,7 +46,7 @@
     {
       "name": "documaster",
       "source": "./plugins/documaster",
-      "version": "0.10.2",
+      "version": "0.10.3",
       "category": "system"
     },
     {
