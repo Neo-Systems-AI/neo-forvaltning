@@ -248,7 +248,7 @@ test("ta-inn stopper på et gammelt snapshot, og når det ikke kan avgjøres om 
   const cwd = process.cwd();
   process.chdir(rot);
   try {
-    assert.match(skrevet("snapshots/sandkasse/tables/arkiv.yaml"), /^committet \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
+    assert.match(skrevet("snapshots/sandkasse/tables/arkiv.yaml"), /^committet \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d)$/);
     writeFileSync("snapshots/sandkasse/tables/arkiv.yaml", "kind: table\nspec: { rader: 3 }\n");
     assert.match(skrevet("snapshots/sandkasse/tables/arkiv.yaml"), /^skrevet .*ikke committet$/, "endret etter commiten");
   } finally {
