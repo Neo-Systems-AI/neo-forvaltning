@@ -1,6 +1,6 @@
 ---
 name: start
-description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen og kildene - og intervjuer personen om kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene og kobler til kildene. Når trappa er grønn, tar den et snapshot av sandkassen, leser tilstanden (repoet holdt mot sandkassen), og sier hvilken vei som gjelder - en ny kunde, en sandkasse som må bygges opp igjen fra repoet, eller arbeid som fortsetter - med de åpne PR-ene som endrer oppsettet, så riktig versjon bygges. Har repoet en løsning, går den til sandkassen er klar for innsending, målt med ett skript. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
+description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen og kildene - og intervjuer personen om kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene og kobler til kildene. Når trappa er grønn, tar den et snapshot av sandkassen, leser tilstanden (repoet holdt mot sandkassen), og sier hvilken vei som gjelder - en ny kunde, en sandkasse som må bygges opp igjen fra repoet, eller arbeid som fortsetter - med de åpne PR-ene som endrer oppsettet, så riktig versjon bygges. Har repoet filer i oppsett/, går den til sandkassen er satt opp, målt med ett skript. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
 ---
 
 # Start
@@ -18,12 +18,12 @@ Hver gang start kjøres:
 3. **Gjør det røde trinnet,** og intervjuet som mangler.
 4. **Når trappa er grønn:** ta snapshotet, les tilstanden (`tilstand.mjs`), og si veien. Tilstanden er repoet holdt mot
    sandkassen.
-5. **Har repoet en løsning med filer i `oppsett/`:** gå til sandkassen er klar for innsending (`klar.mjs`), uten å
-   spørre om lov for stegene du kan gjøre selv.
+5. **Har repoet filer i `oppsett/`:** gå til sandkassen er satt opp (`satt-opp.mjs`), uten å spørre om lov for stegene
+   du kan gjøre selv.
 
 Fire ord, fire ting: **trappa** er om repoet er klart, **tilstanden** er repoet mot sandkassen, **oversikten over
-integrasjonene** (`integrasjoner.mjs`) er hva hvert system mangler, og **klar for innsending** (`klar.mjs`) er om en
-sak kan sendes inn og gå gjennom løsningen.
+integrasjonene** (`integrasjoner.mjs`) er hva hvert system mangler, og **satt opp** (`satt-opp.mjs`) er om alt
+repoet sier sandkassen skal ha, er på plass og virker teknisk.
 
 ## Slik svarer du
 
@@ -149,8 +149,8 @@ repoet, sandkassen, maskinklienten, hvelvet.
 - **«En verdi personen limer inn»:** verdien står alene i en kodeblokk i samtalen, med én linje om hvor den limes og
   hva som trykkes etterpå.
 - **«Pluginene»:** en plugin installeres og tas i bruk i den samme økta, uten omstart.
-- **«Klar for innsending»:** oppsettet av en løsning er ferdig når `klar.mjs` er grønn, og agenten går dit uten å
-  spørre om lov for stegene den kan gjøre selv.
+- **«Satt opp»:** definisjonen av tilstanden. Sandkassen er satt opp når `satt-opp.mjs` er grønn, og agenten går dit
+  uten å spørre om lov for stegene den kan gjøre selv.
 - **«Etableringen»:** det oppsettet skriver, går på én grein med én PR, som agenten merger selv når den gir fra seg
   til personen. Til personen heter det at endringene er lagret.
 
@@ -224,9 +224,10 @@ Så intervjuet (under), og det som skrives fra det:
 
 - **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `godkjenner`, `forvalter`, og versjonene under
   `verktoy` (malen fra `VERSION`, og `forvaltning`).
-- **Godkjenningen** er kundens: om noen godkjenner før merge, hvem, og hvordan (regler for `main`, CODEOWNERS eller
-  annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `godkjenner` i
-  `kunde.yaml` fylles ut når kunden har sagt hvem det er, og står ellers tom.
+- **Godkjenningen** er kundens, og settes i GitHub: om noen godkjenner før merge, hvem, og hvordan (regler for
+  `main`, CODEOWNERS eller annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `godkjenner` i
+  `kunde.yaml` er den som eier valgene om løsningene. Feltet fylles ut når kunden har sagt hvem det er, og står ellers
+  tomt. Det er ikke en regel for merge.
 - **Pluginene som skal på,** installert slik «Pluginene» i `oppsettet.md` sier. `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med personens egen
   innlogging: bare når kunden vil det, og `data` leser personopplysninger. Pluginen for et system (`altinn`, `entra`,
   `documaster` …) når løsningene bruker systemet.
@@ -401,8 +402,7 @@ intet veivalg. Rekkefølgen er den skriptet skriver ut:
 3. **Det som gjøres i Neo-UI:** stegene på kravene (`blir: steg`), og det `ikke-med.md` i snapshotet viser at Neo ikke
    skriver som fil.
 
-4. **Klar for innsending:** kjør `klar.mjs`, slik [Klar for innsending](#klar-for-innsending) sier, og ta det den
-   lister, til den er grønn.
+4. **Satt opp:** kjør `satt-opp.mjs`, slik [Satt opp](#satt-opp) sier, og ta det den lister, til den er grønn.
 
 Begynn på det første uten å spørre, og si fra når du trenger personen.
 
@@ -410,19 +410,19 @@ Begynn på det første uten å spørre, og si fra når du trenger personen.
 
 Si hvor arbeidet står, og fortsett der: neste steg øverst i `overlevering.md` i løsningens `push/`, og versjonen av
 oppsettet skriptet viser. Er sandkassen bak repoet, er planen (`/forvaltning:plan`) neste steg, etter integrasjonene
-skriptet sier mangler. Har repoet en løsning med filer i `oppsett/`, er målet
-[klar for innsending](#klar-for-innsending). Har sandkassen filer som ikke står i `oppsett/`, si
+skriptet sier mangler. Har repoet filer i `oppsett/`, er målet at sandkassen er
+[satt opp](#satt-opp). Har sandkassen filer som ikke står i `oppsett/`, si
 det: det som er laget i Neo, er like gyldig, og tas inn i `oppsett/` slik `/forvaltning:snapshot` sier.
 
-## Klar for innsending
+## Satt opp
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/klar.mjs"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/satt-opp.mjs"
 ```
 
-Skriptet sier om en sak kan sendes inn og gå gjennom løsningen i sandkassen. Det regner ut hva sandkassen trenger av
-det filene i `oppsett/` peker på, og lister det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når
-alt er grønt.
+Skriptet sier om sandkassen er satt opp: alt repoet sier den skal ha, er på plass og virker teknisk. Definisjonen står
+i «Satt opp» i `oppsettet.md`. Skriptet regner ut hva sandkassen trenger av det filene i `oppsett/` peker på, og lister
+det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når alt er grønt.
 
 1. **Ta neste steg,** og kjør skriptet igjen. Fortsett til det er grønt, uten å spørre om lov for det du kan gjøre
    selv: integrasjonene (`/forvaltning:integrasjoner`), planen og gjennomføringen, strømmen i Neo-UI, flytene som slås
@@ -431,13 +431,14 @@ alt er grønt.
    steget ferdig forberedt, og fortsett imens med det som ikke venter på det.
 3. **◻️ kan ikke leses med maskinklienten:** les det i Neo-UI med personens innlogging, rett det som mangler, og før
    beviset på steget det hører til, med `dekker`. Skriptet skriver ut verdien under raden: før den nøyaktig slik.
-   Formen står i «Klar for innsending» i `oppsettet.md`.
+   Formen står i «Satt opp» i `oppsettet.md`.
 4. **Et steg på et krav uten bevis er ikke ferdig.** Er steget det samme som en rad skriptet måler, følger det raden
    (`folger` på steget). Ellers: verifiser det, og før status og bevis under miljøet på steget. Et steg som ikke er et
    steg i sandkassen, får `gjelder-ikke` med `hvorfor`.
 5. **Sier første rad at repoet er på en eldre mal,** oppdater repoet før noe bevis føres. **Sier en rad at noe ikke
    kan avgjøres,** oppdater pluginen raden nevner.
-6. **Når skriptet er grønt,** si det på én linje, med det personen kan gjøre nå: sende inn en sak.
+6. **Når skriptet er grønt,** si på én linje at sandkassen er satt opp. Det sier ikke at løsningen er riktig: neste
+   steg er testrunden, slik løypa i pluginen `solution` sier.
 
 ## Regler
 
@@ -449,4 +450,4 @@ alt er grønt.
 - **Ingen omstart for å gå videre med oppsettet.** Bare MCP-koblingen trenger den.
 - **Ingen research før veivalget,** og intet veivalg når repoet alt har en løsning.
 - **Velg versjonen av oppsettet før planen,** når en åpen PR endrer `oppsett/`.
-- **Gå til `klar.mjs` er grønn.** Spør ikke om lov til å lagre, eller til et steg du kan gjøre selv.
+- **Gå til `satt-opp.mjs` er grønn.** Spør ikke om lov til å lagre, eller til et steg du kan gjøre selv.

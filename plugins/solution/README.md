@@ -29,7 +29,7 @@ og rettingene, og en ny runde, til en runde er ren.
 | 04 | `solution:04-write-specification` | Hva møter saksbehandleren, steg for steg, og hvilke valg former resten? | Kravene, forståelsen og datakartet → spesifikasjonen i `design/`, med veiviseren først, og det felles i `felles/` | Det bare kunden kan avgjøre |
 | 05 | `solution:05-write-tests` | Hvordan prøver vi det? | → testcasene, testplanen og personaene, før konfigen | — |
 | 06 | `solution:06-build-config` | Hvordan ser konfigen ut? | Spesifikasjonen, testplanen og mønstrene → `oppsett/` i roten, i rekkefølgen Neo gir, og `blir` på kravene | — |
-| 07 | `forvaltning:plan`, så `forvaltning:gjennomfor` | Er konfigversjonen i sandkassen? | `oppsett/` → planen fra Neo → fil for fil i sandkassen, og snapshotet etterpå (`forvaltning:snapshot`) | Godkjenningen når endringen merges, når kunden har en godkjenner |
+| 07 | `forvaltning:plan`, så `forvaltning:gjennomfor` | Er konfigversjonen i sandkassen? | `oppsett/` → planen fra Neo → fil for fil i sandkassen, og snapshotet etterpå (`forvaltning:snapshot`) | Godkjenningen GitHub krever før merge, når kunden har satt det opp der |
 | 08 | `solution:08-prepare-test-run` | Er runden klar? | Konfigversjonen og testplanen → nullpunktet i endringens resultater | Menneskestegene |
 | 09 | `solution:09-run-ui-test` | Holder det i UI? | → en seksjon i resultatene, funnene i funnlista, og opptakene når runden er ren | Observasjonene |
 | 10 | `solution:10-triage-findings` | Hva retter vi, og hvor? | Funnene → rettet i konfigen (tilbake til 06), et valg for kunden, eller et ønske til Neo | Valgene, og om akseptkriteriet holder |
@@ -68,14 +68,11 @@ kunden tar dem i bruk fra katalogen.
 - **Det som testes, er en konfigversjon:** commiten som er gjennomført i sandkassen. Sandkassen er kundens testrigg; det
   finnes ingen annen. Under løkka gjennomfører agenten fra endringens gren, og merger når en runde er ren. `main` er det
   som gjelder.
-- **Kunden avgjør styringen.** Agenten merger selv når sjekken er grønn. Har kunden en godkjenner (`godkjenner` i
-  `kunde.yaml` er fylt ut), godkjenner hen endringene i `oppsett/`, med planen, før merge: agenten ber om det, og
-  godkjenningen er gitt når PR-en har en godkjennende review fra `godkjenner.github`
-  (`gh pr view <nr> --json reviews`). Krever GitHub en godkjenning (`gh pr view <nr> --json reviewDecision` gir
-  `REVIEW_REQUIRED`), ber agenten om den. En tom `godkjenner` er et gyldig valg: agenten legger ikke på mer styring enn
-  kunden har valgt, spør ikke om det, og ber aldri en kunde uten godkjenner om å skaffe en. Der en tekst sier
-  «godkjenningen», gjelder den når kunden har en godkjenner. Hvordan kunden skrur til, står i README-en i kunderepoet,
-  under «Godkjenningen».
+- **Styringen er kundens, og settes i GitHub.** Agenten merger selv når runden er ren og sjekken er grønn. Krever
+  GitHub en godkjenning (kundens egne regler for greina; `gh pr view <nr> --json reviewDecision` gir
+  `REVIEW_REQUIRED`), ber agenten om den, og merger når den er gitt. Agenten legger ikke på mer styring enn kunden har
+  satt i GitHub, og spør ikke om det. `godkjenner` i `kunde.yaml` sier hvem som eier valgene om løsningen, og er ikke
+  en regel for merge. Hvordan kunden skrur til, står i README-en i kunderepoet, under «Godkjenningen».
 - **Signalene er like mye verdt:** det personen sier og gjør, ført ordrett; det skjermen viser; og det Neo gjør i
   bakgrunnen. Agenten har sin egen menneskelinse, og personen ser opptakene når det passer.
 - **Utgangspunktet er at kunden ikke klarer noe selv.** Claude bruker maskinklienten mot API-et, og brukerens egen
@@ -106,8 +103,9 @@ kunden tar dem i bruk fra katalogen.
   `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken og i
   integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
   (`hvordan: kan-ikke`). Et steg på et krav (`blir: steg`) har også statusen og beviset per miljø, på steget, eller
-  følger raden `klar.mjs` i pluginen `forvaltning` måler (`folger`). Et steg uten bevis er ikke ferdig: løsningen er
-  klar for innsending når `klar.mjs` er grønn.
+  følger raden `satt-opp.mjs` i pluginen `forvaltning` måler (`folger`). Et steg uten bevis er ikke ferdig. Rekkefølgen
+  er: sandkassen er satt opp (`satt-opp.mjs` er grønn; «Satt opp» i `docs/oppsettet.md` i `forvaltning`), så
+  testrunden.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 
@@ -132,7 +130,7 @@ egen kopi andre steder.
 | Skill | Når |
 |---|---|
 | `solution:review-config` | Konfigen slik den kjører i et miljø, gjennomgått mot mønstrene, med tiltak |
-| `solution:hand-over-to-customer` | Den testede løsningen gitt til kunden i én PR kunden godkjenner |
+| `solution:hand-over-to-customer` | Den testede løsningen gitt til kunden i én PR |
 
 ## Repoet
 

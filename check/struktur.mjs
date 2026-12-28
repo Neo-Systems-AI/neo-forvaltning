@@ -359,7 +359,7 @@ export function checkIntegrasjoner(root, envs = []) {
 
 // Beviset på en oppgave hos kunden: når den ble verifisert, hvordan, og hva som ble sjekket. En oppgave står ikke som
 // ferdig uten det; et steg som ikke kan verifiseres, sier det med hvordan: kan-ikke.
-// Nøklene klar.mjs i pluginen forvaltning gir radene sine: `<slag>:<navn>`. `malt` er det skriptet måler selv,
+// Nøklene satt-opp.mjs i pluginen forvaltning gir radene sine: `<slag>:<navn>`. `malt` er det skriptet måler selv,
 // `ulest` det maskinklienten ikke kan lese i Neo, der et bevis står inn (`dekker`). `avtrykk` er dem som gjelder en
 // fil: nøkkelen i beviset slutter med fingeravtrykket av fila, så beviset ikke gjelder etter at fila er endret.
 export const RADER = { malt: ["integrasjon", "strom", "flyt"], ulest: ["kartkilde", "kartkilder", "evne", "veiviser"], avtrykk: ["kartkilder", "veiviser"] };
@@ -368,7 +368,7 @@ const slaget = (v) => (typeof v === "string" ? /^([a-z]+):\S/.exec(v)?.[1] : und
 // En nøkkel et bevis dekker: et av slagene maskinklienten ikke kan lese, med fingeravtrykket der nøkkelen gjelder en
 // fil.
 export const dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v) === RADER.avtrykk.includes(slaget(v));
-// En nøkkel et steg kan følge: en rad klar.mjs har, uten fingeravtrykk.
+// En nøkkel et steg kan følge: en rad satt-opp.mjs har, uten fingeravtrykk.
 export const folgerNokkel = (v) => [...RADER.malt, ...RADER.ulest].includes(slaget(v)) && !AVTRYKK.test(v);
 const VERIFISER = "Verifiser steget slik oppskriften sier";
 
@@ -385,7 +385,7 @@ export function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   if (bevis.verdier !== undefined && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
   if (bevis.dekker !== undefined) {
     const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
-    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik klar.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
+    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik satt-opp.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
   }
   return out;
 }

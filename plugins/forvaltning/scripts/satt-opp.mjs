@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Klar for innsending: er sandkassen satt opp slik at en sak kan sendes inn og gå gjennom løsningen? Målt, ikke antatt.
-// Bare lesing. Skriptet svarer «klar for innsending», eller lister det som mangler, med ett neste steg.
+// Er sandkassen satt opp? Satt opp er: alt repoet sier sandkassen skal ha, er på plass og virker teknisk. Målt, ikke
+// antatt. Tilstanden er den samme for alle løsninger, og sier ingenting om at løsningen er riktig eller prøvd: det
+// viser testrunden. Definisjonen står i «Satt opp» i docs/oppsettet.md.
+// Bare lesing. Skriptet svarer «Sandkassen er satt opp», eller lister det som mangler, med ett neste steg.
 //
 // Skriptet har ingen liste per løsning. Det regner ut hva sandkassen trenger av det filene i <oppsettDir> peker på, og
 // holder det mot sandkassen. Ulike løsninger gir derfor ulike lister, fra samme regel. Hver rad har en nøkkel
@@ -31,15 +33,15 @@
 // Stegtypene som kaller med en integrasjon, og dem som slår opp i en kartkilde, er Neos, og står i kopien av Neos typer
 // (lib/neo-typer.json, fra neo-typer.json i roten av neo-forvaltning).
 //
-//   node klar.mjs [--json]
+//   node satt-opp.mjs [--json]
 //
-// Exit: 0 klar for innsending · 1 noe mangler eller kan ikke leses · 2 feil bruk eller config.
+// Exit: 0 satt opp · 1 noe mangler eller kan ikke leses · 2 feil bruk eller config.
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NeoApiError } from "./lib/neo-api.mjs";
-import { BEVIS, groenn, INFO, MANGLER, OK, oversikt, tittel, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
+import { BEVIS, groenn, INFO, MANGLER, OK, oversikt, STEG, tittel, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
 import { oppforinger } from "./manifester.mjs";
 import { iMiljo, kravSteg, parseYaml, solutionStatus } from "./sjekk.mjs";
@@ -53,7 +55,7 @@ export const ULEST = "ulest";
 
 // Stegene i en flyt, slik Neo har dem: `integrasjon` er typen integrasjon et steg kaller med, og `kartkilde` feltet i
 // inputs som bærer nøkkelen til kartkilden (`sourceKey`, en ren streng som er lik på tvers av miljøene).
-export const STEG = JSON.parse(readFileSync(new URL("./lib/neo-typer.json", import.meta.url), "utf8")).steg;
+export { STEG };
 
 // Fingeravtrykket av en fil: de tolv første tegnene i sha256 av innholdet.
 export const avtrykk = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -177,7 +179,7 @@ const VERST = [MANGLER, BEVIS, ULEST, INFO, OK];
 const verst = (statuser) => VERST.find((s) => statuser.includes(s)) ?? OK;
 
 /**
- * Er sandkassen klar for innsending? Ren: alt den trenger, kommer inn.
+ * Er sandkassen satt opp? Ren: alt den trenger, kommer inn.
  *
  * - `behov`: behovene(); `dekning`: dekningen();
  * - `integrasjoner`: analysen fra integrasjoner.mjs ({ systems, ukjente, merknader });
@@ -188,7 +190,7 @@ const verst = (statuser) => VERST.find((s) => statuser.includes(s)) ?? OK;
  * - `bak`: { hva, repo, plugin } når repoet er på en eldre mal eller sjekk enn pluginen er laget for. Da godtar ikke
  *   sjekken i repoet formen bevisene føres i, så det første er å oppdatere repoet, og ingen rad ber om formen.
  */
-export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett" }) {
+export function sattOpp({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett" }) {
   const deler = [];
   const del = (navn) => {
     const rader = [];
@@ -230,7 +232,7 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
     }
     for (const u of integrasjoner.ukjente ?? []) add(`${u.hva}, ${u.hvor}: ingen plugin kjenner typen`, MANGLER, "Kjør /forvaltning:oppdater. Kjenner ingen plugin typen etter det, har den ingen oppskrift ennå: si det til forvalteren");
     for (const m of integrasjoner.merknader ?? []) add(m.tekst, MANGLER, m.handling);
-    if (!integrasjoner.systems.length) add(`Ingen fil i ${dir}/ peker på en integrasjon eller en postboks`, OK);
+    if (!integrasjoner.systems.length) add(`Ingen fil i ${dir}/ bruker en integrasjon eller en postboks`, OK);
   }
 
   // Strømmene flytene peker på. Planen avviser en flyt som peker på en strøm som ikke finnes.
@@ -248,7 +250,7 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
   // Filene: planen sier om sandkassen har hver fil, med innholdet repoet har.
   add = del("Filene");
   if (!plan || plan.feil) add(`Planen for filene i ${dir}/ er ikke lest${plan?.feil ? `: ${plan.feil}` : ""}`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
-  else if (!plan.length) add(`Ingen filer i ${dir}/: ingen løsning er bygget, så det er ingenting å sende inn i`, MANGLER, "Bygg konfigen til løsningen, slik løypa i README-en til solution sier");
+  else if (!plan.length) add(`Ingen filer i ${dir}/: repoet sier ikke ennå hva som skal stå i ${miljo}`, MANGLER, "Bygg konfigen til løsningen, slik løypa i README-en til solution sier");
   else {
     const med = (a) => plan.filter((p) => p.action === a);
     const avvist = med("rejected");
@@ -367,7 +369,7 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
   // Det sandkassen har uten fil, som ingen flyt peker på: til informasjon. Typen står slik Neo skriver den.
   const strom = new Set(behov.strommer.map((s) => s.navn));
   const utenFil = eksport && !eksport.feil ? liste(eksport.notExported).filter((x) => !(x.rootType === "stream" && strom.has(x.name))).map((x) => `\`${x.rootType}\` «${x.name}»`) : [];
-  return { miljo, klar: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil };
+  return { miljo, sattOpp: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil };
 }
 
 // Hvorfor en flyt som er på, ikke får hendelser, slik Neo sier det (`notReceiving` i `GET /api/workflows`).
@@ -383,11 +385,13 @@ function ikkeMottar(n) {
 const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [ULEST]: "◻️", [INFO]: "ℹ️" };
 
 export function render(k, { dir = "oppsett" } = {}) {
-  const out = [`# Klar for innsending i ${k.miljo}?`, ""];
-  if (k.klar) out.push(`Ja: klar for innsending. Alt filene i ${dir}/ peker på, er på plass i ${k.miljo}.`, "");
+  const navn = k.miljo === "sandkasse" ? "sandkassen" : `miljøet ${k.miljo}`;
+  const Navn = navn[0].toUpperCase() + navn.slice(1);
+  const out = [`# Er ${navn} satt opp?`, ""];
+  if (k.sattOpp) out.push(`${Navn} er satt opp: alt repoet sier den skal ha, er på plass. Det sier ikke at løsningen er riktig eller prøvd: det viser testrunden.`, "");
   else {
     const hva = [k.mangler ? `${k.mangler} mangler` : null, k.uleste ? `${k.uleste} kan ikke leses` : null].filter(Boolean).join(", og ");
-    out.push(`Nei: ${hva}.`, "", `→ Neste (${k.neste.del}): ${k.neste.hva}`, `  ${k.neste.gjor}`, "");
+    out.push(`${Navn} er ikke satt opp: ${hva}.`, "", `→ Neste (${k.neste.del}): ${k.neste.hva}`, `  ${k.neste.gjor}`, "");
   }
   for (const d of k.deler) {
     out.push(`## ${d.navn}`, "");
@@ -402,7 +406,7 @@ export function render(k, { dir = "oppsett" } = {}) {
 const grunn = (e) => String(e?.message ?? e).split("\n")[0];
 
 export async function main(argv, { log = console.log, probe = {} } = {}) {
-  if (argv.some((a) => a !== "--json")) throw new Usage("Bruk: node klar.mjs [--json]");
+  if (argv.some((a) => a !== "--json")) throw new Usage("Bruk: node satt-opp.mjs [--json]");
   let t, o;
   try {
     t = await lesTilstanden({ probe });
@@ -448,10 +452,10 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
   // Repoet mot pluginen, slik trappa måler det («Repoet følger pluginen»).
   const a = avvik(repoet(root), (probe.malen ?? pluginen)());
   const bak = a?.retning === "repoet" ? { hva: a.hva, repo: a.repo, plugin: a.plugin } : null;
-  const k = klar({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir });
+  const k = sattOpp({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir });
   if (argv.includes("--json")) log(JSON.stringify({ ...k, integrasjonerGroenn: groenn(o.r), behov }, null, 2));
   else log(render(k, { dir }));
-  return k.klar ? 0 : 1;
+  return k.sattOpp ? 0 : 1;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {

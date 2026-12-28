@@ -43,20 +43,25 @@ test("tilstanden: ny når repoet er tomt, gjenoppbygging når sandkassen ikke ha
   assert.deepEqual([tilstanden({ repo: filer, feil: "fetch failed" }).tilstand, tilstanden({ repo: filer, feil: "fetch failed" }).feil], [IKKE_LEST, "fetch failed"]);
 });
 
-test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: integrasjonene filene peker på, planen, og Neo-UI", () => {
+test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: integrasjonene filene bruker, planen, og Neo-UI", () => {
   const filer = ["case-types/parkering.yaml", "workflows/inntak.yaml", "workflows/vedtak.yaml"];
   const ut = visTilstand(tilstanden({ repo: filer, neo: STANDARD, losninger: ["parkering"], refs: [REF], environment: { integrations: [], mailboxes: [] } }));
   assert.match(ut, /^# Tilstanden\n\nRepoet: 3 filer i oppsett\/, og løsningen parkering\.\nSandkassen \(sandkasse\): 2 filer, ingen av dem i oppsett\/\.\n\nTilstand: gjenoppbygging\. Sandkassen har ingen av de 3 filene i oppsett\/ \(workflows 2, case-types 1\): den er satt opp på nytt, eller oppsettet er aldri gjennomført der\. De 2 filene den har, er ikke fra repoet: standardoppsettet/);
   assert.doesNotMatch(ut, /\btom\b/, "en sandkasse har standardoppsettet, så den er ikke tom");
-  assert.match(ut, /1\. Integrasjonene filene peker på\..*\n   - KS_FIKS «Fiks»: mangler i sandkassen\. oppsett\/workflows\/inntak\.yaml peker på den\n   Hva hver trenger, og neste steg: oversikten over integrasjonene, integrasjoner\.mjs/);
+  assert.match(ut, /1\. Integrasjonene filene bruker\..*\n   - KS_FIKS «Fiks»: mangler i sandkassen\. oppsett\/workflows\/inntak\.yaml peker på den\n   Hva hver trenger, og neste steg: oversikten over integrasjonene, integrasjoner\.mjs/);
   assert.match(ut, /\n2\. Plan og gjennomføring av oppsett\/.*\n3\. Det som gjøres i Neo-UI/);
-  assert.match(visTilstand(tilstanden({ repo: filer, neo: [], losninger: ["parkering"] })), /1\. Integrasjonene: ingen fil i oppsett\/ peker på en integrasjon eller en postboks/);
+  assert.match(visTilstand(tilstanden({ repo: filer, neo: [], losninger: ["parkering"] })), /1\. Integrasjonene: ingen fil i oppsett\/ bruker en integrasjon eller en postboks/);
   const ny = visTilstand(tilstanden({ repo: [], neo: STANDARD, losninger: [] }));
   assert.match(ny, /Repoet: 0 filer i oppsett\/, og ingen løsning\.\nSandkassen \(sandkasse\): 2 filer\.\n\nTilstand: ny\..*\n\nNeste: forklar det sandkassen har \(2 filer, i snapshotet\), og legg fram veivalget\./);
   assert.doesNotMatch(ny, /ta snapshotet/, "snapshotet er tatt før tilstanden leses");
   const bak = visTilstand(tilstanden({ repo: filer, neo: ["case-types/parkering.yaml", ...STANDARD], losninger: ["parkering"], refs: [REF], environment: { integrations: [], mailboxes: [] } }));
   assert.match(bak, /Sandkassen \(sandkasse\): 3 filer, 1 av dem i oppsett\/\.\n\nTilstand: fortsett\. Sandkassen er bak repoet: den har 1 av 3 filer i oppsett\/, og mangler 2 \(workflows 2\)\. Det er løkka etter bygg, ikke en gjenoppbygging\.\n\nNeste: fortsett der arbeidet står: overleveringen i løsningens push\/, og åpne PR-er\. Planen \(\/forvaltning:plan\) viser det som mangler/);
-  assert.match(bak, /Før planen, integrasjonene filene peker på, som ikke finnes i sandkassen:\n   - KS_FIKS «Fiks»: mangler i sandkassen/);
+  assert.match(bak, /Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen:\n   - KS_FIKS «Fiks»: mangler i sandkassen/);
+  // En type som er i bruk gjennom stegene, uten en peker: samme liste, og en integrasjon av typen er nok.
+  const STEG = { kind: "steg", ref: "steg:DOCUMASTER", type: "DOCUMASTER", app: "DOCUMASTER", system: "documaster", stegtyper: ["DocumasterOpprettJournalpost"], org: true, files: ["oppsett/workflows/vedtak.yaml"] };
+  const medSteg = (integrations) => visTilstand(tilstanden({ repo: filer, neo: STANDARD, losninger: ["parkering"], refs: [STEG], environment: { integrations, mailboxes: [] } }));
+  assert.match(medSteg([]), /\n   - DOCUMASTER, koblet i organisasjonen: mangler i sandkassen\. oppsett\/workflows\/vedtak\.yaml har steget DocumasterOpprettJournalpost, som kaller med typen\. Ingen peker: koblingen til integrasjonen settes i organisasjonen \(integrationId: org\)\n/);
+  assert.match(medSteg([{ appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" }]), /DOCUMASTER, koblet i organisasjonen: finnes i sandkassen\./);
   const fortsett = visTilstand(tilstanden({ repo: filer, neo: [...filer, "inbox-tags/haster.yaml"], losninger: ["parkering"] }));
   assert.match(fortsett, /Tilstand: fortsett\. Sandkassen har alle 3 filene i oppsett\/\./);
   assert.match(fortsett, /Sandkassen har 1 filer som ikke står i oppsett\/ \(inbox-tags 1\): standardoppsettet, eller noe som er laget i Neo/);

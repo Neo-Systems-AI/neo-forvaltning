@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { avtrykk, behovene, dekningen, forslag, klar, main, render, STEG, ULEST, Usage } from "./klar.mjs";
+import { avtrykk, behovene, dekningen, forslag, sattOpp, main, render, STEG, ULEST, Usage } from "./satt-opp.mjs";
 import { iMappa } from "./manifester.mjs";
 import { dekkerNokkel, folgerNokkel, parseYaml } from "./sjekk.mjs";
 
@@ -109,19 +109,19 @@ test("behovene regnes ut av filene: flytene, veiviserne, strømmene, kartkildene
   assert.ok([EVNE, "veiviser:parkering", "flyt:Parkering – inntak", "strom:Søknad om parkering – innsendt", "integrasjon:altinn"].every(folgerNokkel));
 });
 
-test("klar for innsending bare når alt filene peker på, er på plass", () => {
-  const k = klar(ALT());
-  assert.deepEqual([k.klar, k.mangler, k.uleste, k.neste], [true, 0, 0, null], render(k));
-  assert.match(render(k), /^# Klar for innsending i sandkasse\?\n\nJa: klar for innsending\./);
+test("satt opp bare når alt repoet sier sandkassen skal ha, er på plass", () => {
+  const k = sattOpp(ALT());
+  assert.deepEqual([k.sattOpp, k.mangler, k.uleste, k.neste], [true, 0, 0, null], render(k));
+  assert.match(render(k), /^# Er sandkassen satt opp\?\n\nSandkassen er satt opp: alt repoet sier den skal ha, er på plass\. Det sier ikke at løsningen er riktig eller prøvd: det viser testrunden\./);
   assert.match(rad(k, "Veiviserne", /parkering/).hva, /ført med bevis 2027-03-02 \(ui\), for fila slik den er nå, ikke målt av skriptet\. losninger\/parkering\/krav\/forlop\.md, kravet veiviseren$/);
   assert.deepEqual(k.utenFil, ["`notificationPolicy` «Varsling»"], "typen står slik Neo skriver den, som kode");
   assert.deepEqual(k.deler.map((d) => d.navn), ["Integrasjonene", "Strømmene", "Filene", "Kartkildene", "Evnene", "Flytene", "Veiviserne", "Stegene på kravene"]);
-  assert.equal(rad(klar({ ...ALT(), plan: [PLAN[0]] }), "Filene", /uendret/).hva, "Fila i oppsett/ er i sandkasse, uendret i planen");
+  assert.equal(rad(sattOpp({ ...ALT(), plan: [PLAN[0]] }), "Filene", /uendret/).hva, "Fila i oppsett/ er i sandkasse, uendret i planen");
 });
 
 test("det maskinklienten ikke kan lese, er verken rødt eller grønt til et bevis dekker det", () => {
-  const k = klar({ ...ALT(), dekning: new Map(), steg: [] });
-  assert.deepEqual([k.klar, k.mangler, k.uleste], [false, 0, 5]);
+  const k = sattOpp({ ...ALT(), dekning: new Map(), steg: [] });
+  assert.deepEqual([k.sattOpp, k.mangler, k.uleste], [false, 0, 5]);
   const kilde = rad(k, "Kartkildene", /gatenett/);
   assert.equal(kilde.status, ULEST);
   assert.match(kilde.hva, /^Kartkilden «gatenett» \(oppsett\/case-types\/parkering\.yaml peker på den\): kan ikke leses med maskinklienten\. Kartkildene er bare åpne for en innlogget bruker i Neo$/);
@@ -129,7 +129,7 @@ test("det maskinklienten ikke kan lese, er verken rødt eller grønt til et bevi
   const evne = rad(k, "Evnene", /ALTINN_APPS/);
   assert.match(evne.hva, /^ALTINN_APPS «Altinn test», evnen «sende vedtak og meldinger» \(oppsett\/workflows\/vedtak\.yaml bruker den\): kan ikke leses/);
   assert.match(evne.neste, /Under «Meldingstjeneste» på integrasjonen står «Klar til å sende».*dekker: \["evne:ALTINN_APPS\/Altinn test\/send_correspondence"\]$/, "i anførselstegn, så et navn med komma ikke deles");
-  assert.match(render(k), /Nei: 5 kan ikke leses\.\n\n→ Neste \(Kartkildene\): Kartkilden «gatenett»/);
+  assert.match(render(k), /Sandkassen er ikke satt opp: 5 kan ikke leses\.\n\n→ Neste \(Kartkildene\): Kartkilden «gatenett»/);
 
   // Et bevis som sier at steget ikke kan verifiseres, dekker ingenting, og et steg som ikke er ferdig, heller ikke.
   const med = (sandkasse) => dekningen({ steg: [steget({ fields: { miljo: { sandkasse } } })] });
@@ -140,29 +140,29 @@ test("det maskinklienten ikke kan lese, er verken rødt eller grønt til et bevi
 
 test("et bevis som står inn for en fil, bærer fingeravtrykket av fila: er fila endret, gjelder det ikke", () => {
   // Skriptet skriver ut nøyaktig verdien som skal føres.
-  const uten = klar({ ...ALT(), dekning: new Map(), steg: [] });
+  const uten = sattOpp({ ...ALT(), dekning: new Map(), steg: [] });
   assert.match(rad(uten, "Veiviserne", /parkering/).neste, new RegExp(`dekker: \\["veiviser:parkering@${V}"\\]$`));
   assert.match(rad(uten, "Kartkildene", /uttrykk/).neste, new RegExp(`dekker: \\["kartkilder:oppsett/workflows/inntak\\.yaml@${I}"\\]$`));
 
   // Fila med veiviseren endres: beviset har fingeravtrykket av den gamle, også når det er ført samme dag.
   const ny = VEIVISER.replace("steps: []", "steps: [{ title: Hvem søker }]");
   const endret = { ...ALT(), behov: behovene({ docs: lest({ ...FILER, "oppsett/case-wizards/parkering.yaml": ny }), manifester: ALLE }) };
-  const k = klar(endret);
-  assert.deepEqual([k.klar, k.uleste], [false, 1]);
+  const k = sattOpp(endret);
+  assert.deepEqual([k.sattOpp, k.uleste], [false, 1]);
   const v = rad(k, "Veiviserne", /parkering/);
   assert.equal(v.status, ULEST);
   assert.equal(v.hva, `Veiviseren for sakstypen parkering (oppsett/case-wizards/parkering.yaml): beviset gjelder en annen versjon av fila (fingeravtrykket ${V}; fila har nå ${avtrykk(ny)}), så det gjelder ikke. losninger/parkering/krav/forlop.md, kravet veiviseren`);
   assert.match(v.neste, new RegExp(`dekker: \\["veiviser:parkering@${avtrykk(ny)}"\\]$`));
   // Et nytt bevis ved siden av det gamle gjør raden grønn igjen: rekkefølgen og datoen betyr ingenting.
   const nytt = steget({ krav: "ny", fields: { miljo: { sandkasse: { status: "ferdig", bevis: { dato: "2020-01-01", hvordan: "ui", hva: "x", dekker: [`veiviser:parkering@${avtrykk(ny)}`] } } } } });
-  assert.equal(klar({ ...endret, dekning: dekningen({ steg: [nytt, STEGET], tasks: TASKS }), steg: [STEGET] }).klar, true);
+  assert.equal(sattOpp({ ...endret, dekning: dekningen({ steg: [nytt, STEGET], tasks: TASKS }), steg: [STEGET] }).sattOpp, true);
 
   // Et bevis uten fingeravtrykk står ikke inn for en fil, og en kartkilde gitt som uttrykk følger fila på samme måte.
-  const gammel = klar({ ...ALT(), dekning: dekningen({ steg: [steget({ fields: bevis(["veiviser:parkering", "kartkilde:parkeringssoner", "kartkilde:gatenett", `kartkilder:oppsett/workflows/inntak.yaml@${"0".repeat(12)}`]) })], tasks: TASKS }) });
+  const gammel = sattOpp({ ...ALT(), dekning: dekningen({ steg: [steget({ fields: bevis(["veiviser:parkering", "kartkilde:parkeringssoner", "kartkilde:gatenett", `kartkilder:oppsett/workflows/inntak.yaml@${"0".repeat(12)}`]) })], tasks: TASKS }) });
   assert.match(rad(gammel, "Veiviserne", /parkering/).hva, /beviset har ikke fingeravtrykket av fila, så det gjelder ikke/);
   assert.match(rad(gammel, "Kartkildene", /uttrykk/).hva, new RegExp(`beviset gjelder en annen versjon av fila \\(fingeravtrykket 000000000000; fila har nå ${I}\\)`));
   assert.equal(rad(gammel, "Kartkildene", /gatenett/).status, "ok", "en kartkilde med nøkkelen i fila står ikke inn for en fil");
-  assert.equal(gammel.klar, false);
+  assert.equal(gammel.sattOpp, false);
 });
 
 test("et manifest som ikke sier evnene sine, kan ikke avgjøres, og er aldri grønt", () => {
@@ -171,20 +171,20 @@ test("et manifest som ikke sier evnene sine, kan ikke avgjøres, og er aldri gr�
   const eldre = behovene({ docs: lest(FILER), manifester: { ...ALLE, altinn: { ...ALLE.altinn, integrasjoner: [oppforing] } } });
   assert.deepEqual(eldre.evner, []);
   assert.deepEqual(eldre.uavklart, [{ type: "ALTINN_APPS", files: ["oppsett/workflows/inntak.yaml", "oppsett/workflows/vedtak.yaml"], plugin: "altinn" }]);
-  const k = klar({ ...ALT(), behov: eldre });
+  const k = sattOpp({ ...ALT(), behov: eldre });
   const r = rad(k, "Evnene", /ALTINN_APPS/);
-  assert.deepEqual([k.klar, r.status, r.hva, r.neste], [false, ULEST, "Evnene til ALTINN_APPS (oppsett/workflows/inntak.yaml, oppsett/workflows/vedtak.yaml kaller med den) kan ikke avgjøres: pluginen altinn sier ikke evnene sine", "Oppdater pluginen altinn (/forvaltning:oppdater), og kjør på nytt"]);
+  assert.deepEqual([k.sattOpp, r.status, r.hva, r.neste], [false, ULEST, "Evnene til ALTINN_APPS (oppsett/workflows/inntak.yaml, oppsett/workflows/vedtak.yaml kaller med den) kan ikke avgjøres: pluginen altinn sier ikke evnene sine", "Oppdater pluginen altinn (/forvaltning:oppdater), og kjør på nytt"]);
   assert.equal(rad(k, "Evnene", /Ingen flyt bruker/), undefined, "raden sier aldri «ingen evner» når den ikke vet");
   // Ingen plugin har typen, heller ikke som koblingen er satt i organisasjonen.
   const { documaster: __, ...uten } = ALLE;
   assert.deepEqual(behovene({ docs: lest(FILER), manifester: uten }).uavklart, [{ type: "DOCUMASTER", files: ["oppsett/workflows/vedtak.yaml"], plugin: null }]);
-  assert.match(rad(klar({ ...ALT(), behov: behovene({ docs: lest(FILER), manifester: uten }) }), "Evnene", /DOCUMASTER/).hva, /kan ikke avgjøres: ingen plugin kjenner typen$/);
+  assert.match(rad(sattOpp({ ...ALT(), behov: behovene({ docs: lest(FILER), manifester: uten }) }), "Evnene", /DOCUMASTER/).hva, /kan ikke avgjøres: ingen plugin kjenner typen$/);
   // En tom liste sier «ingen»: det er grønt.
-  assert.equal(rad(klar({ ...ALT(), behov: behovene({ docs: lest({ "oppsett/workflows/v.yaml": VEDTAK.replace("AltinnSendMelding", "AltinnHentInnsending") }), manifester: ALLE }) }), "Evnene", /Ingen flyt bruker/).status, "ok");
+  assert.equal(rad(sattOpp({ ...ALT(), behov: behovene({ docs: lest({ "oppsett/workflows/v.yaml": VEDTAK.replace("AltinnSendMelding", "AltinnHentInnsending") }), manifester: ALLE }) }), "Evnene", /Ingen flyt bruker/).status, "ok");
 });
 
 test("flytene: på, med versjonen i fila og hendelsene sine; ellers sier raden hva som er i veien", () => {
-  const med = (endring) => klar({ ...ALT(), flyter: FLYTER.map((f) => (f.name === "Parkering – send vedtaket" ? { ...f, ...endring } : f)) });
+  const med = (endring) => sattOpp({ ...ALT(), flyter: FLYTER.map((f) => (f.name === "Parkering – send vedtaket" ? { ...f, ...endring } : f)) });
   const utkast = rad(med({ status: "DRAFT", published: false }), "Flytene", /send vedtaket/);
   assert.equal(utkast.status, "mangler");
   assert.match(utkast.hva, /er et utkast, aldri slått på\. 1 stegtype har koblingen til integrasjonen satt i organisasjonen \(integrationId: org\), og må kobles der før flyten kan slås på: DocumasterOpprettJournalpost$/);
@@ -193,40 +193,40 @@ test("flytene: på, med versjonen i fila og hendelsene sine; ellers sier raden h
   assert.match(rad(med({ hasDraft: true }), "Flytene", /send vedtaket/).hva, /er på, men har endringer i Neo som ikke er publisert$/);
   assert.match(rad(med({ notReceiving: { kind: "stream_off", streamName: "Innsendt" } }), "Flytene", /send vedtaket/).hva, /får ingen hendelser: strømmen «Innsendt» er slått av$/);
   assert.match(rad(med({ status: undefined }), "Flytene", /send vedtaket/).hva, /Neo svarte uten status og published$/);
-  const borte = klar({ ...ALT(), flyter: [FLYTER[0]] });
+  const borte = sattOpp({ ...ALT(), flyter: [FLYTER[0]] });
   assert.match(rad(borte, "Flytene", /send vedtaket/).hva, /finnes ikke i sandkasse$/);
-  assert.equal(rad(klar({ ...ALT(), flyter: [...FLYTER, FLYTER[0]] }), "Flytene", /inntak/).status, "mangler", "to flyter med samme navn");
-  const scope = klar({ ...ALT(), flyter: { feil: "GET /api/workflows → 403: mangler scope", scope: true } });
+  assert.equal(rad(sattOpp({ ...ALT(), flyter: [...FLYTER, FLYTER[0]] }), "Flytene", /inntak/).status, "mangler", "to flyter med samme navn");
+  const scope = sattOpp({ ...ALT(), flyter: { feil: "GET /api/workflows → 403: mangler scope", scope: true } });
   assert.deepEqual([rad(scope, "Flytene", /ikke lest/).status, rad(scope, "Flytene", /ikke lest/).neste], [ULEST, "Gi maskinklienten scopet workflow:read («Se» på raden «Saksoppsett og flyter» under API-klienter i Neo), og kjør på nytt"]);
 });
 
 test("integrasjonene, strømmene og filene: det første som ikke er grønt, er neste steg", () => {
   const en = { system: "documaster", navn: "Documaster", rolle: "system", status: "mangler", neste: "Sett documaster.utsteder", hvorfor: ["x"], rader: [{ hva: "a", status: "mangler" }, { hva: "b", status: "ok" }] };
   const rod = { systems: [...GRONN.systems, en], ukjente: [], merknader: [] };
-  const k = klar({ ...ALT(), integrasjoner: rod, eksport: { ok: true, files: [], notExported: [] }, plan: [{ path: "workflows/inntak.yaml", action: "rejected", reasons: ["definition, node hendelse, streamId: stream «Søknad om parkering – innsendt» finnes ikke i sandboxen."] }, { path: "workflows/vedtak.yaml", action: "create" }, { path: "case-types/parkering.yaml", action: "update" }] });
-  assert.equal(k.klar, false);
+  const k = sattOpp({ ...ALT(), integrasjoner: rod, eksport: { ok: true, files: [], notExported: [] }, plan: [{ path: "workflows/inntak.yaml", action: "rejected", reasons: ["definition, node hendelse, streamId: stream «Søknad om parkering – innsendt» finnes ikke i sandboxen."] }, { path: "workflows/vedtak.yaml", action: "create" }, { path: "case-types/parkering.yaml", action: "update" }] });
+  assert.equal(k.sattOpp, false);
   assert.deepEqual(k.neste, { del: "Integrasjonene", hva: "Documaster (documaster): 1 rad er ikke grønn i oversikten", gjor: "Sett documaster.utsteder" });
-  assert.match(rad(klar({ ...ALT(), integrasjoner: { ...rod, systems: [{ ...en, rader: [...en.rader, { hva: "c", status: "bevis" }] }] } }), "Integrasjonene", /Documaster/).hva, /: 2 rader er ikke grønne i oversikten$/);
+  assert.match(rad(sattOpp({ ...ALT(), integrasjoner: { ...rod, systems: [{ ...en, rader: [...en.rader, { hva: "c", status: "bevis" }] }] } }), "Integrasjonene", /Documaster/).hva, /: 2 rader er ikke grønne i oversikten$/);
   assert.match(rad(k, "Strømmene", /innsendt/).hva, /finnes ikke i sandkasse$/);
   assert.match(rad(k, "Strømmene", /innsendt/).neste, /med navnet «Søknad om parkering – innsendt» nøyaktig slik\. Planen avviser flyten til strømmen finnes$/);
   assert.match(rad(k, "Filene", /avvist/).hva, /^oppsett\/workflows\/inntak\.yaml er avvist i planen: definition, node hendelse/);
   assert.match(rad(k, "Filene", /er ikke i sandkasse/).hva, /^1 fil er ikke i sandkasse \(oppsett\/workflows\/vedtak\.yaml\)$/);
   assert.match(rad(k, "Filene", /ulik/).hva, /^1 fil er ulik i repoet og i sandkasse/);
-  const ulest = klar({ ...ALT(), eksport: { feil: "fetch failed" }, plan: { feil: "fetch failed" }, integrasjoner: null });
+  const ulest = sattOpp({ ...ALT(), eksport: { feil: "fetch failed" }, plan: { feil: "fetch failed" }, integrasjoner: null });
   assert.deepEqual([rad(ulest, "Filene", /ikke lest/).status, rad(ulest, "Strømmene", /innsendt/).status, rad(ulest, "Integrasjonene", /ikke lest/).status], [ULEST, ULEST, ULEST], "det som ikke er lest, er aldri grønt");
-  const tom = klar({ behov: behovene({ docs: [] }), integrasjoner: { systems: [], ukjente: [], merknader: [] }, eksport: { ok: true, files: [], notExported: [] }, plan: [], flyter: null });
-  assert.equal(tom.klar, false, "uten en løsning er det ingenting å sende inn i");
-  assert.match(rad(tom, "Filene", /Ingen filer/).hva, /ingen løsning er bygget/);
+  const tom = sattOpp({ behov: behovene({ docs: [] }), integrasjoner: { systems: [], ukjente: [], merknader: [] }, eksport: { ok: true, files: [], notExported: [] }, plan: [], flyter: null });
+  assert.equal(tom.sattOpp, false, "uten filer sier repoet ikke hva sandkassen skal ha");
+  assert.match(rad(tom, "Filene", /Ingen filer/).hva, /repoet sier ikke ennå hva som skal stå i sandkasse$/);
 });
 
 test("stegene på kravene: gjort med bevis, eller ikke et steg i miljøet; et steg uten bevis er ikke ferdig", () => {
   const steg = [STEGET, steget({ krav: "team", file: "losninger/parkering/krav/roller.md", steg: "Teamet settes opp" }), steget({ krav: "frist", file: "f.md", steg: "Varslingen settes", fields: { miljo: { sandkasse: { status: "ferdig" } } } }), steget({ krav: "prod", file: "f.md", steg: "Kilden lages i produksjonen", fields: { miljo: { sandkasse: { status: "gjelder-ikke", hvorfor: "Gjelder produksjonen" } } } })];
-  const k = klar({ ...ALT(), steg });
+  const k = sattOpp({ ...ALT(), steg });
   assert.deepEqual(["Teamet", "Varslingen", "Kilden", "Veiviseren"].map((n) => rad(k, "Stegene på kravene", new RegExp(n)).status), ["mangler", "bevis", "info", "ok"]);
   assert.equal(rad(k, "Stegene på kravene", /Teamet/).hva, "«Teamet settes opp» (losninger/parkering/krav/roller.md, kravet team) er ikke ført som gjort i sandkasse");
   assert.equal(rad(k, "Stegene på kravene", /Varslingen/).neste, "Verifiser steget i Neo: les at det er gjort, og før beviset under miljo.sandkasse på steget: { dato, hvordan, hva }", "et steg på et krav har ingen oppskrift");
   assert.equal(rad(k, "Stegene på kravene", /Kilden/).hva, "«Kilden lages i produksjonen» (f.md, kravet prod) gjelder ikke i sandkasse: Gjelder produksjonen");
-  assert.deepEqual([k.klar, k.mangler], [false, 2]);
+  assert.deepEqual([k.sattOpp, k.mangler], [false, 2]);
 });
 
 test("det samme steget: ett steg i én løsning og i felles, aldri på tvers av to løsninger", () => {
@@ -234,7 +234,7 @@ test("det samme steget: ett steg i én løsning og i felles, aldri på tvers av 
   const a = (fields = {}) => steget({ krav: "team", file: "losninger/parkering/krav/roller.md", sted: "parkering", steg: tekst, fields });
   const b = (fields = {}) => steget({ krav: "team", file: "losninger/skjenking/krav/roller.md", sted: "skjenking", steg: tekst, fields });
   const f = (fields = {}) => steget({ krav: "team-felles", file: "felles/krav/roller.md", sted: "felles", felles: true, steg: tekst, fields });
-  const rader = (steg) => stegene(klar({ ...ALT(), steg: [STEGET, ...steg] })).filter((r) => /Teamet/.test(r.hva)).map((r) => [r.status, r.hva.replace(`«${tekst}» `, "")]);
+  const rader = (steg) => stegene(sattOpp({ ...ALT(), steg: [STEGET, ...steg] })).filter((r) => /Teamet/.test(r.hva)).map((r) => [r.status, r.hva.replace(`«${tekst}» `, "")]);
 
   // Beviset i den ene løsningen gjelder ikke den andre: to rader, og den uten bevis mangler.
   assert.deepEqual(rader([a(bevis()), b()]), [
@@ -257,12 +257,12 @@ test("det samme steget: ett steg i én løsning og i felles, aldri på tvers av 
   assert.deepEqual(rader([a(gjelderIkke), c(utenBevis)]).map(([s]) => s), ["bevis"], "gjelder-ikke på ett krav vinner ikke over ferdig uten bevis på et annet");
   assert.deepEqual(rader([a(gjelderIkke), c()]).map(([s]) => s), ["mangler"]);
   assert.deepEqual(rader([a(gjelderIkke), c(gjelderIkke)]).map(([s]) => s), ["info"]);
-  assert.match(stegene(klar({ ...ALT(), steg: [STEGET, a(), c()] })).find((r) => /Teamet/.test(r.hva)).neste, /Står steget på flere krav i løsningen, føres det ett sted$/);
+  assert.match(stegene(sattOpp({ ...ALT(), steg: [STEGET, a(), c()] })).find((r) => /Teamet/.test(r.hva)).neste, /Står steget på flere krav i løsningen, føres det ett sted$/);
 });
 
 test("et steg som er det samme som en rad skriptet måler, følger raden i stedet for å gjenta den", () => {
   const folger = (nokler, mer = {}) => steget({ krav: "inn", steg: "Strømmen «Søknad om parkering – innsendt» lages, og inntaket slås på", fields: { folger: nokler, ...mer } });
-  const kjor = (steg, o = {}) => stegene(klar({ ...ALT(), ...o, steg: [STEGET, steg] })).find((r) => /Strømmen/.test(r.hva));
+  const kjor = (steg, o = {}) => stegene(sattOpp({ ...ALT(), ...o, steg: [STEGET, steg] })).find((r) => /Strømmen/.test(r.hva));
   const begge = ["strom:Søknad om parkering – innsendt", "flyt:Parkering – inntak"];
 
   // Grønt når radene er grønne, uten eget bevis.
@@ -289,25 +289,25 @@ test("et steg som er det samme som en rad skriptet måler, følger raden i stede
   assert.deepEqual(forslag("Strømmen «Søknad om parkering» lages", BEHOV), [], "et annet navn");
   const uten = kjor(steget({ krav: "inn", steg: "Strømmen «Søknad om parkering – innsendt» lages under integrasjonen" }));
   assert.match(uten.neste, /eller status: gjelder-ikke med hvorfor\. Teksten nevner strom:Søknad om parkering – innsendt, som skriptet måler: er steget det samme som raden, før folger: \["strom:Søknad om parkering – innsendt"\] på steget i stedet\.$/);
-  assert.doesNotMatch(stegene(klar({ ...ALT(), steg: [STEGET, steget({ krav: "t", steg: "Teamet settes opp" })] })).find((r) => /Teamet/.test(r.hva)).neste, /folger/);
+  assert.doesNotMatch(stegene(sattOpp({ ...ALT(), steg: [STEGET, steget({ krav: "t", steg: "Teamet settes opp" })] })).find((r) => /Teamet/.test(r.hva)).neste, /folger/);
 });
 
 test("et repo på en eldre mal: det første er å oppdatere repoet, og ingen rad ber om en form repoet ikke godtar", () => {
   const bak = { hva: "mal", repo: "0.13.0", plugin: "0.14.0" };
-  const k = klar({ ...ALT(), dekning: new Map(), bak, steg: [steget({ krav: "t", steg: "Strømmen «Søknad om parkering – innsendt» lages" }), steget({ krav: "f", steg: "Varslingen settes", fields: { miljo: { sandkasse: { status: "ferdig" } } } })] });
-  assert.equal(k.klar, false);
+  const k = sattOpp({ ...ALT(), dekning: new Map(), bak, steg: [steget({ krav: "t", steg: "Strømmen «Søknad om parkering – innsendt» lages" }), steget({ krav: "f", steg: "Varslingen settes", fields: { miljo: { sandkasse: { status: "ferdig" } } } })] });
+  assert.equal(k.sattOpp, false);
   assert.deepEqual(k.neste, { del: "Repoet", hva: "Repoet er på malen 0.13.0, og pluginen er laget for 0.14.0. Sjekken i repoet godtar ikke formen bevisene og stegene føres i", gjor: "Oppdater repoet (/forvaltning:oppdater), og kjør på nytt" });
   const neste = k.deler.flatMap((d) => d.rader).map((r) => r.neste).filter(Boolean);
   assert.ok(neste.length > 5);
   for (const n of neste) assert.doesNotMatch(n, /dekker|folger|miljo\./, n);
   assert.match(rad(k, "Veiviserne", /parkering/).neste, /publiser den når den ikke er det\. Oppdater repoet først \(\/forvaltning:oppdater\): beviset føres i en form repoet får med oppdateringen\.$/);
   assert.equal(rad(k, "Stegene på kravene", /Strømmen/).neste, "Oppdater repoet først (/forvaltning:oppdater) før status og bevis føres på steget");
-  assert.match(rad(klar({ ...ALT(), bak: { hva: "sjekk", repo: "4.8.0", plugin: "4.9.0" } }), "Repoet", /Repoet/).hva, /^Repoet er på sjekken 4\.8\.0/);
-  assert.equal(klar(ALT()).deler[0].navn, "Integrasjonene", "i takt: ingen rad om repoet");
+  assert.match(rad(sattOpp({ ...ALT(), bak: { hva: "sjekk", repo: "4.8.0", plugin: "4.9.0" } }), "Repoet", /Repoet/).hva, /^Repoet er på sjekken 4\.8\.0/);
+  assert.equal(sattOpp(ALT()).deler[0].navn, "Integrasjonene", "i takt: ingen rad om repoet");
 });
 
 test("skriptet leser repoet og sandkassen, og gir exit 0 bare når alt er grønt", async () => {
-  const root = mkdtempSync(join(tmpdir(), "klar-"));
+  const root = mkdtempSync(join(tmpdir(), "satt-opp-"));
   const skriv = (p, t) => {
     mkdirSync(dirname(join(root, p)), { recursive: true });
     writeFileSync(join(root, p), typeof t === "string" ? t : JSON.stringify(t));
@@ -342,7 +342,7 @@ test("skriptet leser repoet og sandkassen, og gir exit 0 bare når alt er grønt
     };
     const utkast = await kjor({ api: api("DRAFT") });
     assert.equal(utkast.kode, 1);
-    assert.match(utkast.ut, /Nei: 2 mangler, og 1 kan ikke leses\.\n\n→ Neste \(Flytene\): Flyten «Varsel» \(oppsett\/workflows\/varsel\.yaml\) er et utkast, aldri slått på\n  Slå flyten på med bryteren i lista over flyter i sandkasse/);
+    assert.match(utkast.ut, /Sandkassen er ikke satt opp: 2 mangler, og 1 kan ikke leses\.\n\n→ Neste \(Flytene\): Flyten «Varsel» \(oppsett\/workflows\/varsel\.yaml\) er et utkast, aldri slått på\n  Slå flyten på med bryteren i lista over flyter i sandkasse/);
     assert.deepEqual(kall.filter((k) => !k.includes("environment")), ["GET /api/config/export", "POST /api/config/plan-set", "GET /api/workflows"], "bare lesing, og planen som ikke lagrer");
     assert.equal(kall.filter((k) => k.includes("environment")).length, 1, "sandkassen leses én gang");
     assert.match(utkast.ut, new RegExp(`dekker: \\["veiviser:parkering@${V}"\\]`), "skriptet skriver ut verdien som skal føres");
@@ -351,9 +351,9 @@ test("skriptet leser repoet og sandkassen, og gir exit 0 bare når alt er grønt
     skriv("losninger/parkering/krav/forlop.md", medBevis(`veiviser:parkering@${V}`));
     const klart = await kjor({ api: api("ACTIVE") });
     assert.equal(klart.kode, 0, klart.ut);
-    assert.match(klart.ut, /Ja: klar for innsending\./);
+    assert.match(klart.ut, /Sandkassen er satt opp: /);
     const json = JSON.parse((await kjor({ api: api("ACTIVE") }, ["--json"])).ut);
-    assert.deepEqual([json.klar, json.behov.veivisere[0].sakstype], [true, "parkering"]);
+    assert.deepEqual([json.sattOpp, json.behov.veivisere[0].sakstype], [true, "parkering"]);
 
     // Fila endres etter beviset: fingeravtrykket er et annet, uten git og uten dato.
     skriv("oppsett/case-wizards/parkering.yaml", `${VEIVISER}# en endring\n`);

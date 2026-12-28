@@ -165,7 +165,7 @@ oppdateres.
    `oppskrift`. En integrasjon har også `evner`, uttrykkelig: det den må være klar for utover «klar til bruk», hver
    med `id` slik Neo har den, `navn`, `steg` (stegtypene i en flyt som bruker evnen, slik de står under `steg` i
    `neo-typer.json`) og `doc` (hva som leses i Neo for å se at den er klar). Har den ingen, står `evner: []`.
-   `klar.mjs` i `forvaltning` lister evnene flytene bruker.
+   `satt-opp.mjs` i `forvaltning` lister evnene flytene bruker.
 3. Skriv stegene i oppskriften (`plugins/<system>/docs/`), under overskriften `oppskrift` viser til.
 4. Bump pluginen.
 
@@ -193,7 +193,7 @@ står med navn i utstederens del av config-fila. Systemene som kan bruke den, ne
 Ingen annen plugin endres.
 
 **Et nytt steg i Neo** som kaller med en integrasjon, eller som slår opp i en kartkilde: legg det inn under `steg` i
-`neo-typer.json`, og kjør `node scripts/sync-shared.mjs`. `klar.mjs` i `forvaltning` leser kopien i pluginen.
+`neo-typer.json`, og kjør `node scripts/sync-shared.mjs`. `satt-opp.mjs` i `forvaltning` leser kopien i pluginen.
 
 **Sjekken fanger det som mangler.** `node scripts/check.mjs` er rød når en type eller en utsteder i `neo-typer.json`
 ikke har en plugin, når et manifest har en type, en rolle, en autentisering eller en utsteder Neo ikke har, når en

@@ -176,6 +176,41 @@ test("i bruk: bare en peker i oppsettet eller neo.iBruk i config-fila, og sandka
   assert.match(rad(paa, "maskinporten", /Ingen klient i bruk/).hva, /utstedt her/);
 });
 
+test("i bruk følger også av stegene: en flyt med et steg som kaller med en integrasjon, uten en peker til den", () => {
+  // Koblingen til integrasjonen er satt i organisasjonen (integrationId: org), så fila har ingen peker. Stegtypen sier
+  // typen (kopien av Neos typer), og typen er i bruk uten at kunderepoet fører den i neo.iBruk.
+  const flyt = (noder) => `apiVersion: neo-config/v1\nkind: workflow\nspec:\n  name: Arkiver\n  definition:\n    nodes:\n${noder.map(([type, id]) => `      - id: n\n        data:\n          type: ${type}\n${id ? `          integrationId: "${id}"\n` : ""}`).join("")}`;
+  const root = mkdtempSync(join(tmpdir(), "integrasjoner-"));
+  write(root, "oppsett/workflows/arkiver.yaml", flyt([["DocumasterOpprettJournalpost", "org"], ["DocumasterOpprettDokument", "org"], ["SetCaseStatus", null]]));
+  write(root, "oppsett/workflows/journal.yaml", flyt([["DocumasterOpprettJournalpost", "org"], ["OppslagKrr", "ref:integration:KRR/Kontaktregisteret"]]));
+  write(root, "oppsett/workflows/sok.yaml", flyt([["OppslagKrr", null]]));
+  const refs = refsIn(root, "oppsett", ALLE);
+  rmSync(root, { recursive: true });
+  assert.deepEqual(refs.map((r) => [r.kind, r.ref, r.system, r.files, r.stegtyper ?? null, r.org ?? null]), [
+    ["steg", "steg:DOCUMASTER", "documaster", ["oppsett/workflows/arkiver.yaml", "oppsett/workflows/journal.yaml"], ["DocumasterOpprettDokument", "DocumasterOpprettJournalpost"], true],
+    ["integration", "ref:integration:KRR/Kontaktregisteret", "krr", ["oppsett/workflows/journal.yaml"], null, null],
+    ["steg", "steg:KRR", "krr", ["oppsett/workflows/sok.yaml"], ["OppslagKrr"], false],
+  ], "et steg med en peker teller gjennom pekeren; et steg som ikke kaller med en integrasjon, teller ikke");
+  assert.deepEqual([...iBruk(ALLE.documaster, { data: {}, refs })], ["integrasjoner:DOCUMASTER"], "samme begrep som for en peker");
+
+  const doc = refs.filter((r) => r.type === "DOCUMASTER");
+  const uten = kjor({ refs: doc, environment: { integrations: [], mailboxes: [] }, plugins: ["documaster"] });
+  assert.deepEqual(part(uten, "documaster").hvorfor, ["DOCUMASTER, koblet i organisasjonen: oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml har stegene DocumasterOpprettDokument, DocumasterOpprettJournalpost, som kaller med typen. Ingen peker: koblingen til integrasjonen settes i organisasjonen (integrationId: org)"]);
+  const mangler = rad(uten, "documaster", /^En integrasjon av typen DOCUMASTER i sandkassen$/);
+  assert.deepEqual([mangler.status, mangler.neste], ["mangler", "Lag integrasjonen i sandkassen i Neo-UI, med typen DOCUMASTER, og kjør «Verifiser». Koble så stegene til den i Neo-UI (oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml: DocumasterOpprettDokument, DocumasterOpprettJournalpost)"]);
+  assert.equal(rad(uten, "documaster", /finnes i sandkassen, men er ikke i bruk/), undefined);
+  assert.notEqual(part(uten, "documaster").neste, "Ingenting å gjøre: ikke i bruk");
+  // Navnet på integrasjonen står ikke i fila: en integrasjon av typen er nok.
+  const med = kjor({ refs: doc, environment: { integrations: [{ appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" }], mailboxes: [] }, plugins: ["documaster"] });
+  assert.equal(rad(med, "documaster", /^En integrasjon av typen DOCUMASTER i sandkassen$/).status, "ok");
+  assert.equal(rad(kjor({ refs: doc, plugins: ["documaster"] }), "documaster", /^En integrasjon av typen DOCUMASTER i sandkassen$/).status, "ukjent", "sandkassen er ikke lest");
+  // Et steg uten integrationId sier ikke hvor koblingen settes.
+  assert.match(part(kjor({ refs: refs.filter((r) => r.ref === "steg:KRR"), plugins: ["krr"] }), "krr").hvorfor[0], /^KRR, uten peker: oppsett\/workflows\/sok\.yaml har steget OppslagKrr, som kaller med typen\. Ingen peker: steget sier ikke hvilken integrasjon$/);
+  // En type ingen plugin kjenner, står som ukjent, som for en peker.
+  const { documaster: _, ...andre } = ALLE;
+  assert.deepEqual(kjor({ refs: doc.map((r) => ({ ...r, system: null })), plugins: [], manifester: andre }).ukjente.map((u) => [u.hva, u.hvor]), [["DOCUMASTER (integrasjoner)", "oppsett/workflows/arkiver.yaml, oppsett/workflows/journal.yaml"]]);
+});
+
 test("en ny Fiks-integrasjon hos en kunde: bare kunderepoet endres, med en peker til", () => {
   const refs = [ref("ref:integration:KS_FIKS/Fiks"), ref("ref:integration:KS_FIKS/Fiks barnehage")];
   const r = kjor({ refs, environment: { integrations: [{ appName: "KS_FIKS", name: "Fiks", ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, plugins: ["fiks", "maskinporten"] });

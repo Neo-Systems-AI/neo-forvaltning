@@ -153,13 +153,15 @@ export const iSandkassen = (environment) =>
     ? []
     : [...(environment.integrations ?? []).map((x) => ({ slag: "integrasjoner", type: x.appName, ref: x.ref })), ...(environment.mailboxes ?? []).map((x) => ({ slag: "postbokser", type: x.provider, ref: x.ref }))];
 
-// Der kunderepoet sier hva det bruker i Neo uten at oppsettet peker på det: `neo.iBruk` i config-fila, per slag.
+// Der kunderepoet sier hva det bruker i Neo uten at noen fil i oppsettet viser det: `neo.iBruk` i config-fila, per
+// slag.
 //   "neo": { "iBruk": { "innlogging": ["ENTRA_ID"], "provisjonering": ["SCIM"] } }
 export const I_BRUK = "neo.iBruk";
 export const erklart = (data) => SLAG.flatMap((slag) => [].concat(get(data, `${I_BRUK}.${slag}`) ?? []).map((type) => ({ slag, type: String(type) })));
 
-// «I bruk»: en type er i bruk når oppsettet peker på den (en peker i `oppsett/`), eller når kunderepoet sier det
-// (`neo.iBruk`). Ingenting annet. En postboks i bruk trenger integrasjonen den kobles til gjennom, så den er også i
+// «I bruk»: en type er i bruk når oppsettet viser det (en peker i `oppsett/`, eller et steg i en flyt som kaller med
+// typen uten en peker: `refs`, fra refsIn i integrasjoner.mjs), eller når kunderepoet sier det (`neo.iBruk`, for det
+// ingen fil viser). Ingenting annet. En postboks i bruk trenger integrasjonen den kobles til gjennom, så den er også i
 // bruk. Svaret er oppføringene som «<slag>:<type>».
 export function iBruk(manifest, { data = {}, refs = [] } = {}) {
   const sett = [...refs.map((r) => ({ slag: r.slag, type: r.type })), ...erklart(data)];

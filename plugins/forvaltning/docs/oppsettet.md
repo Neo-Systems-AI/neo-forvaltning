@@ -117,19 +117,21 @@ filer fra installasjonen, og skriptene kjører den derfra. Stien er `installPath
 Skråstrek-kommandoene og hookene til en ny plugin lastes først med `/reload-plugins`, eller neste gang Claude Code
 startes. Si det på én linje når oppsettet er ferdig, ikke som et steg på veien.
 
-## Klar for innsending
+## Satt opp
 
-Oppsettet av en løsning i sandkassen er ferdig når en sak kan sendes inn og gå gjennom løsningen. Det måles, med ett
-skript:
+Sandkassen er **satt opp** når alt repoet sier den skal ha, er på plass og virker teknisk. Tilstanden er den samme for
+alle løsninger: den følger av filene i `oppsett/`, stegene på kravene og integrasjonene som er i bruk, ikke av hva
+løsningen er eller hvilken kanal sakene kommer inn i. Den sier ingenting om at løsningen er riktig eller prøvd: det
+viser testrunden, som kommer etterpå. Det måles, med ett skript:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/klar.mjs"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/satt-opp.mjs"
 ```
 
 Skriptet har ingen liste per løsning. Det regner ut hva sandkassen trenger av det filene i `oppsett/` peker på, og
 holder det mot sandkassen: integrasjonene, strømmene, filene, kartkildene, evnene integrasjonene må være klare for,
-flytene, veiviserne, og stegene på kravene. Det svarer «klar for innsending», eller lister det som mangler, med ett
-neste steg. Bare lesing.
+flytene, veiviserne, og stegene på kravene. Det svarer «Sandkassen er satt opp», eller «Sandkassen er ikke satt opp»
+med det som mangler og ett neste steg. Bare lesing.
 
 - **Agenten går til skriptet er grønt.** Den tar neste steg, kjører skriptet igjen, og tar det neste, uten å spørre
   om lov for det den kan gjøre selv. Den stopper bare for det et menneske må gjøre: en ekte identitet, en hemmelighet,
@@ -176,7 +178,6 @@ verdiene som leses tilbake fra systemene, personaene for oppsettet, kildene fra 
    det som er verifisert, og en ny økt starter riktig.
 4. **Neste verdi går på en ny grein** `etablering` fra `main`. Det er aldri mer enn én åpen om gangen.
 
-Agenten merger selv. Hvem som godkjenner hva når kunden har valgt det, står i README-en til `solution`, under «Løkka».
-Etableringen endrer ikke `oppsett/`, så bare en godkjenning GitHub krever, stopper den: da ber agenten om
-godkjenningen, og merger når den er gitt. Agenten spør ikke kunden om styring, og ber aldri en kunde uten godkjenner
-om å skaffe en.
+Agenten merger selv. Styringen er kundens, og settes i GitHub: bare en godkjenning GitHub krever, stopper en merge.
+Da ber agenten om godkjenningen, og merger når den er gitt. Agenten spør ikke kunden om styring. Det samme gjelder
+endringene i `oppsett/`, slik README-en til `solution` sier under «Løkka».

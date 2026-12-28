@@ -1,6 +1,6 @@
 # forvaltning
 
-Oppsettet i Neo som filer i et repo, endret med PR, og godkjent av kunden når kunden har en godkjenner. Brukes i et repo laget fra
+Oppsettet i Neo som filer i et repo, endret med PR, med styringen kunden har satt i GitHub. Brukes i et repo laget fra
 [`neo-forvaltning-mal`](https://github.com/Neo-Systems-AI/neo-forvaltning-mal).
 
 | Skill | Hva | Endrer Neo |
@@ -40,8 +40,9 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 - `tilstand.mjs` holder filene i `oppsett/` mot filene Neo skriver for sandkassen, og sier om repoet er nytt, om
   sandkassen må bygges opp igjen fra repoet, eller om arbeidet fortsetter. Bare lesing; `start` velger vei med den.
   Den lister også de åpne PR-ene som endrer `oppsett/`, så versjonen velges før planen.
-- `klar.mjs` sier om sandkassen er klar for innsending: det filene i `oppsett/` peker på (integrasjonene, strømmene,
-  kartkildene, evnene, flytene, veiviserne og stegene på kravene), holdt mot sandkassen, med ett neste steg. Det
+- `satt-opp.mjs` sier om sandkassen er satt opp: alt repoet sier den skal ha (integrasjonene, strømmene, kartkildene,
+  evnene, flytene, veiviserne og stegene på kravene), holdt mot sandkassen, med ett neste steg. Definisjonen står i
+  «Satt opp» i `docs/oppsettet.md`. Det
   maskinklienten ikke kan lese, står som «kan ikke leses» til et bevis dekker det. Bare lesing; exit 0 bare når alt er
   grønt.
 - `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og godkjenneren
