@@ -175,7 +175,8 @@ oppdateres.
 2. `plugins/<system>/neo-plugin.json`: `format`, `plugin`, `system` (navnet på den eksterne parten), og typene som over.
    Utsteder systemet klienter selv, har manifestet også `utsteder`. Systemene stegene i oppskriften logger inn i, står
    i `identiteter`, slik personaene navngir dem; ett av flere skrives som en liste i lista. Feltet står uttrykkelig:
-   `identiteter: []` når ingen steg logger inn. Oversikten over integrasjonene sier før et steg starter om en persona
+   `identiteter: []` når ingen steg logger inn. Innloggingen hos en utsteder står i utstederens manifest, ikke i
+   systemets: den trengs bare når kunden har valgt den utstederen. Oversikten over integrasjonene sier før et steg starter om en persona
    med identiteten mangler.
 3. `plugins/<system>/docs/<system>.md`, med formen oppskriftene har: «Hvem gjør hva», «Tilgangen» med tabellen
    (Tilgangen, Sjekken, Mangler den), stegene som `###` med **Hvem**, **Leser tilbake**, **Ferdig når** og
