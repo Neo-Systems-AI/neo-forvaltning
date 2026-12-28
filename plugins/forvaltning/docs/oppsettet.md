@@ -188,20 +188,22 @@ verdiene som leses tilbake fra systemene, personaene for oppsettet, kildene fra 
 
 1. **Se først etter en åpen etablering.** Trappa (`check-setup.mjs`) viser den i trinn 3, også før trappa er grønn:
    en grein på origin som heter `etablering` eller `etablering/<noe>`, med eller uten PR. `tilstand.mjs` viser det
-   samme, med nummeret på PR-en. Finnes en, bytter agenten til den greina (`git switch <greina>`) og fortsetter der.
+   samme, med nummeret på PR-en. Finnes en, henter agenten greina og bytter til den
+   (`git fetch origin && git switch <greina>`), og fortsetter der. Sier raden at greina kan være merget, ser agenten
+   etter først.
 2. **Alt går på én grein,** `etablering` eller `etablering/<noe>`, fra `main`, med én åpen PR. Ikke én PR per verdi, og
    ikke én per økt. Agenten committer og pusher etter hver verdi som er verifisert, så det som er gjort, ligger på
-   origin.
-3. **Agenten merger én gang.** Når, følger tilstanden `tilstand.mjs` sier:
-   - **Ny** (repoet har ingen løsning og ingen filer i `oppsett/`): når trappa er grønn og intervjuet er ført. Repoet
-     sier ikke at sandkassen skal ha noe ennå, så `etablert.mjs` har ingenting å måle og blir ikke grønn. Løsningen
-     starter etterpå på sin egen grein fra `main`.
-   - **Gjenoppbygging eller fortsett** (repoet har filer i `oppsett/`): når sandkassen er etablert (`etablert.mjs` er
-     grønn).
+   origin. Det første snapshotet av sandkassen er med i etableringen.
+3. **Agenten merger én gang.** Når, følger om `oppsett/` har filer:
+   - **Uten filer i `oppsett/`:** når trappa er grønn og intervjuet er ført. Repoet sier ikke at sandkassen skal ha
+     noe ennå, så `etablert.mjs` har ingenting å måle og blir ikke grønn.
+   - **Med filer i `oppsett/`:** når sandkassen er etablert (`etablert.mjs` er grønn).
 
-   Sjekken av repoet (`check` i `.claude/method.json`) er grønn før merge. En økt som stopper før det, lar PR-en stå
-   åpen, med det som er pushet. Neste økt finner den i steg 1 og fortsetter der.
-4. **Etter merge er etableringen ferdig.** Det som endres senere, går som endringen det hører til, slik løkka sier.
+   `neo.iBruk` i config-fila endrer ikke regelen. Sjekken av repoet (`check` i `.claude/method.json`) er grønn før
+   merge, og greina slettes i samme kommando: `gh pr merge --merge --delete-branch`. En økt som stopper før det, lar
+   PR-en stå åpen, med det som er pushet. Neste økt finner den i steg 1 og fortsetter der.
+4. **Etter merge er etableringen ferdig.** Det som kommer etterpå, går på sin egen grein fra `main`: landskapet,
+   research på kunden (01), og hver løsning. Det som endres senere, går som endringen det hører til, slik løkka sier.
 
 Til personen heter det fortsatt bare at endringene er lagret, også mens PR-en står åpen.
 

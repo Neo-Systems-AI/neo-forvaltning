@@ -26,7 +26,7 @@
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, realpathSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve as absolutt } from "node:path";
 
 import { load, resolve } from "./lib/neo-config.mjs";
 import { apiSettings, neoApi, neoToken, NeoApiError } from "./lib/neo-api.mjs";
@@ -141,7 +141,9 @@ export function leddene(rot, sti, { maaFinnes = true } = {}) {
 }
 
 // Når fila i snapshotet sist ble skrevet: commiten når den er committet og uendret, ellers tiden på fila.
-export function skrevet(fil, { cmd = (a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() } = {}) {
+export function skrevet(gitt, { cmd = (a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() } = {}) {
+  // Absolutt sti: git kjøres i mappa til fila, og en relativ sti ville blitt lest derfra og ikke truffet fila.
+  const fil = absolutt(gitt);
   try {
     const dir = dirname(fil);
     if (!cmd(["-C", dir, "status", "--porcelain", "--", fil])) {

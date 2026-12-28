@@ -191,26 +191,66 @@ const LOYPA = ["forvaltning", "solution"];
 // Greinene etableringen går på: `etablering`, eller `etablering/<noe>` («Etableringen» i docs/oppsettet.md).
 export const erEtablering = (grein) => /^etablering(\/[^\s]+)?$/.test(String(grein ?? ""));
 
+// Repoet på verten, lest av adressen til origin: { vert, repo: "<eier>/<navn>" }, eller null når adressen ikke har dem.
+export function origin(url) {
+  const vert = host(url);
+  const m = /[/:]([^/:\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(String(url ?? "").trim());
+  return vert && m ? { vert, repo: m[1] } : null;
+}
+
+// Origin får ti sekunder på å svare, og git spør aldri om et passord i terminalen: skriptet skal ikke bli stående.
+export const ORIGIN_GRENSE = { timeout: 10_000, env: { GIT_TERMINAL_PROMPT: "0" } };
+
 /**
- * Etableringene som står åpne: greinene på origin som heter `etablering` eller `etablering/<noe>`, og som ikke alt er
- * merget inn i main. Leser origin (`git ls-remote`); svarer ikke origin, brukes det som sist ble hentet. `cmd` er
- * `(navn, args) => { ok, out }`. Bare lesing.
+ * Etableringene på origin: greinene som heter `etablering` eller `etablering/<noe>`, hver med om den er åpen.
+ * `cmd` er `(navn, args, { timeout, env }) => { ok, out }`, og `url` adressen til origin. Bare lesing.
+ *
+ * - En grein som er merget inn i main med en merge-commit som er hentet, er ferdig og vises ikke.
+ * - Svarer gh: en åpen PR gir `apen` med PR-en. En merget PR med samme commit som greina har på origin, er ferdig og
+ *   vises ikke (også en squash-merge). Har greina en annen commit enn den som ble merget, eller ingen PR, er den `apen`.
+ * - Svarer ikke gh, kan det ikke avgjøres om greina er merget: `uviss`.
+ * - `fraOrigin` er false når origin ikke svarte innen grensen. Da er greinene dem som sist ble hentet.
  */
-export function etableringsgreinene(root, cmd) {
+export function etableringsgreinene(root, cmd, { url = null } = {}) {
   const treff = (r, re) => (r.ok ? r.out.split("\n").map((l) => re.exec(l.trim())).filter(Boolean) : []);
-  const fjern = cmd("git", ["-C", root, "ls-remote", "--heads", "origin", "etablering", "etablering/*"]);
+  const fjern = cmd("git", ["-C", root, "ls-remote", "--heads", "origin", "etablering", "etablering/*"], ORIGIN_GRENSE);
   const funnet = fjern.ok
     ? treff(fjern, /^([0-9a-f]{40,})\s+refs\/heads\/(\S+)$/).map((m) => ({ sha: m[1], grein: m[2] }))
     : treff(cmd("git", ["-C", root, "for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes/origin/etablering"]), /^([0-9a-f]{40,})\s+refs\/remotes\/origin\/(\S+)$/).map((m) => ({ sha: m[1], grein: m[2] }));
-  // En grein som alt er merget inn i main (med en merge-commit), er ikke åpen. Kan det ikke avgjøres, vises den.
-  const merget = (sha) => cmd("git", ["-C", root, "merge-base", "--is-ancestor", sha, "refs/remotes/origin/main"]).ok;
-  return { fraOrigin: fjern.ok, greiner: funnet.filter((x) => erEtablering(x.grein) && !merget(x.sha)).map((x) => x.grein).sort() };
+  const o = origin(url);
+  const prene = (grein) => {
+    if (!o) return null;
+    const r = cmd("gh", ["api", "--hostname", o.vert, `repos/${o.repo}/pulls?state=all&head=${o.repo.split("/")[0]}:${grein}&per_page=100`, "--jq", ".[] | {number, state, merged: (.merged_at != null), sha: .head.sha, url: .html_url} | @json"], { timeout: ORIGIN_GRENSE.timeout });
+    if (!r.ok) return null;
+    try {
+      return r.out.split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    } catch {
+      return null;
+    }
+  };
+  const greiner = [];
+  for (const x of funnet.filter((f) => erEtablering(f.grein)).sort((a, b) => a.grein.localeCompare(b.grein))) {
+    if (cmd("git", ["-C", root, "merge-base", "--is-ancestor", x.sha, "refs/remotes/origin/main"]).ok) continue;
+    const prs = prene(x.grein);
+    if (prs === null) {
+      greiner.push({ grein: x.grein, status: "uviss", pr: null });
+      continue;
+    }
+    const apen = prs.filter((p) => p.state === "open").sort((a, b) => a.number - b.number)[0];
+    if (apen) greiner.push({ grein: x.grein, status: "apen", pr: { number: apen.number, url: apen.url } });
+    else if (!prs.some((p) => p.merged && p.sha === x.sha)) greiner.push({ grein: x.grein, status: "apen", pr: null });
+  }
+  return { fraOrigin: fjern.ok, greiner };
 }
 
+// Kommandoen som bytter til en grein som ligger på origin. Greina må hentes først: en ny klone eller en økt på main
+// har den ikke lokalt.
+export const byttTil = (grein) => `git fetch origin && git switch ${grein}`;
+
 export const PROBE = {
-  cmd(name, args) {
+  cmd(name, args, { timeout = 30_000, env = {} } = {}) {
     try {
-      return { ok: true, out: execFileSync(name, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }).trim() };
+      return { ok: true, out: execFileSync(name, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout, env: { ...process.env, ...env } }).trim() };
     } catch (e) {
       return { ok: false, out: String(e.stderr || e.stdout || e.message).trim() };
     }
@@ -352,8 +392,12 @@ export async function trappa({ root = null, probe = {} } = {}) {
     if (origin.ok) {
       const staar = p.cmd("git", ["-C", root, "symbolic-ref", "--quiet", "--short", "HEAD"]);
       const her = staar.ok ? staar.out.trim() : null;
-      for (const g of etableringsgreinene(root, p.cmd).greiner)
-        repo.push(g === her ? row("Etableringen er åpen", OK, { verdi: `du står på greina ${g}` }) : row(`Etableringen er åpen på greina ${g}`, GUL, { handling: `Fortsett der: git switch ${g}` }));
+      const e = etableringsgreinene(root, p.cmd, { url: origin.out });
+      for (const { grein: g, status } of e.greiner) {
+        if (status === "uviss") repo.push(row(`Greina ${g} ligger på origin, og kan være merget`, GUL, { handling: `Se etter før du fortsetter der: gh pr list --head ${g} --state all. Er PR-en merget, er etableringen ferdig` }));
+        else repo.push(g === her ? row("Etableringen er åpen", OK, { verdi: `du står på greina ${g}` }) : row(`Etableringen er åpen på greina ${g}`, GUL, { handling: `Fortsett der: ${byttTil(g)}` }));
+      }
+      if (!e.fraOrigin) repo.push(row(`origin svarte ikke innen ${ORIGIN_GRENSE.timeout / 1000} s, så en åpen etablering kan mangle her`, GUL, { handling: "Se etter når origin svarer: git ls-remote --heads origin etablering 'etablering/*'" }));
     }
     const kunde = existsSync(join(root, "kunde.yaml")) ? readKunde(root) : null;
     const navn = kunde?.data?.kunde?.navn;

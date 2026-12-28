@@ -172,42 +172,84 @@ test("et repo med det gamle feltet godkjenner sendes til oppdateringen, ikke til
   assert.equal(tomt.handling, "Intervjuet fyller ut kunde.yaml: /forvaltning:start");
 });
 
-test("en åpen etablering står i trappa før den er grønn: greina på origin, med eller uten PR", async () => {
-  const { etableringsgreinene, erEtablering } = await import("./check-setup.mjs");
+test("en åpen etablering står i trappa før den er grønn, og en merget etablering sender ikke økta tilbake", async () => {
+  const { etableringsgreinene, erEtablering, byttTil, ORIGIN_GRENSE } = await import("./check-setup.mjs");
   assert.deepEqual(["etablering", "etablering/runde-2", "etableringen", "x/etablering", "etablering/", "main"].filter(erEtablering), ["etablering", "etablering/runde-2"]);
-  const A = "a".repeat(40);
-  const B = "b".repeat(40);
-  const C = "c".repeat(40);
-  // origin svarer: greinene derfra. En grein som alt er merget inn i main, er ikke åpen.
-  const git = ({ fjern = true, merget = [] } = {}) => (name, args) => {
-    if (args.includes("ls-remote")) return fjern ? { ok: true, out: `${A}\trefs/heads/etablering/ny-kunde\n${B}\trefs/heads/etablering/ferdig` } : { ok: false, out: "Could not resolve host" };
-    if (args.includes("for-each-ref")) return { ok: true, out: `${C} refs/remotes/origin/etablering\n${C} refs/remotes/origin/etablering-gammel` };
-    if (args.includes("merge-base")) return { ok: merget.includes(args[args.indexOf("--is-ancestor") + 1]), out: "" };
-    return { ok: true, out: "" };
+  assert.equal(byttTil("etablering/x"), "git fetch origin && git switch etablering/x", "greina hentes før økta bytter til den");
+  const [A, B, C, D] = ["a", "b", "c", "d"].map((x) => x.repeat(40));
+  const URL = "git@ghe.eksempel.test:kunde/oppsett.git";
+  const pr = (o) => JSON.stringify({ number: 1, state: "closed", merged: false, sha: A, url: "https://ghe.eksempel.test/kunde/oppsett/pull/1", ...o });
+  // En attrapp av git og gh: greinene på origin, det som er hentet, og PR-ene per grein. `gh: null` er at gh ikke svarer.
+  const verdenen = ({ fjern = { "etablering/ny-kunde": A }, hentet = "", ancestor = [], gh = {} } = {}) => {
+    const kall = [];
+    const cmd = (name, args, opts) => {
+      kall.push({ name, args, opts });
+      if (name === "git" && args.includes("ls-remote")) return fjern ? { ok: true, out: Object.entries(fjern).map(([g, sha]) => `${sha}\trefs/heads/${g}`).join("\n") } : { ok: false, out: "timeout" };
+      if (name === "git" && args.includes("for-each-ref")) return { ok: true, out: hentet };
+      if (name === "git" && args.includes("merge-base")) return { ok: ancestor.includes(args[args.indexOf("--is-ancestor") + 1]), out: "" };
+      if (name === "gh") {
+        if (gh === null) return { ok: false, out: "gh: not logged in" };
+        const grein = /head=kunde:([^&]+)/.exec(args.find((a) => a.startsWith("repos/")))[1];
+        return { ok: true, out: (gh[grein] ?? []).join("\n") };
+      }
+      return { ok: true, out: "" };
+    };
+    return { kall, cmd };
   };
-  assert.deepEqual(etableringsgreinene("/repo", git()), { fraOrigin: true, greiner: ["etablering/ferdig", "etablering/ny-kunde"] });
-  assert.deepEqual(etableringsgreinene("/repo", git({ merget: [B] })).greiner, ["etablering/ny-kunde"]);
-  // origin svarer ikke: det som sist ble hentet.
-  assert.deepEqual(etableringsgreinene("/repo", git({ fjern: false })), { fraOrigin: false, greiner: ["etablering"] });
+  const les = (o) => etableringsgreinene("/repo", verdenen(o).cmd, { url: URL });
 
-  // Trappa: raden er gul med greina å bytte til, også når kunde.yaml ikke er fylt ut ennå.
+  // gh svarer. Ingen PR: åpen, uten PR. En åpen PR: åpen, med PR-en.
+  assert.deepEqual(les(), { fraOrigin: true, greiner: [{ grein: "etablering/ny-kunde", status: "apen", pr: null }] });
+  assert.deepEqual(les({ gh: { "etablering/ny-kunde": [pr({ number: 7, state: "open" })] } }).greiner, [{ grein: "etablering/ny-kunde", status: "apen", pr: { number: 7, url: "https://ghe.eksempel.test/kunde/oppsett/pull/1" } }]);
+  // En merget PR med samme commit som greina har på origin (også en squash-merge): ferdig, og vises ikke.
+  assert.deepEqual(les({ gh: { "etablering/ny-kunde": [pr({ merged: true, sha: A })] } }).greiner, []);
+  // Greina har en annen commit enn den som ble merget: det er pushet mer etterpå, og den er åpen.
+  assert.deepEqual(les({ gh: { "etablering/ny-kunde": [pr({ merged: true, sha: B })] } }).greiner, [{ grein: "etablering/ny-kunde", status: "apen", pr: null }]);
+  // En PR som er lukket uten merge, gjør ikke greina ferdig.
+  assert.equal(les({ gh: { "etablering/ny-kunde": [pr({ merged: false, sha: A })] } }).greiner[0].status, "apen");
+  // En merge-commit som er hentet: ferdig uten å spørre gh.
+  const hentet = verdenen({ ancestor: [A] });
+  assert.deepEqual([etableringsgreinene("/repo", hentet.cmd, { url: URL }).greiner, hentet.kall.some((k) => k.name === "gh")], [[], false]);
+  // gh svarer ikke, eller origin er ikke på en vert gh kan spørre: uviss, ikke åpen.
+  assert.deepEqual(les({ gh: null }).greiner, [{ grein: "etablering/ny-kunde", status: "uviss", pr: null }]);
+  assert.deepEqual(etableringsgreinene("/repo", verdenen().cmd, { url: "/en/lokal/mappe.git" }).greiner, [{ grein: "etablering/ny-kunde", status: "uviss", pr: null }]);
+  // Flere greiner: alle vises, hver for seg.
+  assert.deepEqual(les({ fjern: { etablering: C, "etablering/x": D, "etablering/ferdig": B }, gh: { "etablering/ferdig": [pr({ merged: true, sha: B })] } }).greiner.map((g) => g.grein), ["etablering", "etablering/x"]);
+  // origin svarer ikke: det som sist ble hentet, og det sies.
+  const nede = les({ fjern: null, hentet: `${C} refs/remotes/origin/etablering\n${C} refs/remotes/origin/etablering-gammel` });
+  assert.deepEqual([nede.fraOrigin, nede.greiner.map((g) => g.grein)], [false, ["etablering"]]);
+  // Grensen: ti sekunder, og git spør ikke om passord i terminalen.
+  const v0 = verdenen();
+  etableringsgreinene("/repo", v0.cmd, { url: URL });
+  assert.deepEqual(v0.kall.find((k) => k.args.includes("ls-remote")).opts, { timeout: 10_000, env: { GIT_TERMINAL_PROMPT: "0" } });
+  assert.deepEqual([ORIGIN_GRENSE.timeout, v0.kall.find((k) => k.name === "gh").opts.timeout], [10_000, 10_000]);
+
+  // Trappa: raden er gul med kommandoen som henter og bytter, også når kunde.yaml ikke er fylt ut ennå.
   const v = verden();
-  const cmd = (name, args) => {
-    if (name === "git" && args.includes("ls-remote")) return { ok: true, out: `${A}\trefs/heads/etablering/ny-kunde` };
-    if (name === "git" && args.includes("merge-base")) return { ok: false, out: "" };
-    if (name === "git" && args.includes("symbolic-ref")) return { ok: true, out: "main" };
-    return v.probe.cmd(name, args);
+  const trinn = async (root, o, her = "main") => {
+    const w = verdenen(o);
+    const cmd = (name, args, opts) => {
+      if (name === "git" && args.includes("symbolic-ref")) return { ok: true, out: her };
+      if ((name === "git" && ["ls-remote", "for-each-ref", "merge-base"].some((a) => args.includes(a))) || (name === "gh" && args[0] === "api")) return w.cmd(name, args, opts);
+      return v.probe.cmd(name, args);
+    };
+    return (await trappa({ root, probe: { ...v.probe, cmd } })).find((x) => x.id === "repo");
   };
+  const om = (t) => t.rader.filter((r) => /etablering|origin svarte/i.test(r.hva)).map((r) => [r.hva, r.status, r.handling ?? r.verdi]);
   const ny = ferdig({ "kunde.yaml": "type: kunde\nkunde: { navn: Eksempel kommune }\nlosningseier: { navn: G }\nforvalter: { navn: F }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n" });
-  const repoTrinn = (await trappa({ root: ny, probe: { ...v.probe, cmd } })).find((x) => x.id === "repo");
-  const rad = repoTrinn.rader.find((r) => r.hva.startsWith("Etableringen er åpen"));
-  assert.deepEqual([rad.hva, rad.status, rad.handling], ["Etableringen er åpen på greina etablering/ny-kunde", "gul", "Fortsett der: git switch etablering/ny-kunde"]);
-  assert.equal(repoTrinn.status, "rod", "trappa er ikke grønn ennå, og raden står der likevel");
+  const rodt = await trinn(ny);
+  assert.deepEqual(om(rodt), [["Etableringen er åpen på greina etablering/ny-kunde", "gul", "Fortsett der: git fetch origin && git switch etablering/ny-kunde"]]);
+  assert.equal(rodt.status, "rod", "trappa er ikke grønn ennå, og raden står der likevel");
   // Står økta på greina, er raden grønn.
-  const paa = (await trappa({ root: ferdig(), probe: { ...v.probe, cmd: (n, a) => (n === "git" && a.includes("symbolic-ref") ? { ok: true, out: "etablering/ny-kunde" } : cmd(n, a)) } })).find((x) => x.id === "repo").rader.find((r) => r.hva === "Etableringen er åpen");
-  assert.deepEqual([paa.status, paa.verdi], ["ok", "du står på greina etablering/ny-kunde"]);
+  assert.deepEqual(om(await trinn(ferdig(), {}, "etablering/ny-kunde")), [["Etableringen er åpen", "ok", "du står på greina etablering/ny-kunde"]]);
+  // En squash-merget etablering som står igjen på origin: ingen rad, og økta sendes ikke tilbake.
+  assert.deepEqual(om(await trinn(ferdig(), { gh: { "etablering/ny-kunde": [pr({ merged: true, sha: A })] } })), []);
+  // gh svarer ikke: «kan være merget, se etter», ikke «fortsett der».
+  assert.deepEqual(om(await trinn(ferdig(), { gh: null })), [["Greina etablering/ny-kunde ligger på origin, og kan være merget", "gul", "Se etter før du fortsetter der: gh pr list --head etablering/ny-kunde --state all. Er PR-en merget, er etableringen ferdig"]]);
+  // origin svarte ikke: en rad om det.
+  assert.deepEqual(om(await trinn(ferdig(), { fjern: null })), [["origin svarte ikke innen 10 s, så en åpen etablering kan mangle her", "gul", "Se etter når origin svarer: git ls-remote --heads origin etablering 'etablering/*'"]]);
   // Ingen grein: ingen rad.
-  assert.equal((await trappa({ root: ferdig(), probe: v.probe })).find((x) => x.id === "repo").rader.some((r) => r.hva.startsWith("Etableringen")), false);
+  assert.deepEqual(om(await trinn(ferdig(), { fjern: {} })), []);
 });
 
 test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avslår, er rødt", async () => {

@@ -241,6 +241,19 @@ test("ta-inn stopper på et gammelt snapshot, og når det ikke kan avgjøres om 
   assert.equal(skrevet(fil, { cmd: (a) => (a.includes("status") ? "" : "2031-02-03T04:05:06+01:00") }), "committet 2031-02-03T04:05:06+01:00");
   assert.match(skrevet(fil, { cmd: (a) => (a.includes("status") ? " M tables/arkiv.yaml" : "2031-02-03T04:05:06+01:00") }), /^skrevet .*ikke committet$/);
   assert.match(skrevet(fil, { cmd: () => { throw new Error("ikke et git-repo"); } }), /^skrevet .*ikke committet$/);
+  // En relativ sti i et ekte git-repo: fila er committet, og skriptet sier commiten, ikke «ikke committet».
+  execFileSync("git", ["init", "-q", rot]);
+  execFileSync("git", ["-C", rot, "add", "-A"]);
+  execFileSync("git", ["-C", rot, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "snapshot"]);
+  const cwd = process.cwd();
+  process.chdir(rot);
+  try {
+    assert.match(skrevet("snapshots/sandkasse/tables/arkiv.yaml"), /^committet \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
+    writeFileSync("snapshots/sandkasse/tables/arkiv.yaml", "kind: table\nspec: { rader: 3 }\n");
+    assert.match(skrevet("snapshots/sandkasse/tables/arkiv.yaml"), /^skrevet .*ikke committet$/, "endret etter commiten");
+  } finally {
+    process.chdir(cwd);
+  }
   rmSync(rot, { recursive: true });
 });
 
