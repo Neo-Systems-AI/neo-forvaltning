@@ -2,9 +2,7 @@
   "format": 1,
   "plugin": "documaster",
   "system": "Documaster",
-  "identiteter": [
-    "entra"
-  ],
+  "identiteter": [],
   "utsteder": {
     "navn": "Documasters egen pålogging",
     "neo": [
