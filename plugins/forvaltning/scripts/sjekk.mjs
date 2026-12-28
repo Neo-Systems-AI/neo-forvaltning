@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.9.2 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 5.0.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7610,7 +7610,7 @@ function gyldigOrgnr(orgnr) {
 
 // struktur.mjs
 var CHECKS = [
-  { name: "kunde", about: "kunde.yaml har typen, kunden, den som eier valgene (godkjenner), forvalteren og versjonene" },
+  { name: "kunde", about: "kunde.yaml har typen, kunden, l\xF8sningseieren, forvalteren og versjonene" },
   { name: "repo", about: "Repoet har mappene typen sier, og ingen andre: konfigen i oppsett/ i roten, snapshotene per milj\xF8, landskapet bare i felles/, og ingen oppsett/ i en l\xF8sning eller i felles/" },
   { name: "config", about: ".claude/neo.config.json er version 1 med milj\xF8ene sandkasse og produksjon, adressen, maskinklienten og hvelvet, det et system har per milj\xF8 under <system>.byEnv.<milj\xF8>, og ingen hemmeligheter, heller ikke referanser" },
   { name: "hemmeligheter", about: "Ingen filer med hemmeligheter (.env, .keys/) er committet" },
@@ -7651,14 +7651,15 @@ var EGEN_OPPSETT = "Konfigen st\xE5r i oppsett/ i roten, slik Neo eksporterer de
 function readKunde(root) {
   const file = "kunde.yaml";
   const f = [];
-  if (!existsSync2(join2(root, file))) return { type: void 0, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, hvem som eier valgene om l\xF8sningene (godkjenner), og hvem som forvalter. Kj\xF8r /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
+  if (!existsSync2(join2(root, file))) return { type: void 0, findings: [{ check: "kunde", file, message: "Mangler. kunde.yaml sier hva repoet er (kunde eller standard), hvem det er for, hvem som eier valgene om l\xF8sningene (losningseier), og hvem som forvalter. Kj\xF8r /forvaltning:start, eller kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   const y = readYaml(root, file, "kunde", f);
   if (y === void 0) return { type: void 0, findings: f };
   if (!isMap(y)) return { type: void 0, findings: [{ check: "kunde", file, message: "kunde.yaml er tom eller ikke et kart. Kopier den fra neo-forvaltning-mal og fyll den ut" }] };
   if (!TYPER.includes(y.type)) f.push({ check: "kunde", file, message: `type m\xE5 v\xE6re ${TYPER.join(" eller ")}. Sett type: kunde for \xE9n kommune eller virksomhet, type: standard for standardl\xF8sninger` });
-  for (const k of ["kunde", "godkjenner", "forvalter"]) {
+  if (y.godkjenner !== void 0) f.push({ check: "kunde", file, message: "godkjenner heter losningseier: den som eier valgene om l\xF8sningene. Gi feltet det nye navnet, eller ta inn malen med /forvaltning:oppdater" });
+  for (const k of ["kunde", "losningseier", "forvalter"]) {
     if (!isMap(y[k])) f.push({ check: "kunde", file, message: `${k} mangler. Legg det inn i kunde.yaml, slik malen viser` });
-    else if (k !== "godkjenner" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
+    else if (k !== "losningseier" && !text(y[k].navn)) f.push({ check: "kunde", level: "warn", file, message: `${k}.navn er ikke fylt ut` });
   }
   if (!isMap(y.verktoy) || !text(String(y.verktoy.mal ?? "")) || !text(String(y.verktoy.forvaltning ?? ""))) f.push({ check: "kunde", file, message: "verktoy mangler: versjonene av malen og forvaltning repoet er laget for. Legg inn verktoy: { mal: <VERSION i malen>, forvaltning: <versjonen av pluginen> }" });
   return { type: TYPER.includes(y.type) ? y.type : void 0, data: y, findings: f };
@@ -8406,7 +8407,7 @@ function render(root, { miljo } = {}) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.9.2";
+  if (true) return "5.0.0";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;

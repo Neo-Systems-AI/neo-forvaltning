@@ -100,7 +100,7 @@ const ferdig = (extra = {}) => {
   const root = repo({
     ".claude/settings.json": { enabledPlugins: { "forvaltning@neo-forvaltning": true, "solution@neo-forvaltning": true } },
     ".claude/neo.config.json": { version: 1, hvelv: "kv-kunde", neo: { environments: ["sandkasse", "produksjon"], defaultEnv: "sandkasse", byEnv: { sandkasse: { url: "https://neo.test", apiClient: { clientId: "k" } }, produksjon: { url: "https://neo.test" } } } },
-    "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\ngodkjenner: { navn: G, github: g }\nforvalter: { navn: F, github: f }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n",
+    "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\nlosningseier: { navn: G, github: g }\nforvalter: { navn: F, github: f }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n",
     "felles/kilder/kilder.md": "| Id | Hva |\n|---|---|\n| E1 | Intervjuet ved start |\n",
     ...extra,
   });
@@ -153,7 +153,7 @@ test("uten repo er trinn 3 rødt, og trinnene som bygger på det, sier det", asy
 });
 
 test("kunde.yaml fra malen, uten origin og uten kilder, er rødt med det som retter det", async () => {
-  const root = ferdig({ "kunde.yaml": "type: kunde\nkunde: { navn: Eksempel kommune }\ngodkjenner: { navn: G }\nforvalter: { navn: F }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n", "felles/kilder/kilder.md": "| Id | Hva |\n|---|---|\n" });
+  const root = ferdig({ "kunde.yaml": "type: kunde\nkunde: { navn: Eksempel kommune }\nlosningseier: { navn: G }\nforvalter: { navn: F }\nverktoy: { mal: \"0.10.0\", forvaltning: \"0.9.0\" }\n", "felles/kilder/kilder.md": "| Id | Hva |\n|---|---|\n" });
   const t = await trappa({ root, probe: verden({ origin: null }).probe });
   const by = Object.fromEntries(t.map((x) => [x.id, x]));
   assert.match(by.repo.neste, /^git remote add origin/);

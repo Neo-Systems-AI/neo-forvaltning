@@ -46,7 +46,7 @@ Hvert funn går gjennom trinnene i rekkefølge, og stopper ved det første som p
 1. **Rettes i konfigen** når rettingen ikke krever et valg, også når funnet ligger utenfor endringens omfang. Agenten
    retter, og testplanen skrives om i samme endring når den rører det testplanen beskriver.
 2. **Peker til en endring som er åpen** og allerede retter det, med endringen og raden der. Ingen ny retting.
-3. **Et valg for den som eier løsningen** (godkjenneren i `kunde.yaml`) når rettingen endrer hva løsningen er for
+3. **Et valg for den som eier løsningen** (`losningseier` i `kunde.yaml`) når rettingen endrer hva løsningen er for
    brukeren, eller ikke kan gjøres om. Legg fram valget med bevisene fra runden, alternativene og anbefalingen.
 4. **Et ønske til Neo** når produktet ikke gjør det kravet trenger, og det ikke kan løses i konfigen. Skriv det så Neo
    kan gjenskape det uten oss: stegene, det som skulle skje, det som skjedde, kjøringens id og beviset, og kravet det

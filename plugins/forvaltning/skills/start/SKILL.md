@@ -118,11 +118,11 @@ Finn ut hvem personen er, uten å spørre om det repoet vet:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/hvem.mjs"
 ```
 
-Skriptet spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot `forvalter` og `godkjenner` i
+Skriptet spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot `forvalter` og `losningseier` i
 `kunde.yaml` og mot dem som står under «De som forvalter oppsettet» i `felles/forstaelse/roller-og-tilgang.md`. Siste
 linje sier hva agenten gjør:
 
-- **Personen er forvalteren eller godkjenneren i `kunde.yaml`, eller står under overskriften:** spør ikke. Står hen
+- **Personen er forvalteren eller løsningseieren i `kunde.yaml`, eller står under overskriften:** spør ikke. Står hen
   ikke under overskriften ennå, skriv hen inn der med brukernavnet og rollen fra `kunde.yaml`, i etableringen. Mangler
   overskriften, lag den.
 - **Ellers:** spør én gang om rollen, og hva hen kan fra før (Claude Code, GitHub, terminalen, Neo, metoden). Svaret
@@ -222,10 +222,10 @@ linje, når oppsettet er ferdig, at neste økt startes med `claude` i `<repo>`.
 
 Så intervjuet (under), og det som skrives fra det:
 
-- **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `godkjenner`, `forvalter`, og versjonene under
+- **`kunde.yaml`:** `type`, `kunde` (navn og organisasjonsnummer), `losningseier`, `forvalter`, og versjonene under
   `verktoy` (malen fra `VERSION`, og `forvaltning`).
 - **Godkjenningen** er kundens, og settes i GitHub: om noen godkjenner før merge, hvem, og hvordan (regler for
-  `main`, CODEOWNERS eller annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `godkjenner` i
+  `main`, CODEOWNERS eller annet), følger kundens rutiner, se «Etableringen» i `oppsettet.md`. `losningseier` i
   `kunde.yaml` er den som eier valgene om løsningene. Feltet fylles ut når kunden har sagt hvem det er, og står ellers
   tomt. Det er ikke en regel for merge.
 - **Pluginene som skal på,** installert slik «Pluginene» i `oppsettet.md` sier. `forvaltning` og `solution` alltid. `monitoring` og `data` leser kjøringer og saker gjennom MCP med personens egen
@@ -327,7 +327,7 @@ selv (Enhetsregisteret, kommunens nettsider, GitHub-organisasjonen), og spør om
 | Delen | Hva | Blir |
 |---|---|---|
 | Personen | Rollen, og hva hen kan fra før | Hvor mye som forklares; brukernavnet, rollen og det hen kan, i `felles/forstaelse/roller-og-tilgang.md`, under «De som forvalter oppsettet» |
-| Kommunen | Typen (`kunde` eller `standard`), navnet og organisasjonsnummeret, eieren, den som eier valgene om løsningene (`godkjenner`), org-admin i Neo og i GitHub, forvalteren | `kunde.yaml`, og rollene i `felles/forstaelse/roller-og-tilgang.md` |
+| Kommunen | Typen (`kunde` eller `standard`), navnet og organisasjonsnummeret, eieren, den som eier valgene om løsningene (`losningseier`), org-admin i Neo og i GitHub, forvalteren | `kunde.yaml`, og rollene i `felles/forstaelse/roller-og-tilgang.md` |
 | Målet | Hva som gjør vondt, og hva som er godt nok | `felles/landskapet/malene.md` |
 | Rammene | Systemene, tilgangene (hvelvet, Neo, GitHub), og det som ikke kan gjøres | `felles/forstaelse/systemer.md`, config-fila, og koblingene |
 

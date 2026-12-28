@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Hvem personen er, uten å spørre om det repoet vet: brukeren som er logget inn i gh på verten der repoets origin
-// ligger, holdt mot forvalteren og godkjenneren i kunde.yaml, og mot dem som står under «De som forvalter oppsettet» i
+// ligger, holdt mot forvalteren og løsningseieren i kunde.yaml, og mot dem som står under «De som forvalter oppsettet» i
 // felles/forstaelse/roller-og-tilgang.md. Skriptet kaller alltid gh med verten til origin, så en innlogging på en annen
 // vert aldri svarer for repoet. Bare lesing.
 //
@@ -36,19 +36,19 @@ export function under(md, overskrift = OVERSKRIFT) {
  * Hvem den innloggede er i repoet, og om start må spørre. Ren.
  *
  * - `login`: brukeren gh er logget inn som, på verten til origin;
- * - `kunde`: kunde.yaml som data ({ forvalter: { navn, github }, godkjenner: { navn, github } });
+ * - `kunde`: kunde.yaml som data ({ forvalter: { navn, github }, losningseier: { navn, github } });
  * - `roller`: teksten i roller-og-tilgang.md, eller null når fila mangler.
  */
 export function hvem({ login, kunde = {}, roller = null }) {
   const forvalter = kunde?.forvalter ?? {};
-  const godkjenner = kunde?.godkjenner ?? {};
+  const losningseier = kunde?.losningseier ?? {};
   const del = roller === null ? null : under(roller);
   const staar = del !== null && new RegExp(`(^|[^A-Za-z0-9-])@?${login.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9-]|$)`, "i").test(del);
   const erForvalter = lik(forvalter.github, login);
-  const erGodkjenner = lik(godkjenner.github, login);
-  const rolle = erForvalter ? "forvalteren" : erGodkjenner ? "godkjenneren" : null;
+  const erLosningseier = lik(losningseier.github, login);
+  const rolle = erForvalter ? "forvalteren" : erLosningseier ? "løsningseieren" : null;
   const spor = !rolle && !staar;
-  const hvorfor = !forvalter.github ? "forvalter.github står ikke i kunde.yaml" : !rolle && !staar ? `${login} er ikke forvalteren (${forvalter.github}) eller godkjenneren i kunde.yaml, og står ikke under «${OVERSKRIFT}»` : null;
+  const hvorfor = !forvalter.github ? "forvalter.github står ikke i kunde.yaml" : !rolle && !staar ? `${login} er ikke forvalteren (${forvalter.github}) eller løsningseieren i kunde.yaml, og står ikke under «${OVERSKRIFT}»` : null;
   return { login, rolle, forvalter: { navn: forvalter.navn ?? null, github: forvalter.github ?? null }, overskriften: roller === null ? "fila-mangler" : del === null ? "mangler" : staar ? "staar" : "staar-ikke", spor, ...(spor ? { hvorfor } : {}) };
 }
 

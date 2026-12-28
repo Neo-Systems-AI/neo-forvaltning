@@ -115,7 +115,7 @@ test("CLI: leser oppsettet i repoet og filene Neo skriver for sandkassen; et kal
 });
 
 const ROLLER = "# Roller og tilgang\n\n## De som forvalter oppsettet\n\n- `kari-forvalter` er forvalteren. Hun kan GitHub og terminalen, ikke Neo. [E1]\n\n## Rollene i Neo\n\n- `ola-saksbehandler` er saksbehandler. [E1]\n";
-const KUNDE = { forvalter: { navn: "Kari Forvalter", github: "kari-forvalter" }, godkjenner: { navn: "Gro", github: "gro-godkjenner" } };
+const KUNDE = { forvalter: { navn: "Kari Forvalter", github: "kari-forvalter" }, losningseier: { navn: "Gro", github: "gro-eier" } };
 
 test("hvem personen er: forvalteren i kunde.yaml og dem under «De som forvalter oppsettet»; start spør bare når ingen av dem stemmer", () => {
   assert.equal(under(ROLLER).trim(), "- `kari-forvalter` er forvalteren. Hun kan GitHub og terminalen, ikke Neo. [E1]");
@@ -126,15 +126,15 @@ test("hvem personen er: forvalteren i kunde.yaml og dem under «De som forvalter
   const utenOverskrift = hvem({ login: "kari-forvalter", kunde: KUNDE, roller: "# Roller\n" });
   assert.deepEqual([utenOverskrift.spor, utenOverskrift.overskriften], [false, "mangler"]);
   assert.match(visHvem(utenOverskrift, { vert: "github.com" }), /→ Spør ikke om hvem personen er: kunde\.yaml sier at kari-forvalter er forvalteren\. Lag overskriften «De som forvalter oppsettet» i felles\/forstaelse\/roller-og-tilgang\.md, og skriv kari-forvalter inn, med rollen fra kunde\.yaml\./);
-  assert.equal(hvem({ login: "gro-godkjenner", kunde: KUNDE, roller: null }).rolle, "godkjenneren");
+  assert.equal(hvem({ login: "gro-eier", kunde: KUNDE, roller: null }).rolle, "løsningseieren");
   const annen = hvem({ login: "ola-saksbehandler", kunde: KUNDE, roller: ROLLER });
   assert.deepEqual([annen.spor, annen.overskriften], [true, "staar-ikke"], "å stå et annet sted i fila er ikke å forvalte oppsettet");
-  assert.match(visHvem(annen, { vert: "github.com" }), /→ Spør én gang om rollen, og hva personen kan fra før: ola-saksbehandler er ikke forvalteren \(kari-forvalter\) eller godkjenneren i kunde\.yaml/);
+  assert.match(visHvem(annen, { vert: "github.com" }), /→ Spør én gang om rollen, og hva personen kan fra før: ola-saksbehandler er ikke forvalteren \(kari-forvalter\) eller løsningseieren i kunde\.yaml/);
   assert.match(hvem({ login: "kari", kunde: {}, roller: ROLLER }).hvorfor, /forvalter\.github står ikke i kunde\.yaml/, "kari er ikke kari-forvalter");
 });
 
 test("CLI: gh kalles alltid med verten til repoets origin", () => {
-  const root = repo({ "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\ngodkjenner: { navn: \"\", github: \"\" }\nforvalter: { navn: Kari Forvalter, github: kari-forvalter }\nverktoy: { mal: \"0.13.0\", forvaltning: \"0.14.0\" }\n" });
+  const root = repo({ "kunde.yaml": "type: kunde\nkunde: { navn: Oppdiktet kommune, organisasjonsnummer: \"\" }\nlosningseier: { navn: \"\", github: \"\" }\nforvalter: { navn: Kari Forvalter, github: kari-forvalter }\nverktoy: { mal: \"0.13.0\", forvaltning: \"0.14.0\" }\n" });
   const kall = [];
   const cmd = (name, args) => {
     kall.push([name, ...args].join(" "));

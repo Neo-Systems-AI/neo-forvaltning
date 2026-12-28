@@ -46,8 +46,8 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
   et bevis dekker det. Bare lesing; exit 0 bare når alt er grønt.
 - `nullstill-bevis.mjs` setter stegene for miljøet tilbake til `ikke-startet` uten bevis, i `hos-kunden.md` og på
   kravene, når sandkassen er laget på nytt. Viser bare hva den vil gjøre til den får `--skriv`.
-- `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og den som eier
-  valgene (`godkjenner`) i `kunde.yaml`. Bare lesing.
+- `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og
+  løsningseieren (`losningseier`) i `kunde.yaml`. Bare lesing.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som
   mangler (`fyll`) eller bytter én (`sett`). Verdien limer et menneske inn.
 - `vakt.mjs` er en hook som stopper agenten fra å hente eller legge inn en verdi i hvelvet selv og fra å lese filer med
