@@ -1,6 +1,6 @@
 ---
 name: start
-description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen og kildene - og intervjuer personen om kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene og kobler til kildene. Når trappa er grønn, tar den et snapshot av sandkassen, leser tilstanden (repoet holdt mot sandkassen), og sier hvilken vei som gjelder - en ny kunde, en sandkasse som må bygges opp igjen fra repoet, eller arbeid som fortsetter. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
+description: Den ene inngangen til oppsettet i Neo som filer - fra null til et repo som virker, guidet, for en som ikke kan Claude Code, GitHub, Neo eller metoden fra før. Fortsetter der personen slapp, med trappa - verktøyene, innloggingene, repoet og pluginene, maskinklienten og nøklene, MCP-koblingen og kildene - og intervjuer personen om kommunen, målet og rammene. Lager repoet som en kopi av malen, skriver kunde.yaml, .claude/neo.config.json og kildene, forbereder menneskestegene og kobler til kildene. Når trappa er grønn, tar den et snapshot av sandkassen, leser tilstanden (repoet holdt mot sandkassen), og sier hvilken vei som gjelder - en ny kunde, en sandkasse som må bygges opp igjen fra repoet, eller arbeid som fortsetter - med de åpne PR-ene som endrer oppsettet, så riktig versjon bygges. Har repoet en løsning, går den til sandkassen er klar for innsending, målt med ett skript. Kjør når et repo skal startes, når noe i oppsettet ikke virker, når en plugin skal tas i bruk, eller når personen ikke vet hva neste steg er.
 ---
 
 # Start
@@ -18,9 +18,12 @@ Hver gang start kjøres:
 3. **Gjør det røde trinnet,** og intervjuet som mangler.
 4. **Når trappa er grønn:** ta snapshotet, les tilstanden (`tilstand.mjs`), og si veien. Tilstanden er repoet holdt mot
    sandkassen.
+5. **Har repoet en løsning med filer i `oppsett/`:** gå til sandkassen er klar for innsending (`klar.mjs`), uten å
+   spørre om lov for stegene du kan gjøre selv.
 
-Tre ord, tre ting: **trappa** er om repoet er klart, **tilstanden** er repoet mot sandkassen, og **oversikten over
-integrasjonene** (`integrasjoner.mjs`) er hva hvert system mangler.
+Fire ord, fire ting: **trappa** er om repoet er klart, **tilstanden** er repoet mot sandkassen, **oversikten over
+integrasjonene** (`integrasjoner.mjs`) er hva hvert system mangler, og **klar for innsending** (`klar.mjs`) er om en
+sak kan sendes inn og gå gjennom løsningen.
 
 ## Slik svarer du
 
@@ -28,15 +31,24 @@ integrasjonene** (`integrasjoner.mjs`) er hva hvert system mangler.
 
 Gjelder hvert svar til personen. Dette avsnittet er kilden, og står ordrett øverst i skillene som bruker det.
 
-- **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget.
-- **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite»). Trappa og oversiktene er til deg.
-  Gjengi bare raden svaret handler om.
+- **Svar på fire til seks linjer.** Først det du fant eller gjorde, så det ene neste steget. Et svar som går over seks
+  linjer, har med noe personen ikke skal handle på: ta det ut.
+- **Ingen tabeller, ingen overskrifter og ingen forbehold** («to ting du bør vite», «verdt å kjenne til»). Trappa og
+  oversiktene er til deg. Gjengi bare raden svaret handler om.
+- **Bare det personen skal handle på.** Det du la merke til underveis, som personen ikke skal gjøre noe med nå, står
+  ikke i svaret. Før det som et funn der funn føres: funnlista i endringen, eller til forvalteren.
 - **Si rett ut hva du fant,** med ordene personen bruker: «sandkassen har ikke løsningen, og repoet har den», ikke en liste
   over det som er grønt.
+- **Ingen ord fra git eller GitHub.** Ikke commit, grein, PR, merge eller push, verken i et spørsmål eller i en
+  forklaring. Du lagrer selv, og sier det på én linje: «Endringene er lagret.» Lenken tar du med bare når personen har
+  bruk for den, for eksempel når en annen skal godkjenne.
+- **Spør aldri om lov til å lagre, eller til å gå videre med noe du kan gjøre selv.** Fortsett til målet er nådd, og
+  stopp bare for det et menneske må gjøre: en ekte identitet, en hemmelighet, eller et valg som er kundens.
 - **Ett spørsmål om gangen:** det som stopper neste steg.
 - **Spør bare om det personen kan svare på.** En id, et nummer eller en adresse leter du opp selv, der den står. Finner
   du den ikke, si hvor du lette, og spør om hvem som har den eller hvor den står, ikke om verdien.
-- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis.
+- **Det personen må gjøre, står som nummererte handlinger,** slik et menneskesteg gis. En verdi personen skal lime inn,
+  står alene i en kodeblokk, så den kan kopieres med ett klikk. En hemmelighet står aldri i samtalen.
 - **Resten bare når personen spør:** det som er grønt, det du gjorde underveis, og veiene du ikke valgte.
 
 Et godt svar:
@@ -44,12 +56,13 @@ Et godt svar:
 > Verktøyene, innloggingene og maskinklienten er på plass. Sandkassen har bare standardoppsettet, mens repoet har
 > løsningen parkering med 31 filer, så sandkassen må bygges opp igjen.
 >
-> Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før planen kan gjennomføres. Jeg begynner med
-> klienten i Maskinporten. Skal jeg sette i gang?
+> Flytene peker på to integrasjoner, Altinn og KS Fiks, og de må finnes før oppsettet kan legges inn. Jeg begynner med
+> klienten i Maskinporten, og sier fra når jeg trenger deg.
 
-Et dårlig svar har en tabell over alle trinnene, avsnittet «to ting du bør vite», og spørsmålet «hvilket
-organisasjonsnummer skal jeg logge inn med?». Tabellen gjentar det som er grønt, forbeholdet er noe personen ikke
-spurte om, og organisasjonsnummeret står i repoet.
+Et dårlig svar har en tabell over alle trinnene, avsnittet «to ting du bør vite», og spørsmålene «hvilket
+organisasjonsnummer skal jeg logge inn med?» og «skal jeg committe på greina, åpne PR-en og merge den?». Tabellen
+gjentar det som er grønt, forbeholdet er noe personen ikke spurte om, organisasjonsnummeret står i repoet, og
+lagringen gjør du selv.
 
 <!-- slutt -->
 
@@ -125,16 +138,21 @@ gh api user --hostname <verten der repoet skal ligge> --jq .login
 
 Det personen kan, styrer hvor mye som forklares. Den som ikke kan noe, får hvert steg forklart med ett formål og én
 handling om gangen; den som kan, får kommandoene. Forklar et nytt begrep første gang det brukes, med én setning:
-repoet, PR-en, sandkassen, maskinklienten, hvelvet.
+repoet, sandkassen, maskinklienten, hvelvet.
 
 ## Det skillene har felles
 
 `${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md` har det som gjelder hele oppsettet. Les det før du gjør et trinn:
 
-- **«Innloggingen i et system»:** hvem som logger inn, følger identiteten i personaen.
+- **«Innloggingen i et system»:** hvem som logger inn, følger identiteten i personaen. Agenten klikker seg fram til
+  feltet, og skriver aldri et fødselsnummer, et passord eller en engangskode inn i en innlogging.
+- **«En verdi personen limer inn»:** verdien står alene i en kodeblokk i samtalen, med én linje om hvor den limes og
+  hva som trykkes etterpå.
 - **«Pluginene»:** en plugin installeres og tas i bruk i den samme økta, uten omstart.
+- **«Klar for innsending»:** oppsettet av en løsning er ferdig når `klar.mjs` er grønn, og agenten går dit uten å
+  spørre om lov for stegene den kan gjøre selv.
 - **«Etableringen»:** det oppsettet skriver, går på én grein med én PR, som agenten merger selv når den gir fra seg
-  til personen.
+  til personen. Til personen heter det at endringene er lagret.
 
 ## Menneskestegene
 
@@ -213,8 +231,7 @@ Så intervjuet (under), og det som skrives fra det:
   innlogging: bare når kunden vil det, og `data` leser personopplysninger. Pluginen for et system (`altinn`, `entra`,
   `documaster` …) når løsningene bruker systemet.
 
-Commit på greina `etablering`, og åpne PR-en slik «Etableringen» i `oppsettet.md` sier. Den er også den første PR-en
-personen ser: forklar hva den er, med ett avsnitt.
+Lagre slik «Etableringen» i `oppsettet.md` sier, uten å spørre. Til personen: «Endringene er lagret.»
 
 ### 4. Maskinklienten og nøklene
 
@@ -337,6 +354,12 @@ Når trappa er grønn, velger ikke agenten vei selv. Den leser tilstanden:
 
    Skriptet holder filene i `oppsett/` mot filene Neo skriver for sandkassen, og sier tilstanden, med neste steg.
    Bare lesing. En sandkasse uten kundens oppsett er ikke tom: den har standardoppsettet Neo gir hver org.
+
+   **Versjonen av oppsettet.** Skriptet lister de åpne PR-ene som endrer filer i `oppsett/`, med greina. Oppsettet på
+   `main` er ikke alltid det som skal bygges: en åpen PR kan ha en nyere versjon. Står en slik PR der, velg versjonen
+   før planen, og bytt til greina som har den. Hvilken som gjelder, sier overleveringen i løsningens `push/` og
+   beskrivelsen av PR-en; går det ikke fram, spør personen hvilken versjon som skal inn i sandkassen, med navnet på
+   endringen, ikke på greina. Sier raden at PR-ene ikke er lest, se etter dem selv (`gh pr list --state open`).
 3. **Si til personen hva du fant,** kort: hva sandkassen har, hva repoet har, og hvilken vei det gir.
 4. **Kjør sjekken av repoet** (`check` i `.claude/method.json`) til den er grønn. Når PR-en med etableringen merges,
    står i `oppsettet.md`.
@@ -378,14 +401,39 @@ intet veivalg. Rekkefølgen er den skriptet skriver ut:
 3. **Det som gjøres i Neo-UI:** stegene på kravene (`blir: steg`), og det `ikke-med.md` i snapshotet viser at Neo ikke
    skriver som fil.
 
-Spør om du skal begynne på det første, og begynn.
+4. **Klar for innsending:** kjør `klar.mjs`, slik [Klar for innsending](#klar-for-innsending) sier, og ta det den
+   lister, til den er grønn.
+
+Begynn på det første uten å spørre, og si fra når du trenger personen.
 
 ### Arbeidet fortsetter
 
-Vis hvor arbeidet står: neste steg øverst i `overlevering.md` i løsningens `push/`, og åpne PR-er
-(`gh pr list --state open`). Spør om personen vil fortsette der. Er sandkassen bak repoet, er planen
-(`/forvaltning:plan`) neste steg, etter integrasjonene skriptet sier mangler. Har sandkassen filer som ikke står i `oppsett/`, si
+Si hvor arbeidet står, og fortsett der: neste steg øverst i `overlevering.md` i løsningens `push/`, og versjonen av
+oppsettet skriptet viser. Er sandkassen bak repoet, er planen (`/forvaltning:plan`) neste steg, etter integrasjonene
+skriptet sier mangler. Har repoet en løsning med filer i `oppsett/`, er målet
+[klar for innsending](#klar-for-innsending). Har sandkassen filer som ikke står i `oppsett/`, si
 det: det som er laget i Neo, er like gyldig, og tas inn i `oppsett/` slik `/forvaltning:snapshot` sier.
+
+## Klar for innsending
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/klar.mjs"
+```
+
+Skriptet sier om en sak kan sendes inn og gå gjennom løsningen i sandkassen. Det regner ut hva sandkassen trenger av
+det filene i `oppsett/` peker på, og lister det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når
+alt er grønt.
+
+1. **Ta neste steg,** og kjør skriptet igjen. Fortsett til det er grønt, uten å spørre om lov for det du kan gjøre
+   selv: integrasjonene (`/forvaltning:integrasjoner`), planen og gjennomføringen, strømmen i Neo-UI, flytene som slås
+   på, og veiviseren som publiseres.
+2. **Stopp bare for det et menneske må gjøre:** en ekte identitet, en hemmelighet, eller et valg som er kundens. Gi
+   steget ferdig forberedt, og fortsett imens med det som ikke venter på det.
+3. **◻️ kan ikke leses med maskinklienten:** les det i Neo-UI med personens innlogging, rett det som mangler, og før
+   beviset på steget det hører til, med nøkkelen raden viser i `dekker`. Formen står i «Klar for innsending» i
+   `oppsettet.md`.
+4. **Et steg på et krav uten bevis er ikke ferdig.** Verifiser det, og før status og bevis under miljøet på steget.
+5. **Når skriptet er grønt,** si det på én linje, med det personen kan gjøre nå: sende inn en sak.
 
 ## Regler
 
@@ -396,3 +444,5 @@ det: det som er laget i Neo, er like gyldig, og tas inn i `oppsett/` slik `/forv
 - **Les tilstanden før du velger vei,** slik [Rekkefølgen](#rekkefølgen) sier.
 - **Ingen omstart for å gå videre med oppsettet.** Bare MCP-koblingen trenger den.
 - **Ingen research før veivalget,** og intet veivalg når repoet alt har en løsning.
+- **Velg versjonen av oppsettet før planen,** når en åpen PR endrer `oppsett/`.
+- **Gå til `klar.mjs` er grønn.** Spør ikke om lov til å lagre, eller til et steg du kan gjøre selv.

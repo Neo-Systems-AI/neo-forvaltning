@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { main, run, version } from "./sjekk.mjs";
+import { iMiljo, kravSteg, main, run, version } from "./sjekk.mjs";
 import { citations, claims, items, points } from "./les.mjs";
 import { render } from "./hos-kunden.mjs";
 import { ruleIds } from "./avvik.mjs";
@@ -573,4 +573,22 @@ test("oppgavene hos kunden: hvem som gjør steget, og en ferdig oppgave har bevi
     "sertifikat: gjor må være agent eller menneske. Sett den som gjelder",
   ]);
   rmSync(root, { recursive: true });
+});
+
+test("kravene: et steg har statusen og beviset per miljø, og beviset sier hva det dekker", () => {
+  const steg = (miljo) => krav("frist", `blir:\n  - fil: oppsett/case-types/parkering.yaml\n  - steg: Veiviseren publiseres i sandkassen\n    hvorfor: Gjennomføringen skriver utkastet\n${miljo}`);
+  const god = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg('    miljo:\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: "Veiviseren står som publisert", dekker: ["veiviser:parkering"] }\n      produksjon: { status: gjelder-ikke, hvorfor: Promoteres fra sandkassen }\n') });
+  assert.deepEqual(check(god), []);
+  assert.deepEqual(kravSteg(god).map((s) => [s.krav, s.steg, iMiljo(s.fields, "sandkasse").status, iMiljo(s.fields, "sandkasse").bevis.dekker]), [["frist", "Veiviseren publiseres i sandkassen", "ferdig", ["veiviser:parkering"]]]);
+  rmSync(god, { recursive: true });
+
+  const feil = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg('    status: ferdig\n    miljo:\n      test: { status: ferdig }\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: x, dekker: veiviser }\n') });
+  const f = check(feil);
+  assert.deepEqual(msgs(f, "krav", "fail"), [
+    "losninger/parkering/krav/forlop.md: frist: blir.steg har bare steg, hvorfor og miljo. Ta bort de andre feltene",
+    "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.sandkasse: bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, slik klar.mjs i pluginen forvaltning skriver dem, for eksempel [veiviser:parkering]",
+    "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen»: test er ikke et miljø i Neo (sandkasse, produksjon). Rett navnet under miljo",
+  ]);
+  assert.deepEqual(msgs(f, "krav", "warn"), ["losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.test: ferdig uten bevis. Verifiser steget slik oppskriften sier, og før bevis: { dato, hvordan, hva }"]);
+  rmSync(feil, { recursive: true });
 });

@@ -2,6 +2,9 @@
   "format": 1,
   "plugin": "altinn",
   "system": "Altinn",
+  "identiteter": [
+    "altinn-studio"
+  ],
   "verdier": [
     {
       "path": "miljo",
@@ -53,6 +56,16 @@
         {
           "path": "apps",
           "doc": "Appene kunden har i Altinn, som <org>/<app>. Med én app trengs ikke --app i lese-kallene"
+        }
+      ],
+      "evner": [
+        {
+          "id": "send_correspondence",
+          "navn": "sende vedtak og meldinger",
+          "steg": [
+            "AltinnSendMelding"
+          ],
+          "doc": "Under «Meldingstjeneste» på integrasjonen står «Klar til å sende»: klienten har scopene altinn:serviceowner og altinn:correspondence.write, og en meldingstjeneste er valgt og lagret"
         }
       ],
       "oppskrift": "docs/altinn.md#altinn-som-tjenesteeier"

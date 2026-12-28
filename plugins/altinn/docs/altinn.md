@@ -18,7 +18,8 @@ Agenten gjør stegene i Altinn Studio og i tilgangsstyringen i nettleseren, og l
 `/altinn:api`. Hvem som logger inn, følger identiteten i personaen for systemet (`altinn-studio`, `altinn`,
 `ansattporten` i `test/personaer/`), slik
 [Innloggingen i et system](../../forvaltning/docs/oppsettet.md#innloggingen-i-et-system) sier. I tt02 er
-identiteten en syntetisk person med TestID; Altinn Studio har sin egen konto, som personen logger inn med.
+identiteten en syntetisk person med TestID: agenten klikker seg fram til feltet, og personen limer inn fødselsnummeret
+agenten gir i samtalen. Altinn Studio har sin egen konto, som personen logger inn med.
 
 | Siden | Test (tt02) | Produksjon |
 |---|---|---|
@@ -130,6 +131,10 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
 2. Lager integrasjonen av typen `ALTINN_APPS` med navnet pekeren i `oppsett/` har, og velger klienten.
 3. Peker det som viste til appene i forvalterens organisasjon, om til appene i kundens organisasjon.
 4. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
+5. Sender prosessene vedtak eller meldinger i Altinn: velger meldingstjenesten under «Meldingstjeneste» på
+   integrasjonen, lagrer, og leser at det står «Klar til å sende» der. Integrasjonen kan stå som klar til bruk uten
+   at den er klar til å sende. Beviset føres på steget «Gjør klar til å sende vedtak og meldinger», med nøkkelen
+   `klar.mjs` i `forvaltning` viser for evnen, i `dekker`.
 
 ## Slik prøves det
 

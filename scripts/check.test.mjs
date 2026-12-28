@@ -29,7 +29,7 @@ test("manifestet har bare det modellen har, og kopiene fra shared/ er de importe
   writeFileSync(join(root, "plugins/p/scripts/lib/ubrukt.mjs"), "// ingen importerer den\n");
   const msgs = run(root).filter((x) => x.check === "config").map((x) => `${x.file}: ${x.message}`).sort();
   assert.deepEqual(msgs, [
-    "plugins/p/neo-plugin.json: Manifestet har format, plugin, neo, neoApi, system, utsteder, verdier, hemmeligheter og slagene (integrasjoner, postbokser, innlogging, provisjonering), ikke env",
+    "plugins/p/neo-plugin.json: Manifestet har format, plugin, neo, neoApi, system, utsteder, identiteter, verdier, hemmeligheter og slagene (integrasjoner, postbokser, innlogging, provisjonering), ikke env",
     "plugins/p/neo-plugin.json: format er undefined, og skal være 1: formatet på manifestet, så en eldre forvaltning ikke leser et format den ikke forstår",
     "plugins/p/neo-plugin.json: plugin er «q», mappa er «p»",
     "plugins/p/neo-plugin.json: pluginen: hver verdi har path og doc: {\"path\":\"x\"}",
@@ -214,7 +214,7 @@ test("formen på manifestet: klientene på hver integrasjon med rolle, auth og u
   m.verdier = [{ path: "konto", doc: "Kontoen, en gang til" }];
   const root = modell({ brev: m });
   assert.deepEqual(checkManifest(root, "brev", m).map((x) => x.message), [
-    "integrasjoner: BREV_UT har byggerPa, klient. En oppføring har type, klienter, verdier, hemmeligheter og oppskrift",
+    "integrasjoner: BREV_UT har byggerPa, klient. En oppføring har type, klienter, verdier, hemmeligheter, evner og oppskrift",
     "integrasjoner: BREV_UT: verdien konto står også under pluginen. En verdi står ett sted",
     "integrasjoner: BREV_INN: klienter mangler. En integrasjon lister klientene den logger inn med, slik Neo har dem: [{ rolle, auth, utstedere }]. Lista er tom bare når Neo ikke har en klient for typen",
   ]);
@@ -230,6 +230,18 @@ test("formen på manifestet: klientene på hver integrasjon med rolle, auth og u
   // En utsteder som ikke er et system, har sin egen oppskrift; et system som utsteder selv, har stegene i integrasjonens.
   assert.match(checkManifest(root, "porten", { ...PORTEN, utsteder: { navn: "Porten", neo: ["porten"] } })[0].message, /^utsteder\.oppskrift mangler/);
   assert.match(checkManifest(root, "porten", { ...PORTEN, utsteder: { ...PORTEN.utsteder, neo: undefined } })[0].message, /^utsteder\.neo mangler/);
+});
+
+test("identitetene stegene logger inn med, og evnene en integrasjon må være klar for, står i manifestet til systemet", () => {
+  const root = modell();
+  const m = (endre) => checkManifest(root, "brev", endret(endre)).map((x) => x.message);
+  assert.deepEqual(m((x) => { x.identiteter = ["altinn", ["samarbeidsportalen", "ansattporten"]]; x.integrasjoner[0].evner = [{ id: "send_brev", navn: "sende brev", steg: ["BrevSend"], doc: "Kortet «Brev» viser «Klar til å sende»" }]; }), []);
+  assert.deepEqual(m((x) => (x.identiteter = ["portalen"])), ["identiteter har portalen, som ikke er et system personaene kjenner (neo, idporten, altinn, ansattporten, samarbeidsportalen, fiks-forvaltning, altinn-studio, entra, documaster, tenor)"]);
+  assert.match(m((x) => (x.identiteter = "altinn"))[0], /^identiteter er en liste over systemene stegene i oppskriften logger inn i/);
+  assert.match(m((x) => (x.identiteter = [[]]))[0], /^identiteter er en liste/);
+  for (const evner of [[], [{ id: "send_brev", navn: "sende brev", steg: [], doc: "x" }], [{ id: "Send", navn: "n", steg: ["BrevSend"], doc: "x" }], [{ id: "send_brev", navn: "n", steg: ["BrevSend"] }], [{ id: "send_brev", navn: "n", steg: ["BrevSend"], doc: "x", scopes: [] }]]) assert.match(m((x) => (x.integrasjoner[0].evner = evner))[0], /^integrasjoner: BREV_UT: evner er en liste med \{ id, navn, steg, doc \}/, JSON.stringify(evner));
+  const e = { id: "send_brev", navn: "sende brev", steg: ["BrevSend"], doc: "x" };
+  assert.deepEqual(m((x) => (x.integrasjoner[0].evner = [e, e])), ["integrasjoner: BREV_UT: en evne står to ganger"]);
 });
 
 test("oppskriften: ankeret finnes og har steg, tilgangen står, hvert steg har hvem, ferdig når og verifiseringen med kanalen, og verdiene står i manifestet", () => {

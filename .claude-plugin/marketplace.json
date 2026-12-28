@@ -10,13 +10,13 @@
     {
       "name": "forvaltning",
       "source": "./plugins/forvaltning",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "category": "forvaltning"
     },
     {
       "name": "solution",
       "source": "./plugins/solution",
-      "version": "0.13.3",
+      "version": "0.13.4",
       "category": "forvaltning"
     },
     {
@@ -34,13 +34,13 @@
     {
       "name": "maskinporten",
       "source": "./plugins/maskinporten",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "category": "system"
     },
     {
       "name": "fiks",
       "source": "./plugins/fiks",
-      "version": "0.9.1",
+      "version": "0.10.0",
       "category": "system"
     },
     {
@@ -52,13 +52,13 @@
     {
       "name": "altinn",
       "source": "./plugins/altinn",
-      "version": "0.12.1",
+      "version": "0.13.0",
       "category": "system"
     },
     {
       "name": "entra",
       "source": "./plugins/entra",
-      "version": "0.7.1",
+      "version": "0.8.0",
       "category": "system"
     },
     {
@@ -70,7 +70,7 @@
     {
       "name": "esignering",
       "source": "./plugins/esignering",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "category": "system"
     },
     {

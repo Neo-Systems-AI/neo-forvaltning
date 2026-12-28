@@ -80,7 +80,8 @@ kunden tar dem i bruk fra katalogen.
   bakgrunnen. Agenten har sin egen menneskelinse, og personen ser opptakene når det passer.
 - **Utgangspunktet er at kunden ikke klarer noe selv.** Claude bruker maskinklienten mot API-et, og brukerens egen
   innlogging mot MCP-serveren og i UI. Den lager ingen egne kontoer. I kanalene inn sender agenten selv, med syntetiske identiteter i
-  testmiljøene.
+  testmiljøene. Fødselsnummeret i innloggingen limer personen inn: agenten klikker seg fram til feltet, og gir nummeret
+  alene i en kodeblokk i samtalen.
 - **Menneskestegene:** Et menneske gjør det som krever en ekte identitet eller en hemmelighet. Krever steget et ja fra
   brukeren (tilgang for personer, sletting), gjør agenten det etter ja-et i chatten. Promoteringen til produksjonen
   gjør bare kundens org-admin. En ekte identitet er en ekte persons innlogging: BankID, MinID, Ansattporten i
@@ -104,7 +105,8 @@ kunden tar dem i bruk fra katalogen.
   og fører svaret. Beviset (hva som ble sjekket, når og hvordan) står der statusen står, for eksempel i
   `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken og i
   integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
-  (`hvordan: kan-ikke`).
+  (`hvordan: kan-ikke`). Et steg på et krav (`blir: steg`) har også statusen og beviset per miljø, på steget. Et steg
+  uten bevis er ikke ferdig: løsningen er klar for innsending når `klar.mjs` i pluginen `forvaltning` er grønn.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 
@@ -157,7 +159,8 @@ test/personaer/               testbrukerne, felles for alle løsningene
 - **Mappene har navn, ikke tall.** Rekkefølgen står i løypa.
 - **Konfigen står i `oppsett/` i roten,** som Neo eksporterer den. En løsning og `felles/` har ingen egen `oppsett/`.
 - **Et krav sier selv hva det ble** (`blir`): en fil i `oppsett/` (`fil: oppsett/case-types/<nøkkel>.yaml`), et steg i Neo
-  utenfor filene, eller et ønske til Neo, de to siste med `hvorfor`. Det finnes ingen egen sporingsfil.
+  utenfor filene, eller et ønske til Neo, de to siste med `hvorfor`. Et steg får statusen og beviset per miljø når det
+  er gjort (`miljo`). Det finnes ingen egen sporingsfil.
 - **Spesifikasjonen står i `design/`,** og et avvik fra mønstrene står der med regelens id og grunnen (`avvik`,
   `grunn`), og meldes ikke på nytt.
 - **Konfigen er Neos format, uendret:** én fil per objekt i `oppsett/<mappa for typen>/`. Om innholdet er gyldig,

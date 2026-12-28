@@ -65,8 +65,11 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
 
 ## 4. Innloggingen
 
-- **I kanalene inn logger agenten inn selv,** med de syntetiske identitetene i personaene, og bare i testmiljøene. I
-  Altinn betyr det en syntetisk person fra Tenor med TestID i ID-porten sitt testmiljø. Agenten sender inn.
+- **I kanalene inn sender agenten inn,** med de syntetiske identitetene i personaene, og bare i testmiljøene. I
+  Altinn betyr det en syntetisk person fra Tenor med TestID i ID-porten sitt testmiljø. Agenten klikker seg fram til
+  feltet for fødselsnummeret, og gir nummeret fra personaen alene i en kodeblokk i samtalen, med én linje om hvor det
+  limes inn og hva som trykkes. Personen limer inn og sier fra, og agenten fyller ut og sender inn. Agenten skriver
+  aldri et fødselsnummer inn i en innlogging selv.
 - **I Neo bruker agenten brukerens innlogging.** Brukeren logger inn i nettleseren til Claude med rollen testplanen
   sier. Har brukeren en annen rolle enn personaen (for eksempel administrator i stedet for saksbehandler), står det i
   nullpunktet, og punktene som prøver tilgangen, er ikke prøvd.

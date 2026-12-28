@@ -2,6 +2,9 @@
   "format": 1,
   "plugin": "esignering",
   "system": "eSignering",
+  "identiteter": [
+    "altinn"
+  ],
   "integrasjoner": [
     {
       "type": "ESIGNERING",

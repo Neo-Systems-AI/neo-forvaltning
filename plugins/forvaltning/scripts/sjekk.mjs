@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 4.8.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 4.9.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7856,6 +7856,21 @@ function iMiljo(fields, env) {
   return { status: fields?.status, ...fields?.bevis != null ? { bevis: fields.bevis } : {}, utenMiljo: true };
 }
 var unnagjort = (status) => status === "ferdig" || status === GJELDER_IKKE;
+function checkMiljo(miljo, miljoer = MILJOER) {
+  const out = [];
+  for (const [env, m] of Object.entries(miljo)) {
+    const hvor = `, miljo.${env}`;
+    if (!miljoer.includes(env)) out.push({ text: `: ${env} er ikke et milj\xF8 i Neo (${miljoer.join(", ")}). Rett navnet under miljo` });
+    if (!isMap(m)) {
+      out.push({ text: `${hvor} er et kart: { status, bevis }` });
+      continue;
+    }
+    if (!STATUS_I_MILJO.includes(m.status)) out.push({ text: `${hvor}: status m\xE5 v\xE6re ${STATUS_I_MILJO.join(", ")}. Sett den som gjelder` });
+    if (m.status === GJELDER_IKKE && !text(m.hvorfor)) out.push({ text: `${hvor}: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i ${env}` });
+    for (const b of checkBevis(m.bevis, m.status)) out.push({ ...b.warn ? { warn: true } : {}, text: `${hvor}: ${b.text}` });
+  }
+  return out;
+}
 function checkIntegrasjoner(root, envs = []) {
   const f = [];
   const miljoer = envs.length ? envs : MILJOER;
@@ -7885,17 +7900,7 @@ function checkIntegrasjoner(root, envs = []) {
     } else if (!isMap(t.fields.miljo)) f.push({ ...at, message: `${t.id}: miljo er et kart per milj\xF8 i Neo: { sandkasse: { status: ferdig, bevis: { \u2026 } }, produksjon: { status: ikke-startet } }` });
     else {
       for (const k of ["status", "bevis"]) if (t.fields[k] !== void 0) f.push({ ...at, message: `${t.id}: ${k} st\xE5r b\xE5de p\xE5 steget og under miljo. Flytt ${k} under milj\xF8et det gjelder (miljo.<milj\xF8>.${k}), og ta det bort fra steget` });
-      for (const [env, m] of Object.entries(t.fields.miljo)) {
-        const hvor = `, miljo.${env}`;
-        if (!miljoer.includes(env)) f.push({ ...at, message: `${t.id}: ${env} er ikke et milj\xF8 i Neo (${miljoer.join(", ")}). Rett navnet under miljo` });
-        if (!isMap(m)) {
-          f.push({ ...at, message: `${t.id}${hvor} er et kart: { status, bevis }` });
-          continue;
-        }
-        if (!STATUS_I_MILJO.includes(m.status)) f.push({ ...at, message: `${t.id}${hvor}: status m\xE5 v\xE6re ${STATUS_I_MILJO.join(", ")}. Sett den som gjelder` });
-        if (m.status === GJELDER_IKKE && !text(m.hvorfor)) f.push({ ...at, message: `${t.id}${hvor}: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i ${env}` });
-        bevis(m.bevis, m.status, hvor);
-      }
+      for (const m of checkMiljo(t.fields.miljo, miljoer)) f.push({ ...at, ...m.warn ? { level: "warn" } : {}, message: `${t.id}${m.text}` });
     }
     if (!text(t.fields.hvem)) f.push({ ...at, message: `${t.id}: hvem mangler. Skriv rollen hos kunden som gj\xF8r det` });
     if (t.fields.gjor == null) f.push({ ...at, level: "warn", message: `${t.id}: gjor mangler. Sett gjor: agent eller gjor: menneske; lista hos kunden viser bare menneskestegene` });
@@ -7916,6 +7921,7 @@ function checkBevis(bevis, status) {
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan m\xE5 v\xE6re ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
   if (bevis.verdier !== void 0 && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
+  if (bevis.dekker !== void 0 && (!Array.isArray(bevis.dekker) || bevis.dekker.some((v) => !text(v)))) out.push({ text: "bevis.dekker er en liste over n\xF8klene beviset dekker: det maskinklienten ikke kan lese i Neo, slik klar.mjs i pluginen forvaltning skriver dem, for eksempel [veiviser:parkering]" });
   return out;
 }
 var IDENTITETER = ["neo", "idporten", "altinn", "ansattporten", "samarbeidsportalen", "fiks-forvaltning", "altinn-studio", "entra", "documaster", "tenor"];
@@ -8134,7 +8140,8 @@ function allRequirements(root, places2) {
   return out;
 }
 var blirPath = (p) => posix(normalize(String(p)));
-function checkKrav(root, places2, { status = () => void 0 } = {}) {
+function checkKrav(root, places2, { status = () => void 0, envs = [] } = {}) {
+  const miljoer = envs.length ? envs : MILJOER;
   const f = [];
   const seen = /* @__PURE__ */ new Map();
   const used = /* @__PURE__ */ new Set();
@@ -8182,7 +8189,12 @@ function checkKrav(root, places2, { status = () => void 0 } = {}) {
         continue;
       }
       const [k] = kinds;
-      if (Object.keys(b).some((x) => ![k, "hvorfor"].includes(x))) f.push({ ...at, message: `${r.id}: blir.${k} har bare ${k} og hvorfor. Ta bort de andre feltene` });
+      const felt = k === "steg" ? [k, "hvorfor", "miljo"] : [k, "hvorfor"];
+      if (Object.keys(b).some((x) => !felt.includes(x))) f.push({ ...at, message: `${r.id}: blir.${k} har bare ${k === "steg" ? "steg, hvorfor og miljo" : `${k} og hvorfor`}. Ta bort de andre feltene` });
+      if (k === "steg" && b.miljo !== void 0) {
+        if (!isMap(b.miljo)) f.push({ ...at, message: `${r.id}: blir.steg.miljo er et kart per milj\xF8 i Neo: { sandkasse: { status: ferdig, bevis: { dato, hvordan, hva } } }` });
+        else for (const m of checkMiljo(b.miljo, miljoer)) f.push({ ...at, ...m.warn ? { level: "warn" } : {}, message: `${r.id}: blir.steg \xAB${String(b.steg).slice(0, 40)}\xBB${m.text}` });
+      }
       if (k !== "fil" && !text(b.hvorfor)) f.push({ ...at, message: `${r.id}: blir.${k} trenger hvorfor. Skriv hvorfor kravet ikke ble konfig` });
       if (!text(String(b[k] ?? ""))) f.push({ ...at, message: `${r.id}: blir.${k} er tom. Skriv hva kravet ble, eller ta bort linja` });
       if (k === "fil" && text(String(b.fil ?? ""))) {
@@ -8195,6 +8207,9 @@ function checkKrav(root, places2, { status = () => void 0 } = {}) {
     }
   }
   return { findings: f, used, ids: new Set(seen.keys()) };
+}
+function steps(root, places2) {
+  return allRequirements(root, places2).flatMap((r) => r.error ? [] : list(r.fields.blir).filter((b) => isMap(b) && text(b.steg)).map((b) => ({ krav: r.id, file: r.file, line: r.line, sted: r.place.navn, steg: b.steg, fields: b })));
 }
 
 // oppsett.mjs
@@ -8374,7 +8389,7 @@ function render(root, { miljo } = {}) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "4.8.0";
+  if (true) return "4.9.0";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;
@@ -8382,6 +8397,9 @@ var tasks2 = tasks;
 var iMiljo2 = iMiljo;
 var unnagjort2 = unnagjort;
 var lesPersonaer2 = lesPersonaer;
+var IDENTITETER2 = IDENTITETER;
+var kravSteg = (root) => steps(root, places(root));
+var solutionStatus2 = solutionStatus;
 var CHECKS7 = [...CHECKS, ...CHECKS2, ...CHECKS6, ...CHECKS3, ...CHECKS4, ...CHECKS5];
 function run(root, { base = "origin/main" } = {}) {
   const f = [];
@@ -8398,7 +8416,7 @@ function run(root, { base = "origin/main" } = {}) {
   const status = (navn) => solutionStatus(root, navn);
   f.push(...checkKilder(root, ps, { base }));
   f.push(...checkLandskapet(root));
-  const k = checkKrav(root, ps, { status });
+  const k = checkKrav(root, ps, { status, envs: config.envs });
   f.push(...k.findings);
   f.push(...checkTester(root, k.ids));
   f.push(...checkTestplan(root, k.ids));
@@ -8497,13 +8515,16 @@ async function main(argv, { out = console.log, err = console.error } = {}) {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath2(import.meta.url))) process.exitCode = await main(process.argv.slice(2));
 export {
   CHECKS7 as CHECKS,
+  IDENTITETER2 as IDENTITETER,
   iMiljo2 as iMiljo,
+  kravSteg,
   lesPersonaer2 as lesPersonaer,
   main,
   parseArgs,
   parseYaml,
   readKunde2 as readKunde,
   run,
+  solutionStatus2 as solutionStatus,
   summary,
   tasks2 as tasks,
   unnagjort2 as unnagjort,

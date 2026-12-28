@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import * as integrasjonene from "./integrasjoner.mjs";
 import { analyse, handlerFor, main, parseRef, refsIn, render, tittel } from "./integrasjoner.mjs";
 import { iBruk, iMappa, les } from "./manifester.mjs";
 
@@ -421,4 +422,40 @@ test("en fil som peker på integrasjonen flere ganger, står én gang; en klient
   writeFileSync(join(root, "oppsett/workflows/b.yaml"), 'spec:\n  nodes:\n    - integrationId: "ref:integration:KS_FIKS/Fiks"\n');
   assert.deepEqual(refsIn(root, "oppsett", ALLE).map((r) => r.files), [["oppsett/workflows/a.yaml", "oppsett/workflows/b.yaml"]]);
   rmSync(root, { recursive: true });
+});
+
+test("identiteten for systemet stegene gjøres i, sies før steget starter: en persona for systemet og organisasjonen, ellers er det kundens å oppgi", () => {
+  const { identitetene, identiteterFor } = integrasjonene;
+  assert.deepEqual(identitetene({ identiteter: ["fiks-forvaltning", ["samarbeidsportalen", "ansattporten"]] }), [["fiks-forvaltning"], ["samarbeidsportalen", "ansattporten"]]);
+  assert.deepEqual(identitetene({}), []);
+  const steg = [task("fiks", "integrasjonen", { hvem: "Administratoren i Fiks forvaltning", gjor: "agent" }, "Lag integrasjonen")];
+  const kjorMed = (personaer, o = {}) => analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: steg, kundeOrg: ORG, personaer, ...o });
+
+  // Personaen har identiteten for Samarbeidsportalen, men ikke for Fiks forvaltning: gult på KS Fiks, og det er neste steg.
+  const uten = kjorMed(PERS);
+  const raden = rad(uten, "fiks", /^Innloggingen i fiks-forvaltning/);
+  assert.deepEqual([raden.status, raden.hva], ["bevis", `Innloggingen i fiks-forvaltning: ingen persona i test/personaer/ har identiteten for organisasjonen ${ORG}`]);
+  assert.match(part(uten, "fiks").neste, new RegExp(`^Kunden oppgir identiteten for fiks-forvaltning før stegene starter: spør hvem hos kunden som har rettigheten der for organisasjonen ${ORG}, ikke om et nummer\\. Skriv svaret i en persona i test/personaer/, under identiteter\\.fiks-forvaltning med handler-for: "${ORG}"`));
+  assert.equal(rad(uten, "maskinporten", /^Innloggingen i samarbeidsportalen eller ansattporten/).status, "ok", "utstederen har identiteten");
+
+  // Identiteten finnes for systemet, men for en annen organisasjon enn klientens.
+  const annen = kjorMed([...PERS, { id: "admin", data: { identiteter: { "fiks-forvaltning": { innlogging: "testid", "handler-for": ANNEN } } } }]);
+  assert.match(rad(annen, "fiks", /^Innloggingen i fiks-forvaltning/).hva, /Identitetene som finnes: admin \(fiks-forvaltning\) for 372962917$/);
+
+  // Med identiteten er raden grønn, og sier hvem.
+  const med = kjorMed([{ id: "oppsett", data: { identiteter: { ...PERS[0].data.identiteter, "fiks-forvaltning": { innlogging: "egen", "handler-for": ORG } } } }]);
+  assert.deepEqual([rad(med, "fiks", /^Innloggingen i fiks-forvaltning/).status, rad(med, "fiks", /^Innloggingen i fiks-forvaltning/).hva], ["ok", `Innloggingen i fiks-forvaltning for organisasjonen ${ORG}: oppsett (fiks-forvaltning, egen)`]);
+  assert.doesNotMatch(part(med, "fiks").neste, /identiteten/);
+
+  // Organisasjonen er klientens, også når den ikke er kundens; en av identitetene som kan brukes om hverandre, er nok.
+  const prod = analyse({ data: { ...BRUK, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc", scopes: ["ks:fiks"], organisasjon: ANNEN } } } }, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: [], kundeOrg: ORG, personaer: [{ id: "leder", data: { identiteter: { ansattporten: { innlogging: "egen", "handler-for": ANNEN } } } }] });
+  assert.equal(rad(prod, "maskinporten", /^Innloggingen i samarbeidsportalen eller ansattporten/).hva, `Innloggingen i samarbeidsportalen eller ansattporten for organisasjonen ${ANNEN}: leder (ansattporten, egen)`);
+  assert.match(rad(prod, "fiks", /^Innloggingen i fiks-forvaltning/).hva, new RegExp(`for organisasjonen ${ANNEN}$`));
+
+  // Når stegene er gjort, kreves ingen identitet lenger.
+  const ferdig = kjorMed(PERS, { tasks: [task("fiks", "integrasjonen", { hvem: "A", gjor: "agent", miljo: { sandkasse: { status: "ferdig", bevis: bevis() } } })] });
+  assert.equal(rad(ferdig, "fiks", /^Innloggingen i/), undefined);
+
+  // En identitet uten organisasjon (en konto i en tenant) gjelder uansett organisasjon.
+  assert.deepEqual(identiteterFor([{ id: "it", data: { identiteter: { entra: { innlogging: "egen", epost: "it@kommune.example" } } } }], ["entra"], ORG), { treff: ["it (entra, egen)"], andre: [] });
 });
