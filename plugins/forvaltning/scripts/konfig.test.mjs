@@ -150,7 +150,7 @@ test("forskjellen: planen fra Neo avgjør hva som er ulikt, ikke teksten i filen
   });
   const ut = visForskjell(f, { oppsett: "oppsett", snapshot: "snapshots/sandkasse", miljo: "sandkasse" });
   assert.match(ut, /^# Forskjellen mellom oppsett\/ og sandkasse\n\n1 fil er lik i oppsett\/ og i sandkasse, etter planen fra Neo\.\n\n## Bare i sandkasse \(2\)\n/);
-  assert.match(ut, /\n- table «Arkiv»: `tables\/arkiv\.yaml`\n- workflow «Laget i Neo»: `workflows\/laget-i-neo\.yaml` \(ikke i snapshots\/sandkasse\/: ta snapshot først, med «node konfig\.mjs export»\)\n- ⚠️ table «X»: kan ikke skrives som fil\n/);
+  assert.match(ut, /\n- table «Arkiv»: `tables\/arkiv\.yaml`\n- workflow «Laget i Neo»: `workflows\/laget-i-neo\.yaml` \(ikke i snapshots\/sandkasse\/: ta snapshot med «node konfig\.mjs export»; mangler den etterpå, sier ikke-med\.md der hvorfor\)\n- ⚠️ table «X»: kan ikke skrives som fil\n/);
   assert.match(ut, /\n## Bare i oppsett\/ \(1\)\n\nPlanen lager dette i sandkasse når den gjennomføres\.\n\n- `tasks\/ny\.yaml`\n/);
   assert.match(ut, /\n## Ulikt i oppsett\/ og i sandkasse \(1\)\n\n[^\n]+\n\n- `workflows\/inntak\.yaml`: spec\.name, spec\.definition\.nodes\[2\]\n/);
   assert.match(ut, /\n## Kan ikke avgjøres \(2\)\n\n- `workflows\/feil\.yaml` er avvist i planen: strømmen finnes ikke\n- `workflows\/rar\.yaml`: planen svarte «delete», som skriptet ikke kjenner\n\noppsett\/ og sandkasse er ikke like\.$/);

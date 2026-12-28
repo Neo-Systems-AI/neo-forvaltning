@@ -163,7 +163,7 @@ Svarer `/documaster:api arkivdeler` mens Neo er rød, er feilen i Neo: før den 
 ## Neste steg: løsningen som arkiverer
 
 Integrasjonen virker, men ingenting arkiveres før en løsning bruker den. Neste steg står i mønsteret
-`arkiv-fra-katalogen` i pluginen `solution` (`docs/monstre/11-integrasjoner.md`).
+`arkiv-fra-katalogen` i pluginen `solution`, i [Integrasjoner](../../solution/docs/monstre/11-integrasjoner.md).
 
 ## Når arkivet er i drift
 

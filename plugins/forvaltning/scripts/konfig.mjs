@@ -92,7 +92,7 @@ export function visForskjell(f, { oppsett, snapshot, miljo }) {
   if (!f.bareSandkassen.length) out.push(`Alt ${miljo} har som fil, står i ${oppsett}/.`);
   else {
     out.push(`Dette finnes i ${miljo} uten en fil i ${oppsett}/. Gjennomføringen rører det ikke. Hører noe av det til oppsettet, tas fila inn med «node konfig.mjs ta-inn <sti>», fra snapshotet.`, "");
-    for (const o of f.bareSandkassen) out.push(`- ${o.kind} «${o.key}»: \`${o.path}\`${o.iSnapshotet ? "" : ` (ikke i ${snapshot}/: ta snapshot først, med «node konfig.mjs export»)`}`);
+    for (const o of f.bareSandkassen) out.push(`- ${o.kind} «${o.key}»: \`${o.path}\`${o.iSnapshotet ? "" : ` (ikke i ${snapshot}/: ta snapshot med «node konfig.mjs export»; mangler den etterpå, sier ikke-med.md der hvorfor)`}`);
   }
   for (const x of f.problemer) out.push(`- ⚠️ ${x}`);
   out.push("", `## Bare i ${oppsett}/ (${f.bareOppsettet.length})`, "");
