@@ -1,7 +1,8 @@
 // Kravene i felles/krav/ og i hver løsning: hvert krav er et item med yaml-blokken, med flyt, hvorfor, en kilde som
 // finnes, en id som er brukt én gang, og hva kravet ble (blir): en konfigfil i oppsett/ i roten, et steg et menneske
-// gjør i Neo (med statusen og beviset per miljø når det er gjort, eller raden i klar.mjs det følger), eller et ønske
-// til Neo, de to siste med hvorfor. Det finnes ingen egen sporingsfil: sjekken leser blir og ser at filene finnes.
+// gjør i Neo (med statusen og beviset per miljø når det er gjort, eller raden i etablert.mjs det følger), eller et
+// ønske til Neo, de to siste med hvorfor. Det finnes ingen egen sporingsfil: sjekken leser blir og ser at filene
+// finnes.
 import { existsSync, readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { anchors, headings, isMap, items, list, mdFiles, posix, text } from "./les.mjs";
@@ -78,14 +79,14 @@ export function checkKrav(root, places, { status = () => undefined, envs = [] } 
       }
       const [k] = kinds;
       // Et steg gjøres i Neo, per miljø: statusen og beviset står under miljo, slik oppgavene hos kunden har dem.
-      // Et steg som er det samme som noe klar.mjs måler, følger raden (folger) i stedet for å gjenta den med eget
+      // Et steg som er det samme som noe etablert.mjs måler, følger raden (folger) i stedet for å gjenta den med eget
       // bevis.
       const felt = k === "steg" ? [k, "hvorfor", "miljo", "folger"] : [k, "hvorfor"];
       const lov = k === "steg" ? "steg, hvorfor, miljo og folger" : `${k} og hvorfor`;
       if (Object.keys(b).some((x) => !felt.includes(x))) f.push({ ...at, message: `${r.id}: blir.${k} har bare ${lov}. Ta bort de andre feltene` });
       if (k === "steg" && b.folger !== undefined && (!Array.isArray(b.folger) || !b.folger.length || !b.folger.every(folgerNokkel))) {
         const slag = [...RADER.malt, ...RADER.ulest].map((n) => `${n}:<navn>`).join(", ");
-        f.push({ ...at, message: `${r.id}: blir.steg.folger er en liste over radene i klar.mjs steget følger, med nøkkelen raden har (${slag}), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis` });
+        f.push({ ...at, message: `${r.id}: blir.steg.folger er en liste over radene i etablert.mjs steget følger, med nøkkelen raden har (${slag}), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis` });
       }
       if (k === "steg" && b.miljo !== undefined) {
         const steget = `${r.id}: blir.steg «${String(b.steg).slice(0, 40)}»`;
@@ -107,7 +108,7 @@ export function checkKrav(root, places, { status = () => undefined, envs = [] } 
   return { findings: f, used, ids: new Set(seen.keys()) };
 }
 
-// Stegene på kravene: det som gjøres i Neo utenfor filene (blir: steg), med kravet, fila og feltene. Til klar.mjs i
+// Stegene på kravene: det som gjøres i Neo utenfor filene (blir: steg), med kravet, fila og feltene. Til etablert.mjs i
 // forvaltning, som leser statusen og beviset per miljø.
 export function steps(root, places) {
   return allRequirements(root, places).flatMap((r) => (r.error ? [] : list(r.fields.blir).filter((b) => isMap(b) && text(b.steg)).map((b) => ({ krav: r.id, file: r.file, line: r.line, sted: r.place.navn, felles: !!r.place.felles, steg: b.steg, fields: b }))));

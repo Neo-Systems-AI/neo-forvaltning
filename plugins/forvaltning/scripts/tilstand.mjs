@@ -9,8 +9,8 @@
 //
 //   ny               repoet har ingen løsning og ingen filer i oppsettet. En ny kunde: forklar det sandkassen har, og
 //                    legg fram veivalget
-//   gjenoppbygging   sandkassen har ingen av filene i oppsettet: den er satt opp på nytt, eller oppsettet er aldri
-//                    gjennomført der. Rekkefølgen: integrasjonene filene peker på, så plan og gjennomføring, så det
+//   gjenoppbygging   sandkassen har ingen av filene i oppsettet: den er laget på nytt, eller oppsettet er aldri
+//                    gjennomført der. Rekkefølgen: integrasjonene filene bruker, så plan og gjennomføring, så det
 //                    som gjøres i Neo-UI
 //   fortsett         sandkassen har minst én av filene i oppsettet, eller løsningen er ikke bygget ennå. Arbeidet
 //                    fortsetter der det står. Mangler sandkassen noen av filene, er den bak repoet (`bak`): det er
@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { load } from "./lib/neo-config.mjs";
 import { apiSettings, neoApi } from "./lib/neo-api.mjs";
 import { host } from "./check-setup.mjs";
-import { oppsettDir, refsIn } from "./integrasjoner.mjs";
+import { oppsettDir, refFinnes, refHva, refHvorfor, refsIn } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
 
 export class Usage extends Error {}
@@ -55,7 +55,7 @@ const perMappe = (stier) => {
  * - `repo`: stiene til filene i oppsettet, relative til mappa (`workflows/inntak.yaml`);
  * - `neo`: stiene Neo skriver for sandkassen, på samme form;
  * - `losninger`: mappene i losninger/;
- * - `refs`: pekerne i oppsettet til integrasjoner og postbokser (refsIn);
+ * - `refs`: det filene i oppsettet viser er i bruk av integrasjoner og postbokser: pekerne og stegene (refsIn);
  * - `environment`: det sandkassen har av integrasjoner og postbokser, eller `{ feil }` eller null når det ikke er lest;
  * - `feil`: grunnen når filene for sandkassen ikke kunne leses. Da er tilstanden ikke-lest.
  */
@@ -69,8 +69,7 @@ export function tilstanden({ repo = [], neo = [], losninger = [], refs = [], env
   const tilstand = feil ? IKKE_LEST : !repo.length ? (losninger.length ? FORTSETT : NY) : mangler.length === repo.length ? GJENOPPBYGGING : FORTSETT;
   const bak = tilstand === FORTSETT && mangler.length > 0;
   const lest = environment && !environment.feil;
-  const finnes = lest ? new Set([...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].map((x) => x.ref)) : null;
-  const integrasjoner = refs.map((r) => ({ ref: r.ref, hva: r.kind === "integration" ? `${r.app} «${r.name}»` : `postboksen ${r.email} (${r.provider})`, system: r.system, files: r.files, iSandkassen: finnes ? finnes.has(r.ref) : null }));
+  const integrasjoner = refs.map((r) => ({ ref: r.ref, hva: refHva(r), hvorfor: refHvorfor(r), system: r.system, files: r.files, iSandkassen: lest ? refFinnes(r, environment) : null, ...(r.kind === "steg-ukjent" ? { avgjores: false } : {}) }));
   return { tilstand, ...(feil ? { feil } : {}), bak, repo: repo.length, neo: neo.length, losninger, mangler, bareINeo, integrasjoner, ...(environment?.feil ? { integrasjonerFeil: environment.feil } : {}) };
 }
 
@@ -129,26 +128,26 @@ function visTilstanden(t, { miljo, dir }) {
   out.push(`Sandkassen (${miljo}): ${t.neo} filer${t.repo ? (har ? `, ${har} av dem i ${dir}/` : `, ingen av dem i ${dir}/`) : ""}.`, "");
   const linjer = (alle) => {
     const ut = [];
-    for (const i of alle) ut.push(`   - ${i.hva}: ${i.iSandkassen === null ? `sandkassen er ikke lest${t.integrasjonerFeil ? ` (${t.integrasjonerFeil})` : ""}` : i.iSandkassen ? "finnes i sandkassen" : "mangler i sandkassen"}. ${filene(i.files)} peker på den${i.system ? "" : ". Ingen plugin kjenner typen"}`);
+    for (const i of alle) ut.push(`   - ${i.hva}: ${i.avgjores === false ? "kan ikke avgjøres" : i.iSandkassen === null ? `sandkassen er ikke lest${t.integrasjonerFeil ? ` (${t.integrasjonerFeil})` : ""}` : i.iSandkassen ? "finnes i sandkassen" : "mangler i sandkassen"}. ${i.hvorfor}${i.avgjores === false ? ". Oppdater pluginen forvaltning (/forvaltning:oppdater)" : i.system ? "" : ". Ingen plugin kjenner typen"}`);
     return ut;
   };
   if (t.tilstand === NY) {
     out.push("Tilstand: ny. Repoet har ingen løsning og ingen filer i oppsettet.", "");
     out.push(`Neste: forklar det sandkassen har (${t.neo} filer, i snapshotet), og legg fram veivalget.`);
   } else if (t.tilstand === GJENOPPBYGGING) {
-    out.push(`Tilstand: gjenoppbygging. Sandkassen har ingen av de ${t.repo} filene i ${dir}/ (${perMappe(t.mangler)}): den er satt opp på nytt, eller oppsettet er aldri gjennomført der.${t.neo ? ` De ${t.neo} filene den har, er ikke fra repoet: standardoppsettet, eller noe som er laget i Neo.` : ""}`, "");
+    out.push(`Tilstand: gjenoppbygging. Sandkassen har ingen av de ${t.repo} filene i ${dir}/ (${perMappe(t.mangler)}): den er laget på nytt, eller oppsettet er aldri gjennomført der.${t.neo ? ` De ${t.neo} filene den har, er ikke fra repoet: standardoppsettet, eller noe som er laget i Neo.` : ""}`, "");
     out.push("Rekkefølgen:", "");
     if (t.integrasjoner.length) {
-      out.push("1. Integrasjonene filene peker på. Planen kan ikke binde en flyt til en integrasjon som ikke finnes:", ...linjer(t.integrasjoner));
+      out.push("1. Integrasjonene filene bruker. Planen kan ikke binde en flyt til en integrasjon som ikke finnes:", ...linjer(t.integrasjoner));
       out.push("   Hva hver trenger, og neste steg: oversikten over integrasjonene, integrasjoner.mjs (/forvaltning:integrasjoner).");
-    } else out.push(`1. Integrasjonene: ingen fil i ${dir}/ peker på en integrasjon eller en postboks, så det er ingen å sette opp først.`);
+    } else out.push(`1. Integrasjonene: ingen fil i ${dir}/ bruker en integrasjon eller en postboks, så det er ingen å sette opp først.`);
     out.push(`2. Plan og gjennomføring av ${dir}/ (/forvaltning:plan, så /forvaltning:gjennomfor).`);
     out.push("3. Det som gjøres i Neo-UI: stegene på kravene (blir: steg), og det ikke-med.md i snapshotet viser at Neo ikke skriver som fil.");
   } else if (t.bak) {
     out.push(`Tilstand: fortsett. Sandkassen er bak repoet: den har ${har} av ${t.repo} filer i ${dir}/, og mangler ${t.mangler.length} (${perMappe(t.mangler)}). Det er løkka etter bygg, ikke en gjenoppbygging.`, "");
     out.push("Neste: fortsett der arbeidet står: overleveringen i løsningens push/, og åpne PR-er. Planen (/forvaltning:plan) viser det som mangler, og gjennomføringen legger det inn.");
     const uten = t.integrasjoner.filter((i) => i.iSandkassen !== true);
-    if (uten.length) out.push("", "Før planen, integrasjonene filene peker på, som ikke finnes i sandkassen:", ...linjer(uten), "   Hva hver trenger: oversikten over integrasjonene, integrasjoner.mjs (/forvaltning:integrasjoner).");
+    if (uten.length) out.push("", "Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen:", ...linjer(uten), "   Hva hver trenger: oversikten over integrasjonene, integrasjoner.mjs (/forvaltning:integrasjoner).");
   } else {
     out.push(t.repo ? `Tilstand: fortsett. Sandkassen har alle ${t.repo} filene i ${dir}/.` : `Tilstand: fortsett. ${t.losninger.length === 1 ? "Løsningen" : "Løsningene"} ${t.losninger.join(", ")} har ingen filer i ${dir}/ ennå.`, "");
     out.push(t.repo ? "Neste: fortsett der arbeidet står: overleveringen i løsningens push/, og åpne PR-er. Planen viser om innholdet er likt." : "Neste: fortsett løypa der løsningen står: overleveringen i løsningens push/, og åpne PR-er.");

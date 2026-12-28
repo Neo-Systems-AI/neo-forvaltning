@@ -10,49 +10,49 @@
     {
       "name": "forvaltning",
       "source": "./plugins/forvaltning",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "category": "forvaltning"
     },
     {
       "name": "solution",
       "source": "./plugins/solution",
-      "version": "0.13.4",
+      "version": "0.13.5",
       "category": "forvaltning"
     },
     {
       "name": "monitoring",
       "source": "./plugins/monitoring",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "category": "forvaltning"
     },
     {
       "name": "data",
       "source": "./plugins/data",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "category": "forvaltning"
     },
     {
       "name": "maskinporten",
       "source": "./plugins/maskinporten",
-      "version": "0.11.0",
+      "version": "0.11.1",
       "category": "system"
     },
     {
       "name": "fiks",
       "source": "./plugins/fiks",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "category": "system"
     },
     {
       "name": "documaster",
       "source": "./plugins/documaster",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "category": "system"
     },
     {
       "name": "altinn",
       "source": "./plugins/altinn",
-      "version": "0.13.0",
+      "version": "0.13.1",
       "category": "system"
     },
     {
@@ -64,7 +64,7 @@
     {
       "name": "krr",
       "source": "./plugins/krr",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "category": "system"
     },
     {
@@ -76,7 +76,7 @@
     {
       "name": "enhetsregisteret",
       "source": "./plugins/enhetsregisteret",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "category": "system"
     }
   ]

@@ -81,9 +81,10 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
   En rød melding som ikke stemmer med det systemet selv sier, er et funn, ikke en stopp.
 - **Stegene i Neo utenfor filene** (en veiviser som skal publiseres, en strøm, en innstilling) gjør agenten i sandkassen
   med brukerens innlogging, og tar snapshot etterpå.
-- **Sandkassen er klar for innsending:** `klar.mjs` i pluginen `forvaltning` er grønn. Den måler det filene i
-  `oppsett/` peker på, mot sandkassen: integrasjonene, strømmene, kartkildene, flytene, veiviserne og stegene på
-  kravene. Det den lister, gjøres før runden starter, eller står i nullpunktet som ikke prøvd.
+- **Sandkassen er etablert** før runden: `etablert.mjs` i pluginen `forvaltning` er grønn. Den måler alt repoet sier
+  sandkassen skal ha: integrasjonene, strømmene, kartkildene, flytene, veiviserne og stegene på kravene. Definisjonen
+  står i «Etablert» i `docs/oppsettet.md` der. Etablert sier ikke at løsningen er riktig: det viser runden. Det
+  skriptet lister, gjøres før runden starter, eller står i nullpunktet som ikke prøvd.
 - **Menneskestegene fra spesifikasjonen er gjort,** hvert med beviset spesifikasjonen sier. Hva et menneske gjør, står
   i README-en til `solution`, under «Løkka».
 

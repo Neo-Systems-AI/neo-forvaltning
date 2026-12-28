@@ -1,6 +1,6 @@
 # forvaltning
 
-Oppsettet i Neo som filer i et repo, endret med PR, og godkjent av kunden når kunden har en godkjenner. Brukes i et repo laget fra
+Oppsettet i Neo som filer i et repo, endret med PR, med styringen kunden har satt i GitHub. Brukes i et repo laget fra
 [`neo-forvaltning-mal`](https://github.com/Neo-Systems-AI/neo-forvaltning-mal).
 
 | Skill | Hva | Endrer Neo |
@@ -40,12 +40,14 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 - `tilstand.mjs` holder filene i `oppsett/` mot filene Neo skriver for sandkassen, og sier om repoet er nytt, om
   sandkassen må bygges opp igjen fra repoet, eller om arbeidet fortsetter. Bare lesing; `start` velger vei med den.
   Den lister også de åpne PR-ene som endrer `oppsett/`, så versjonen velges før planen.
-- `klar.mjs` sier om sandkassen er klar for innsending: det filene i `oppsett/` peker på (integrasjonene, strømmene,
-  kartkildene, evnene, flytene, veiviserne og stegene på kravene), holdt mot sandkassen, med ett neste steg. Det
-  maskinklienten ikke kan lese, står som «kan ikke leses» til et bevis dekker det. Bare lesing; exit 0 bare når alt er
-  grønt.
-- `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og godkjenneren
-  i `kunde.yaml`. Bare lesing.
+- `etablert.mjs` sier om sandkassen er etablert: alt repoet sier den skal ha (integrasjonene, strømmene, filene,
+  koblingene, kartkildene, evnene, flytene, veiviserne og stegene på kravene), holdt mot sandkassen, med ett neste steg.
+  Definisjonen står i «Etablert» i `docs/oppsettet.md`. Det maskinklienten ikke kan lese, står som «kan ikke leses» til
+  et bevis dekker det. Bare lesing; exit 0 bare når alt er grønt.
+- `nullstill-bevis.mjs` setter stegene for miljøet tilbake til `ikke-startet` uten bevis, i `hos-kunden.md` og på
+  kravene, når sandkassen er laget på nytt. Viser bare hva den vil gjøre til den får `--skriv`.
+- `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og den som eier
+  valgene (`godkjenner`) i `kunde.yaml`. Bare lesing.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som
   mangler (`fyll`) eller bytter én (`sett`). Verdien limer et menneske inn.
 - `vakt.mjs` er en hook som stopper agenten fra å hente eller legge inn en verdi i hvelvet selv og fra å lese filer med

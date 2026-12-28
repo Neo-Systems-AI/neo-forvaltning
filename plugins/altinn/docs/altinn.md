@@ -134,7 +134,7 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
 5. Sender prosessene vedtak eller meldinger i Altinn: velger meldingstjenesten under «Meldingstjeneste» på
    integrasjonen, lagrer, og leser at det står «Klar til å sende» der. Integrasjonen kan stå som klar til bruk uten
    at den er klar til å sende. Beviset føres på steget «Gjør klar til å sende vedtak og meldinger», med nøkkelen
-   `klar.mjs` i `forvaltning` viser for evnen, i `dekker`.
+   `etablert.mjs` i `forvaltning` viser for evnen, i `dekker`.
 
 ## Slik prøves det
 

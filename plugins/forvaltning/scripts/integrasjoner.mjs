@@ -7,8 +7,12 @@
 // utstedere som finnes, hvilke typer de har, og hva hver trenger, står i manifestene til pluginene.
 //
 // Det skriptet leser:
-//   - pekerne i <oppsettDir>: `ref:integration:<type>/<navn>` og `ref:mailbox:<leverandør>/<adresse>`, og det
-//     kunderepoet sier at det bruker uten en peker (`neo.iBruk` i config-fila). Det er det som er i bruk;
+//   - det som er i bruk, ett begrep (refsIn og iBruk i manifester.mjs), som tilstand.mjs og etablert.mjs også bruker:
+//     pekerne i <oppsettDir> (`ref:integration:<type>/<navn>` og `ref:mailbox:<leverandør>/<adresse>`), stegene i
+//     flytene som kaller med en integrasjon uten en peker til den (koblingen settes i organisasjonen,
+//     `integrationId: org`; hvilken type et steg kaller med, står i lib/neo-typer.json), og det kunderepoet sier at det
+//     bruker uten at noen fil viser det (`neo.iBruk` i config-fila). At typen er i bruk, sier ikke at steget er
+//     koblet: det sier planen fra Neo, som etablert.mjs leser;
 //   - integrasjonene og postboksene i sandkassen (`GET /api/config/environment`, med maskinklienten) når den finnes;
 //   - manifestene (`neo-plugin.json`) til pluginene, der de er installert, og i markedsplassen for resten;
 //   - systemenes og utstedernes del av `.claude/neo.config.json`, holdt mot manifestene;
@@ -57,6 +61,51 @@ export function parseRef(token, manifester = manifestene()) {
   return { kind, ref: token, slag: SLAGET[kind], type, provider: type, email: decode(b), system };
 }
 
+// Stegene i en flyt, slik Neo har dem (kopien av Neos typer): `integrasjon` er typen integrasjon et steg kaller med.
+export const STEG = JSON.parse(readFileSync(new URL("./lib/neo-typer.json", import.meta.url), "utf8")).steg;
+
+// Stegene i en flyt som sier noe om en integrasjon uten en peker til den. Et steg med en peker teller gjennom pekeren.
+//   steg          stegtypen kaller med en integrasjon, og koblingen settes i organisasjonen (`integrationId: org`).
+//                 Typen er i bruk selv om ingen peker sier det.
+//   steg-ugyldig  stegtypen kaller med en integrasjon, men steget har verken en peker eller `org`. Typen er i bruk, og
+//                 Neo avviser steget i planen, både uten `integrationId` og med en id som ikke er en peker.
+//   steg-ukjent   steget har `integrationId: org`, men stegtypen står ikke i kopien av Neos typer. Hvilken integrasjon
+//                 som er i bruk, kan ikke avgjøres: kopien er eldre enn Neo.
+function stegeneUtenPeker(doc, steg) {
+  if (doc?.kind !== "workflow" || !Array.isArray(doc.spec?.definition?.nodes)) return [];
+  const ut = [];
+  for (const n of doc.spec.definition.nodes) {
+    const data = n && typeof n === "object" && n.data && typeof n.data === "object" ? n.data : null;
+    if (!data || typeof data.type !== "string") continue;
+    const type = steg.integrasjon?.[data.type];
+    if (/^ref:integration:/.test(String(data.integrationId ?? ""))) continue;
+    const org = data.integrationId === "org";
+    if (type) ut.push({ kind: org ? "steg" : "steg-ugyldig", type, stegtype: data.type });
+    else if (org) ut.push({ kind: "steg-ukjent", type: null, stegtype: data.type });
+  }
+  return ut;
+}
+
+const filene = (files) => (files.length > 3 ? `${files.slice(0, 3).join(", ")} og ${files.length - 3} til` : files.join(", "));
+const stegene = (r) => `${r.stegtyper.length === 1 ? "steget" : "stegene"} ${r.stegtyper.join(", ")}`;
+// Det en peker eller et steg viser til, og hvorfor det er i bruk. Én ordlyd, i oversikten og i tilstanden.
+export const refHva = (r) =>
+  r.kind === "integration" ? `${r.app} «${r.name}»` : r.kind === "steg" ? `${r.type}, koblet i organisasjonen` : r.kind === "steg-ugyldig" ? `${r.type}, uten gyldig integrationId` : r.kind === "steg-ukjent" ? `${stegene(r)} med integrationId: org` : `postboksen ${r.email} (${r.provider})`;
+export const refHvorfor = (r) =>
+  r.kind === "steg"
+    ? `${filene(r.files)} har ${stegene(r)}, som kaller med typen. Ingen peker: koblingen til integrasjonen settes i organisasjonen (integrationId: org)`
+    : r.kind === "steg-ugyldig"
+      ? `${filene(r.files)} har ${stegene(r)}, som kaller med typen, uten en peker og uten org. Neo avviser steget i planen: integrationId er en peker eller org`
+      : r.kind === "steg-ukjent"
+        ? `${filene(r.files)}. Stegtypen står ikke blant stegene som kaller med en integrasjon i kopien av Neos typer, så typen kan ikke avgjøres`
+        : `${filene(r.files)} peker på den`;
+// Finnes det pekeren eller steget viser til, i sandkassen? `environment` er svaret fra `GET /api/config/environment`.
+// For et steg uten peker står ikke navnet i fila: svaret er om sandkassen har en integrasjon av typen. Null når typen
+// ikke kan avgjøres.
+export const avTypen = (type, environment) => (environment.integrations ?? []).filter((x) => x.appName === type);
+export const refFinnes = (r, environment) =>
+  r.kind === "steg-ukjent" ? null : r.kind === "steg" || r.kind === "steg-ugyldig" ? avTypen(r.type, environment).length > 0 : [...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].some((x) => x.ref === r.ref);
+
 const yamlFiles = (dir) => {
   if (!existsSync(dir)) return [];
   const out = [];
@@ -79,8 +128,9 @@ const tokens = (x, out = []) => {
 // Mappa med oppsettet: `oppsettDir` i config-fila, ellers standarden (oppsett). Trappa og skriptet slår opp likt.
 export const oppsettDir = (data) => resolve(data, "oppsettDir").value;
 
-// Pekerne i oppsettet, hver én gang, med filene de står i. En fil som ikke kan leses, sier sjekken fra om.
-export function refsIn(root, dir, manifester = manifestene()) {
+// Det filene i oppsettet viser er i bruk, hver ting én gang, med filene: pekerne, og det stegene i flytene sier uten
+// en peker (stegeneUtenPeker, med stegtypene). En fil som ikke kan leses, sier sjekken fra om.
+export function refsIn(root, dir, manifester = manifestene(), steg = STEG) {
   const seen = new Map();
   for (const file of yamlFiles(join(root, dir))) {
     let doc;
@@ -89,14 +139,22 @@ export function refsIn(root, dir, manifester = manifestene()) {
     } catch {
       continue;
     }
+    const rel = relative(root, file).split(sep).join("/");
     for (const t of tokens(doc)) {
       const r = parseRef(t, manifester);
       if (!r) continue;
-      const rel = relative(root, file).split(sep).join("/");
       if (seen.has(t)) seen.get(t).files.includes(rel) || seen.get(t).files.push(rel);
       else seen.set(t, { ...r, files: [rel] });
     }
+    for (const u of stegeneUtenPeker(doc, steg)) {
+      const key = `${u.kind}:${u.type ?? u.stegtype}`;
+      if (!seen.has(key)) seen.set(key, { kind: u.kind, ref: key, slag: "integrasjoner", type: u.type, app: u.type, system: u.type ? (finn(manifester, "integrasjoner", u.type)?.plugin ?? null) : null, stegtyper: [], files: [] });
+      const r = seen.get(key);
+      if (!r.files.includes(rel)) r.files.push(rel);
+      if (!r.stegtyper.includes(u.stegtype)) r.stegtyper.push(u.stegtype);
+    }
   }
+  for (const r of seen.values()) r.stegtyper?.sort();
   return [...seen.values()];
 }
 
@@ -110,6 +168,9 @@ export const BEVIS = "bevis";
 // en type kunden ikke bruker, og som ikke står i hvelvet; og en type som finnes i sandkassen uten å være i bruk. Det
 // mangler ikke, og teller ikke i statusen.
 export const INFO = "info";
+// Ført som ferdig med et bevis som sier at steget ikke kan verifiseres (`hvordan: kan-ikke`). Det stopper ikke
+// statusen, men er aldri grønt uten forbehold: raden har sitt eget merke, og sier hvorfor.
+export const FORBEHOLD = "forbehold";
 
 // Neste oppgave i hos-kunden.md: den første som ikke er ferdig i miljøet (eller ikke gjelder der), og som ikke venter
 // på noe annet.
@@ -122,7 +183,6 @@ function nesteOppgave(mine, status) {
 const ROLLE = { service: "Tjenesteklienten", user: "Brukerklienten", supplementary: "Tilleggsklienten" };
 
 // Filene som peker på noe, kort: de tre første, og hvor mange til.
-const filene = (files) => (files.length > 3 ? `${files.slice(0, 3).join(", ")} og ${files.length - 3} til` : files.join(", "));
 
 // Dekker et bevis en verdi? Stien i beviset er verdien selv, noe under den, eller noe over den
 // (`maskinporten.klienter.fiks.clientId` dekker klienten `maskinporten.klienter.fiks`).
@@ -179,7 +239,7 @@ function klientOrg(manifester, data, k, kundeOrg) {
 /**
  * Hva som mangler per system og utsteder, og neste steg. Ren: alt den trenger, kommer inn.
  *
- * - `refs`: pekerne i oppsettet (refsIn);
+ * - `refs`: det filene i oppsettet viser er i bruk, pekerne og stegene (refsIn);
  * - `environment`: svaret fra Neo ({ integrations, mailboxes }), eller `{ feil }` når det ikke kunne leses;
  * - `keyNames`: navnene i hvelvet som et sett, eller `{ feil }`;
  * - `plugins`: pluginene som er på; `systemDirs`: mappene i integrasjoner/; `tasks`: oppgavene hos kunden;
@@ -193,7 +253,8 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   const bevist = tasks.filter((t) => !t.error).flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map(String) : []));
   const verifisert = (sti) => bevist.some((b) => dekker(b, sti));
   const part = (p) => manifester[p] && (erSystem(manifester[p]) || erUtsteder(manifester[p]));
-  // Det kunden bruker: typene oppsettet peker på eller kunderepoet sier (neo.iBruk), og klientene deres med utstederen.
+  // Det kunden bruker: typene oppsettet peker på, typene stegene i flytene kaller med, eller det kunderepoet sier
+  // (neo.iBruk), og klientene deres med utstederen.
   // En utsteder kommer med fordi en integrasjon i bruk trenger en klient derfra, og står før systemet av samme grunn.
   const bruk = bruken(manifester, { data, refs });
   const klienter = klienteneIBruk(manifester, { data, bruk });
@@ -224,7 +285,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
 
     // Hvorfor parten er med: flytene og filene i oppsettet som peker hit, det kunderepoet sier, og klientene den utsteder.
     const hvorfor = [
-      ...refs.filter((r) => r.system === system).map((r) => `${r.kind === "integration" ? `${r.app} «${r.name}»` : `postboksen ${r.email} (${r.provider})`}: ${filene(r.files)} peker på den`),
+      ...refs.filter((r) => r.system === system).map((r) => `${refHva(r)}: ${refHvorfor(r)}`),
       ...sagt.filter((x) => finn(manifester, x.slag, x.type)?.plugin === system).map((x) => `${x.type}: ${I_BRUK}.${x.slag} i .claude/neo.config.json sier det`),
       ...(somUtsteder ? [...new Set(klienter.filter((k) => k.utsteder === system && k.plugin !== system).map((k) => `utsteder ${(ROLLE[k.k.rolle] ?? "klienten").toLowerCase()} til ${k.o.type} (${k.plugin})`))] : []),
     ];
@@ -234,8 +295,8 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     else if (!plugins.includes(system)) add(`Pluginen ${system}`, MANGLER, `claude plugin install ${system}@${MARKET} --scope project (installerer pluginen og slår den på i .claude/settings.json)`);
     else add(`Pluginen ${system}`, OK);
 
-    // Ikke i bruk: oppsettet peker ikke hit, og kunderepoet sier det ikke. Da kreves ingenting.
-    if (ikkeIBruk && erSystem(spec)) add(`Ingen type er i bruk (${oppforinger(spec).map((o) => `${o.type} under ${o.slag}`).join(", ")}): ingen peker i oppsettet viser hit, og ${I_BRUK} i .claude/neo.config.json sier det ikke. Brukes en type uten en peker, legg den under ${I_BRUK}.<slag>`, INFO);
+    // Ikke i bruk: ingen peker og ingen steg i oppsettet viser hit, og kunderepoet sier det ikke. Da kreves ingenting.
+    if (ikkeIBruk && erSystem(spec)) add(`Ingen type er i bruk (${oppforinger(spec).map((o) => `${o.type} under ${o.slag}`).join(", ")}): ingen peker og ingen steg i oppsettet viser hit, og ${I_BRUK} i .claude/neo.config.json sier det ikke. Brukes en type uten en peker, legg den under ${I_BRUK}.<slag>`, INFO);
     else if (ikkeIBruk) add("Ingen klient i bruk er utstedt her", INFO);
 
     // Oppgavene hos kunden.
@@ -246,6 +307,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       const uten = [...new Set(mine.filter((x) => !x.error && x.m.utenMiljo).map((x) => x.file))];
       if (uten.length) add(`${uten.join(", ")} sier ikke hvilket miljø statusen gjelder: den er lest som den står. Flytt status og bevis på hvert steg under miljo.${miljo}, eller under miljøet de gjelder`, INFO);
       for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && !x.m.bevis)) add(`${t.ref} er ferdig i ${miljo} uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis under miljo.${miljo}: { dato, hvordan, hva }`);
+      for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && x.m.bevis?.hvordan === "kan-ikke")) add(`${t.ref} er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${t.m.bevis.hva ?? "beviset sier ikke hvorfor"}`, FORBEHOLD);
       const n = nesteOppgave(mine.filter((x) => !x.error), status);
       if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» i ${miljo} (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
       for (const { t, paa } of n.venter) add(`${t.ref} ${t.title}`.trim(), VENTER, `Venter på ${paa.join(", ")}`);
@@ -341,16 +403,33 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
         }
     }
 
-    // Integrasjonene og postboksene sandkassen trenger, fra pekerne i oppsettet.
+    // Integrasjonene og postboksene sandkassen trenger, fra pekerne og stegene i oppsettet.
+    // En type med både en peker og et steg uten peker har én rad: pekeren sier navnet. Begge grunnene står i «Hvorfor».
+    const medPeker = new Set(refs.filter((x) => x.kind === "integration").map((x) => x.type));
+    const lesSandkassen = `Kunne ikke lese sandkassen${environment?.feil ? `: ${environment.feil}` : ""}. Se etter den i Neo-UI, eller kjør på nytt med maskinklienten`;
     for (const r of refs.filter((x) => x.system === system)) {
+      if (r.kind === "steg-ugyldig") {
+        add(`${stegene(r)[0].toUpperCase()}${stegene(r).slice(1)} i ${r.files.join(", ")} har ikke en gyldig integrationId`, MANGLER, `Sett integrationId på ${r.stegtyper.length === 1 ? "steget" : "stegene"} i fila: en peker (ref:integration:${r.type}/<navn>), eller org når koblingen settes i organisasjonen. Neo avviser steget i planen slik det står`);
+        continue;
+      }
+      if (r.kind === "steg") {
+        if (medPeker.has(r.type)) continue;
+        // Raden sier at typen finnes. Om hvert steg er koblet, sier planen fra Neo: det måler etablert.mjs.
+        const hva = `En integrasjon av typen ${r.type} i sandkassen`;
+        const har = envRefs ? avTypen(r.type, environment) : [];
+        if (!envRefs) add(hva, UKJENT, lesSandkassen);
+        else if (har.length) add(`${har.length === 1 ? "Én integrasjon" : `${har.length} integrasjoner`} av typen ${r.type} finnes i sandkassen: ${har.map((x) => `«${x.name}»`).join(", ")}. Om stegene er koblet til den, måler etablert.mjs`, OK);
+        else add(hva, MANGLER, `Lag integrasjonen i sandkassen i Neo-UI, med typen ${r.type}, og kjør «Verifiser». Koble så stegene til den i Neo-UI (${r.files.join(", ")}: ${r.stegtyper.join(", ")})`);
+        continue;
+      }
       const hva = r.kind === "integration" ? `Integrasjonen «${r.name}» (${r.app}) i sandkassen` : `Postboksen ${r.email} (${r.provider}) i sandkassen`;
-      if (!envRefs) add(hva, UKJENT, `Kunne ikke lese sandkassen${environment?.feil ? `: ${environment.feil}` : ""}. Se etter den i Neo-UI, eller kjør på nytt med maskinklienten`);
+      if (!envRefs) add(hva, UKJENT, lesSandkassen);
       else if (envRefs.has(r.ref)) add(hva, OK);
       else add(hva, MANGLER, r.kind === "integration" ? `Lag integrasjonen i sandkassen i Neo-UI, med typen ${r.app} og navnet «${r.name}» nøyaktig slik (${r.files.join(", ")} peker på den), og kjør «Verifiser»` : `Koble postboksen ${r.email} til sandkassen i Neo-UI, delt og med «Kan sende» (${r.files.join(", ")} sender fra den)`);
     }
     // Sandkassen sier hva som finnes, ikke hva som er i bruk: en type som finnes der uten å være i bruk, er til
     // informasjon.
-    for (const o of spec ? oppforinger(spec).filter((o) => !brukt.has(`${o.slag}:${o.type}`) && finnes.some((x) => x.slag === o.slag && x.type === o.type)) : []) add(`${o.type} (${o.slag}) finnes i sandkassen, men er ikke i bruk: ingen peker i oppsettet viser til den, og ${I_BRUK}.${o.slag} sier det ikke`, INFO);
+    for (const o of spec ? oppforinger(spec).filter((o) => !brukt.has(`${o.slag}:${o.type}`) && finnes.some((x) => x.slag === o.slag && x.type === o.type)) : []) add(`${o.type} (${o.slag}) finnes i sandkassen, men er ikke i bruk: ingen peker og ingen steg i oppsettet viser til den, og ${I_BRUK}.${o.slag} sier det ikke`, INFO);
 
     // Neste steg er først det som må avklares før noe annet (en klient uten persona for organisasjonen), så det første
     // som mangler eller mangler beviset, i rekkefølgen over; så det som ikke kunne leses, så det
@@ -363,7 +442,16 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   }
   // Typer ingen plugin kjenner: i en peker i oppsettet, i neo.iBruk, eller i sandkassen. Pluginene på maskinen er eldre
   // enn Neo, eller typen har ingen plugin ennå.
-  const ukjente = refs.filter((r) => !r.system).map((r) => ({ ref: r.ref, hva: `${r.type} (${r.slag})`, hvor: r.files.join(", "), files: r.files }));
+  // En type som står flere steder (en peker og et steg), står én gang, med alle filene. Et steg med `org` på en
+  // stegtype kopien av Neos typer ikke har, kan ikke avgjøres (`avgjores: false`): det er aldri grønt.
+  const ukjente = [];
+  for (const r of refs.filter((x) => !x.system)) {
+    const u = r.kind === "steg-ukjent" ? { ref: r.ref, hva: refHva(r), avgjores: false } : { ref: r.ref, hva: `${r.type} (${r.slag})` };
+    const lik = ukjente.find((x) => x.hva === u.hva);
+    if (lik) lik.files = [...new Set([...lik.files, ...r.files])];
+    else ukjente.push({ ...u, files: [...r.files] });
+  }
+  for (const u of ukjente) u.hvor = u.files.join(", ");
   const sett = new Set(ukjente.map((u) => u.hva));
   for (const x of [...sagt.map((y) => ({ ...y, hvor: `${I_BRUK}.${y.slag} i .claude/neo.config.json` })), ...finnes.map((y) => ({ ...y, hvor: "i sandkassen" }))]) {
     const hva = `${x.type} (${x.slag})`;
@@ -374,7 +462,10 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   return { miljo, systems: out, ukjente };
 }
 
-const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️", [INFO]: "ℹ️" };
+const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️", [INFO]: "ℹ️", [FORBEHOLD]: "❔" };
+// Et steg med `integrationId: org` på en stegtype kopien av Neos typer ikke har.
+export const UAVGJORT = "kan ikke avgjøres hvilken integrasjon steget bruker: stegtypen står ikke i kopien av Neos typer i pluginen forvaltning";
+export const UAVGJORT_NESTE = "Oppdater pluginen forvaltning (/forvaltning:oppdater), og kjør på nytt";
 
 // Navnet på en part slik overskriften og trappa viser det: navnet i rollen, pluginen, og rollen når den er utsteder.
 export const tittel = (s) => `${s.navn === s.system ? s.system : `${s.navn} (${s.system})`}${s.rolle === "utsteder" ? ": utsteder" : s.rolle === "system og utsteder" ? (s.utstederNavn ? `: system, og utstederen ${s.utstederNavn}` : ": system og utsteder") : ""}`;
@@ -383,20 +474,21 @@ export function render({ systems, ukjente, merknader = [], miljo }, { kilde } = 
   const out = [`# Integrasjonene${miljo ? ` i ${miljo}` : ""}`, ""];
   if (miljo) out.push(`Integrasjonene er per miljø i Neo. Dette er ${miljo}: stegene, bevisene og verdiene slik de står for det miljøet.`, "");
   if (kilde) out.push(kilde, "");
-  if (!systems.length) out.push("Ingen integrasjoner ennå: oppsettet peker ikke på noen, og ingen plugin for et system eller en utsteder er på.", "");
+  if (!systems.length) out.push("Ingen integrasjoner ennå: oppsettet bruker ingen, og ingen plugin for et system eller en utsteder er på.", "");
   for (const s of systems) {
     out.push(`## ${MERKE[s.status]} ${tittel(s)}`, "");
     if (s.hvorfor?.length) out.push(`Hvorfor: ${s.hvorfor.join("; ")}.`, "");
     for (const r of s.rader) out.push(`- ${MERKE[r.status]} ${r.hva}${r.status === VENTER ? `: ${r.neste}` : ""}`);
     out.push("", `→ Neste: ${s.neste}`, "");
   }
-  for (const u of ukjente) out.push(`⚠️ ${u.hva}, ${u.hvor}: ingen plugin kjenner typen. Kjør /forvaltning:oppdater; kjenner ingen plugin den etter det, har typen ingen oppskrift ennå.`);
+  for (const u of ukjente)
+    out.push(u.avgjores === false ? `◻️ ${u.hva[0].toUpperCase()}${u.hva.slice(1)}, ${u.hvor}: ${UAVGJORT}. ${UAVGJORT_NESTE}.` : `⚠️ ${u.hva}, ${u.hvor}: ingen plugin kjenner typen. Kjør /forvaltning:oppdater; kjenner ingen plugin den etter det, har typen ingen oppskrift ennå.`);
   for (const m of merknader) out.push(`⚠️ ${m.tekst}. ${m.handling.startsWith("/") ? "Kjør " : ""}${m.handling}`);
   return out.join("\n");
 }
 
 /**
- * Oversikten, lest: repoet, manifestene, hvelvet og sandkassen, og analysen av dem. `klar.mjs` bruker den samme.
+ * Oversikten, lest: repoet, manifestene, hvelvet og sandkassen, og analysen av dem. `etablert.mjs` bruker den samme.
  * `environment` kan komme ferdig lest (probe.environment), så sandkassen leses én gang.
  */
 export async function oversikt({ probe = {}, utenNeo = false } = {}) {

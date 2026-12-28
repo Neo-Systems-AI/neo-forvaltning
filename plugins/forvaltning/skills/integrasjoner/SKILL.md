@@ -1,6 +1,6 @@
 ---
 name: integrasjoner
-description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene Neo kobles til, og utstederne av klientene integrasjonene logger inn med. Regner ut hva sandkassen trenger fra pekerne i oppsett/, og sier per integrasjon hvilke filer som peker på den. Måler ett miljø i Neo, sandkassen - stegene, bevisene og verdiene slik de står der. Sjekker tilgangen før noe bygges, velger personaen ut fra organisasjonen klienten hører til, gjør stegene i systemene selv (i nettleseren, eller med API), sier før et steg starter om identiteten for systemet mangler, gir menneskestegene ferdig forberedt og verdiene som skal limes inn i en kodeblokk, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når en løsning skal bruke et system, når sandkassen skal bygges opp igjen, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
+description: Setter opp integrasjonene Neo trenger hos kunden, trinn for trinn med verifisering - systemene Neo kobles til, og utstederne av klientene integrasjonene logger inn med. Regner ut hva sandkassen trenger fra pekerne og stegene i oppsett/, og sier per integrasjon hvilke filer som bruker den. Måler ett miljø i Neo, sandkassen - stegene, bevisene og verdiene slik de står der. Sjekker tilgangen før noe bygges, velger personaen ut fra organisasjonen klienten hører til, gjør stegene i systemene selv (i nettleseren, eller med API), sier før et steg starter om identiteten for systemet mangler, gir menneskestegene ferdig forberedt og verdiene som skal limes inn i en kodeblokk, verifiserer hvert steg rett etter, skriver det som er lest tilbake i neo.config.json og beviset i hos-kunden.md, og kjører «Verifiser» i Neo til slutt. Kan kjøres igjen, og fortsetter der den stoppet. Bruk når en løsning skal bruke et system, når sandkassen skal bygges opp igjen, når noen sier «sett opp integrasjonene», «koble til Fiks», «lag Maskinporten-klienten», eller når en integrasjon ikke virker etter oppsettet.
 ---
 
 # Integrasjonene
@@ -62,10 +62,12 @@ Klienten lages før integrasjonen, fordi integrasjonen trenger den. Hvilke typer
 med utstederne de kan ha, og scopene, verdiene og hemmelighetene, står i manifestet til pluginen for systemet
 (`neo-plugin.json`). Kan klientene ha flere utstedere, sier kunderepoet hvilken, i config-fila.
 
-**I bruk** er en type når oppsettet peker på den (en peker i `oppsett/`), eller når kunderepoet sier det, under
+**I bruk** er en type når oppsettet peker på den (en peker i `oppsett/`), når et steg i en flyt kaller med den uten en
+peker (koblingen settes i organisasjonen, `integrationId: org`), eller når kunderepoet sier det, under
 `neo.iBruk.<slag>` i `.claude/neo.config.json`. Ingenting annet. Innloggingen, provisjoneringen og en postboks som bare
-mottar, har ingen peker: skriv dem inn der når kunden skal ha dem, og en integrasjon som settes opp før flyten er
-bygget. Slagene er `integrasjoner`, `postbokser`, `innlogging` og `provisjonering`, og typen har navnet Neo har:
+mottar, viser ingen fil: skriv dem inn der når kunden skal ha dem, og en integrasjon som settes opp før flyten er
+bygget. En type et steg kaller med, føres ikke der. Slagene er `integrasjoner`, `postbokser`, `innlogging` og
+`provisjonering`, og typen har navnet Neo har:
 
 ```json
 "neo": { "iBruk": { "innlogging": ["ENTRA_ID"], "provisjonering": ["SCIM"] } }
@@ -86,8 +88,9 @@ i Neo: et steg som er ferdig i produksjonen, er ikke ferdig i sandkassen, og en 
 her. Produksjonen får sine egne, med de samme stegene, når kunden går i drift.
 
 **«Hvorfor» under hver overskrift** sier hva som gjør at systemet er med: filene i `oppsett/` som peker på
-integrasjonen, det `neo.iBruk` sier, eller klienten en utsteder utsteder til et system i bruk. Bruk den linja når
-personen spør hvorfor et system settes opp nå. Peker ingenting på et system, settes det ikke opp.
+integrasjonen, filene med steg som kaller med typen, det `neo.iBruk` sier, eller klienten en utsteder utsteder til et
+system i bruk. Bruk den linja når personen spør hvorfor et system settes opp nå. Peker ingenting på et system, settes
+det ikke opp.
 
 - ❌ mangler: neste steg. En hemmelighet en integrasjon kunden bruker, trenger, mangler
   til den står i hvelvet. Det gjelder også pluginen for et system oppsettet peker på, når den ikke er på (raden har
@@ -191,20 +194,22 @@ Agenten gjør dem i Neo-UI i sandkassen:
 4. Kjør skriptet igjen. Integrasjonen skal stå som funnet i sandkassen.
 5. **En integrasjon kan være klar for én bruk og ikke for en annen.** «Verifiser» kan vise «Klar til bruk» mens en evne
    flytene bruker, ikke er klar. Manifestet til systemet sier hvilke steg i en flyt som bruker en evne (`evner`), og
-   `klar.mjs` lister evnene flytene i `oppsett/` bruker, med hva som skal leses i Neo-UI. Les det, rett det som
+   `etablert.mjs` lister evnene flytene i `oppsett/` bruker, med hva som skal leses i Neo-UI. Les det, rett det som
    mangler slik oppskriften sier, og før beviset på steget i `hos-kunden.md`, med nøkkelen raden viser i `dekker`.
 
 ## Til integrasjonene er ferdige
 
 Gå gjennom systemene uten å spørre om lov for hvert steg du kan gjøre selv. Stopp bare for det et menneske må gjøre:
 en ekte identitet, en hemmelighet, eller et valg som er kundens. Gi det ferdig forberedt, og fortsett imens med et
-annet system. Integrasjonene er ferdige når oversikten er grønn, og oppsettet av løsningen når dette skriptet er det:
+annet system. Integrasjonene er ferdige når oversikten er grønn, og sandkassen er etablert («Etablert» i
+`oppsettet.md`) når dette skriptet er det:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/klar.mjs"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/etablert.mjs"
 ```
 
-Det sier om en sak kan sendes inn og gå gjennom løsningen, og lister det som mangler, med ett neste steg. Bare lesing.
+Det sier om alt repoet sier sandkassen skal ha, er på plass og virker teknisk, og lister det som mangler, med ett neste
+steg. Det sier ikke at løsningen er riktig eller prøvd. Bare lesing.
 
 ## Beviset
 
@@ -221,12 +226,12 @@ miljo:
       hvordan: ui          # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
       hva: "Klienten åpnet på nytt i selvbetjeningen: klient-ID-en og scopet ks:fiks"
       verdier: [maskinporten.klienter.fiks.clientId]   # stiene i config-fila som ble lest tilbake i steget
-      dekker: ["evne:<TYPE>/<navnet>/<evnen>"]   # bare når steget dekker noe klar.mjs ikke kan lese
+      dekker: ["evne:<TYPE>/<navnet>/<evnen>"]   # bare når steget dekker noe etablert.mjs ikke kan lese
 ```
 
 - **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`. Uten den står
   verdien som ikke verifisert i miljøet.
-- **`dekker`** er nøklene `klar.mjs` viser for det maskinklienten ikke kan lese i Neo: en evne på en integrasjon, en
+- **`dekker`** er nøklene `etablert.mjs` viser for det maskinklienten ikke kan lese i Neo: en evne på en integrasjon, en
   kartkilde, en veiviser. Før verdien nøyaktig slik skriptet skriver den ut under raden. Beviset gjør raden grønn.
 - **`hva`** sier hva som ble sjekket, og svaret, kort nok til at en annen kan sjekke det på nytt.
 - **`bruker`:** agenten sa nøyaktig hva brukeren skulle se på, og hvor, og fører svaret slik brukeren ga det.

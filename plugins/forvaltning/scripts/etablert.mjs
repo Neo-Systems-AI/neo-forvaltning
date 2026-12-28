@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Klar for innsending: er sandkassen satt opp slik at en sak kan sendes inn og gå gjennom løsningen? Målt, ikke antatt.
-// Bare lesing. Skriptet svarer «klar for innsending», eller lister det som mangler, med ett neste steg.
+// Er sandkassen etablert? Etablert er: alt repoet sier sandkassen skal ha, er på plass og virker teknisk. Målt, ikke
+// antatt. Tilstanden er den samme for alle løsninger, og sier ingenting om at løsningen er riktig eller prøvd: det
+// viser testrunden. Definisjonen står i «Etablert» i docs/oppsettet.md.
+// Bare lesing. Skriptet svarer «Sandkassen er etablert», eller lister det som mangler, med ett neste steg.
 //
 // Skriptet har ingen liste per løsning. Det regner ut hva sandkassen trenger av det filene i <oppsettDir> peker på, og
 // holder det mot sandkassen. Ulike løsninger gir derfor ulike lister, fra samme regel. Hver rad har en nøkkel
@@ -10,7 +12,10 @@
 //   Strømmene        strom:<navn>           hver strøm en flyt peker på (`ref:stream:<navn>`), finnes i sandkassen.
 //                                           Neo skriver ikke strømmer som fil, men eksporten lister dem (`notExported`)
 //   Filene                                  planen for alle filene samlet (`POST /api/config/plan-set`, som ikke
-//                                           lagrer) sier «uendret» for hver fil
+//                                           lagrer) sier «uendret» for hver fil som ble sendt
+//   Koblingene                              hvert steg med koblingen satt i organisasjonen (`integrationId: org`) er
+//                                           koblet til en integrasjon: planen sier det per fil (`orgBindings`, med
+//                                           `nodeId` og `binding`, som er null når steget står ukoblet)
 //   Kartkildene      kartkilde:<nøkkel>     hver kartkilde et kartsteg eller et kartlag på en sakstype peker på, er
 //                    kartkilder:<fil>       organisasjonens egen og slått på. Neo slår den opp blant organisasjonens
 //                                           egne kilder; en global kilde er ikke nok
@@ -25,23 +30,25 @@
 // Det maskinklienten ikke kan lese i Neo (kartkildene, evnene og veiviserne: flatene er bare åpne for en innlogget
 // bruker), står som «kan ikke leses», verken rødt eller grønt. Agenten leser det i Neo-UI med personens innlogging og
 // fører beviset på steget det hører til, med nøkkelen raden viser, i `bevis.dekker`. Da er raden grønn, og sier at den
-// er ført med bevis, ikke målt. Et bevis som står inn for en fil (en veiviser, eller kartkildene en fil gir som
+// er ført med bevis, ikke målt. Ingen rad er grønn uten at den er målt, eller ført med et bevis som gjelder. Et steg
+// som er ført som ferdig med et bevis som sier at det ikke kan verifiseres (`hvordan: kan-ikke`), stopper ikke
+// tilstanden, men har sitt eget merke og telles i oppsummeringen. Et bevis som står inn for en fil (en veiviser, eller kartkildene en fil gir som
 // uttrykk), bærer fingeravtrykket av fila: er fila endret, gjelder beviset ikke lenger.
 //
 // Stegtypene som kaller med en integrasjon, og dem som slår opp i en kartkilde, er Neos, og står i kopien av Neos typer
 // (lib/neo-typer.json, fra neo-typer.json i roten av neo-forvaltning).
 //
-//   node klar.mjs [--json]
+//   node etablert.mjs [--json]
 //
-// Exit: 0 klar for innsending · 1 noe mangler eller kan ikke leses · 2 feil bruk eller config.
+// Exit: 0 etablert · 1 noe mangler eller kan ikke leses · 2 feil bruk eller config.
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NeoApiError } from "./lib/neo-api.mjs";
-import { BEVIS, groenn, INFO, MANGLER, OK, oversikt, tittel, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
+import { BEVIS, FORBEHOLD, groenn, INFO, MANGLER, OK, oversikt, STEG, tittel, UAVGJORT, UAVGJORT_NESTE, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
-import { oppforinger } from "./manifester.mjs";
+import { erklart, I_BRUK, oppforinger } from "./manifester.mjs";
 import { iMiljo, kravSteg, parseYaml, solutionStatus } from "./sjekk.mjs";
 import { les as lesTilstanden, Usage as TilstandUsage } from "./tilstand.mjs";
 import { avvik, pluginen, repoet } from "./versjoner.mjs";
@@ -53,7 +60,7 @@ export const ULEST = "ulest";
 
 // Stegene i en flyt, slik Neo har dem: `integrasjon` er typen integrasjon et steg kaller med, og `kartkilde` feltet i
 // inputs som bærer nøkkelen til kartkilden (`sourceKey`, en ren streng som er lik på tvers av miljøene).
-export const STEG = JSON.parse(readFileSync(new URL("./lib/neo-typer.json", import.meta.url), "utf8")).steg;
+export { STEG };
 
 // Fingeravtrykket av en fil: de tolv første tegnene i sha256 av innholdet.
 export const avtrykk = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -110,9 +117,13 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
     if (doc?.kind === "workflow") {
       const navn = typeof doc.spec?.name === "string" ? doc.spec.name : null;
       const ubundet = [];
+      const org = [];
       for (const n of nodene(doc)) {
         const type = n.data.type;
-        if (n.data.integrationId === "org") ubundet.push(type);
+        if (n.data.integrationId === "org") {
+          ubundet.push(type);
+          org.push({ id: n.id ?? null, stegtype: type, type: steg.integrasjon?.[type] ?? null });
+        }
         if (steg.integrasjon?.[type]) legg(typer, steg.integrasjon[type], path);
         const felt = steg.kartkilde?.[type];
         const kilde = felt ? n.data.inputs?.[felt] : undefined;
@@ -128,7 +139,7 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
         }
       }
       for (const s of strommer(doc)) legg(strom, s, path);
-      flyter.push({ file: path, navn, ubundet: [...new Set(ubundet)].sort() });
+      flyter.push({ file: path, navn, ubundet: [...new Set(ubundet)].sort(), org });
     } else if (doc?.kind === "caseWizard") {
       veivisere.push({ file: path, sakstype: typeof doc.spec?.caseType === "string" ? doc.spec.caseType : null, navn: typeof doc.spec?.name === "string" ? doc.spec.name : null, avtrykk: avtrykk(text) });
     } else if (doc?.kind === "caseType") for (const l of liste(doc.spec?.geoLayers)) if (typeof l?.sourceKey === "string" && l.sourceKey.trim()) legg(kilder, l.sourceKey.trim(), path);
@@ -173,22 +184,23 @@ export function forslag(tekst, behov) {
 }
 
 // Rekkefølgen fra verst til best, når flere statuser skal bli én.
-const VERST = [MANGLER, BEVIS, ULEST, INFO, OK];
+const VERST = [MANGLER, BEVIS, ULEST, FORBEHOLD, INFO, OK];
 const verst = (statuser) => VERST.find((s) => statuser.includes(s)) ?? OK;
 
 /**
- * Er sandkassen klar for innsending? Ren: alt den trenger, kommer inn.
+ * Er sandkassen etablert? Ren: alt den trenger, kommer inn.
  *
  * - `behov`: behovene(); `dekning`: dekningen();
  * - `integrasjoner`: analysen fra integrasjoner.mjs ({ systems, ukjente, merknader });
  * - `eksport`: svaret fra `GET /api/config/export` ({ files, notExported }), eller `{ feil }`;
- * - `plan`: filene i svaret fra `POST /api/config/plan-set`, eller `{ feil }`;
+ * - `plan`: filene i svaret fra `POST /api/config/plan-set`, eller `{ feil }`; `sendt`: antallet filer som ble sendt;
+ * - `erklart`: antallet typer kunderepoet sier at det bruker uten at en fil viser det (neo.iBruk);
  * - `flyter`: svaret fra `GET /api/workflows` (en liste), eller `{ feil, scope }`;
  * - `steg`: stegene på kravene (kravSteg), uten løsningene som er avviklet;
  * - `bak`: { hva, repo, plugin } når repoet er på en eldre mal eller sjekk enn pluginen er laget for. Da godtar ikke
  *   sjekken i repoet formen bevisene føres i, så det første er å oppdatere repoet, og ingen rad ber om formen.
  */
-export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett" }) {
+export function etablert({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett", sendt = null, erklart: sagt = 0 }) {
   const deler = [];
   const del = (navn) => {
     const rader = [];
@@ -224,13 +236,16 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
   if (!integrasjoner) add("Oversikten over integrasjonene er ikke lest", ULEST, "Kjør integrasjoner.mjs, og rett det den sier");
   else {
     for (const s of integrasjoner.systems) {
-      const n = s.rader.filter((r) => ![OK, INFO].includes(r.status)).length;
-      if (s.status === OK) add(`${tittel(s)}${s.hvorfor?.length ? "" : " (ikke i bruk)"}`, OK, null, `integrasjon:${s.system}`);
+      const n = s.rader.filter((r) => ![OK, INFO, FORBEHOLD].includes(r.status)).length;
+      const forbehold = s.rader.filter((r) => r.status === FORBEHOLD).length;
+      if (s.status === OK && forbehold) add(`${tittel(s)}: ${forbehold} steg er ført som ferdig uten at ${forbehold === 1 ? "det" : "de"} kan verifiseres`, FORBEHOLD, null, `integrasjon:${s.system}`);
+      else if (s.status === OK) add(`${tittel(s)}${s.hvorfor?.length ? "" : " (ikke i bruk)"}`, OK, null, `integrasjon:${s.system}`);
       else add(`${tittel(s)}: ${n === 1 ? "1 rad er ikke grønn" : `${n} rader er ikke grønne`} i oversikten`, s.status === UKJENT ? ULEST : s.status === BEVIS ? BEVIS : MANGLER, s.neste, `integrasjon:${s.system}`);
     }
-    for (const u of integrasjoner.ukjente ?? []) add(`${u.hva}, ${u.hvor}: ingen plugin kjenner typen`, MANGLER, "Kjør /forvaltning:oppdater. Kjenner ingen plugin typen etter det, har den ingen oppskrift ennå: si det til forvalteren");
+    for (const u of (integrasjoner.ukjente ?? []).filter((x) => x.avgjores === false)) add(`${u.hva[0].toUpperCase()}${u.hva.slice(1)} (${u.hvor}): ${UAVGJORT}`, ULEST, UAVGJORT_NESTE);
+    for (const u of (integrasjoner.ukjente ?? []).filter((x) => x.avgjores !== false)) add(`${u.hva}, ${u.hvor}: ingen plugin kjenner typen`, MANGLER, "Kjør /forvaltning:oppdater. Kjenner ingen plugin typen etter det, har den ingen oppskrift ennå: si det til forvalteren");
     for (const m of integrasjoner.merknader ?? []) add(m.tekst, MANGLER, m.handling);
-    if (!integrasjoner.systems.length) add(`Ingen fil i ${dir}/ peker på en integrasjon eller en postboks`, OK);
+    if (!integrasjoner.systems.length && !(integrasjoner.ukjente ?? []).length) add(`Ingen fil i ${dir}/ bruker en integrasjon eller en postboks`, OK);
   }
 
   // Strømmene flytene peker på. Planen avviser en flyt som peker på en strøm som ikke finnes.
@@ -248,18 +263,46 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
   // Filene: planen sier om sandkassen har hver fil, med innholdet repoet har.
   add = del("Filene");
   if (!plan || plan.feil) add(`Planen for filene i ${dir}/ er ikke lest${plan?.feil ? `: ${plan.feil}` : ""}`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
-  else if (!plan.length) add(`Ingen filer i ${dir}/: ingen løsning er bygget, så det er ingenting å sende inn i`, MANGLER, "Bygg konfigen til løsningen, slik løypa i README-en til solution sier");
-  else {
-    const med = (a) => plan.filter((p) => p.action === a);
+  else if (!plan.length && !sendt) {
+    // Uten filer måles sandkassen på det kunderepoet sier at det bruker. Sier det ingenting, er det ingenting å måle.
+    if (sagt) add(`Ingen filer i ${dir}/: ${miljo} måles på det ${I_BRUK} i .claude/neo.config.json sier`, INFO);
+    else add(`Ingen filer i ${dir}/, og ${I_BRUK} sier ingenting: repoet sier ikke ennå hva som skal stå i ${miljo === "sandkasse" ? "sandkassen" : miljo}`, MANGLER, "Bygg konfigen til løsningen, slik løypa i README-en til solution sier");
+  } else {
+    // Grønt bare når planen har hver fil som ble sendt, og sier «unchanged» uttrykkelig for hver. Alt annet er rødt.
+    const med = (a) => plan.filter((p) => p?.action === a);
     const avvist = med("rejected");
     const nye = med("create");
     const endret = med("update");
+    const uendret = med("unchanged");
+    const andre = plan.filter((p) => !["rejected", "create", "update", "unchanged"].includes(p?.action));
     const stier = (ps) => filene(ps.map((p) => `${dir}/${p.path}`));
-    if (!avvist.length && !nye.length && !endret.length) add(plan.length === 1 ? `Fila i ${dir}/ er i ${miljo}, uendret i planen` : `Alle ${plan.length} filene i ${dir}/ er i ${miljo}, uendret i planen`, OK);
+    const alle = plan.length === sendt;
+    if (!alle) add(`Planen svarte for ${antall(plan.length, "fil", "filer")}, og ${sendt ?? "et ukjent antall"} ble sendt fra ${dir}/`, MANGLER, "Kjør på nytt. Står det likt, si det til forvalteren: planen fra Neo svarer ikke for hver fil");
+    else if (uendret.length === plan.length) add(plan.length === 1 ? `Fila i ${dir}/ er i ${miljo}, uendret i planen` : `Alle ${plan.length} filene i ${dir}/ er i ${miljo}, uendret i planen`, OK);
     for (const p of avvist) add(`${dir}/${p.path} er avvist i planen: ${liste(p.reasons).join("; ")}`, MANGLER, `Rett det planen sier om ${dir}/${p.path}, og lag planen på nytt (/forvaltning:plan)`);
     if (nye.length) add(`${antall(nye.length, "fil", "filer")} er ikke i ${miljo} (${stier(nye)})`, MANGLER, "Lag planen (/forvaltning:plan), og gjennomfør den (/forvaltning:gjennomfor)");
     if (endret.length) add(`${antall(endret.length, "fil", "filer")} er ulik i repoet og i ${miljo} (${stier(endret)})`, MANGLER, `Lag planen (/forvaltning:plan) og les forskjellen. Er endringen gjort i Neo, ta den inn i ${dir}/ med et snapshot; ellers gjennomfør planen (/forvaltning:gjennomfor)`);
+    for (const p of andre) add(`${dir}/${p?.path ?? "en fil uten sti"}: planen svarte «${p?.action ?? "uten action"}», som skriptet ikke kjenner`, MANGLER, UAVGJORT_NESTE);
   }
+
+  // Koblingene: et steg med koblingen satt i organisasjonen (integrationId: org) er koblet til en integrasjon der.
+  // Planen sier det per fil: orgBindings, med nodeId og binding (null når steget står ukoblet). At en integrasjon av
+  // typen finnes, sier ikke at steget er koblet til den.
+  add = del("Koblingene");
+  const planFor = new Map(plan && !plan.feil ? plan.map((p) => [`${dir}/${p?.path}`, p]) : []);
+  for (const f of behov.flyter.filter((x) => x.org.length)) {
+    const flyten = `flyten «${f.navn ?? f.file}» (${f.file})`;
+    const p = planFor.get(f.file);
+    for (const n of f.org) {
+      const hva = `Steget ${n.id ?? "uten id"} (${n.stegtype}) i ${flyten}`;
+      const b = Array.isArray(p?.orgBindings) ? p.orgBindings.find((x) => x?.nodeId === n.id) : null;
+      if (!plan || plan.feil) add(`${hva}: planen er ikke lest, så koblingen er ikke lest`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
+      else if (!b) add(`${hva}: planen sier ikke koblingen${p?.action === "rejected" ? ", fordi fila er avvist" : ""}`, ULEST, p?.action === "rejected" ? `Rett det planen sier om ${f.file}, og kjør på nytt` : "Kjør på nytt. Står det likt, si det til forvalteren: planen fra Neo har ikke orgBindings for steget");
+      else if (typeof b.binding === "string" && b.binding) add(`${hva} er koblet til ${b.binding.replace(/^ref:integration:/, "").split("/").map(decode).join(" «")}»`, OK);
+      else add(`${hva} er ikke koblet til en integrasjon i organisasjonen`, MANGLER, `Koble steget til ${n.type ? `en integrasjon av typen ${n.type}` : "integrasjonen"} i flyten i Neo-UI i ${miljo}. Mangler integrasjonen, sier oversikten over integrasjonene hva den trenger`);
+    }
+  }
+  if (!behov.flyter.some((x) => x.org.length)) add("Ingen flyt har et steg med koblingen satt i organisasjonen", OK);
 
   // Kartkildene: organisasjonens egen kilde med nøkkelen, slått på. Bare en innlogget bruker kan lese dem.
   add = del("Kartkildene");
@@ -326,8 +369,9 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
       const st = verst(folger.map((k) => malt.get(k).status));
       if (st === OK) return { status: OK, tekst: `følger ${folger.join(", ")}` };
       const forste = folger.find((k) => malt.get(k).status === st);
-      return { status: st, tekst: `følger ${forste}, som ${st === ULEST ? "ikke kan leses" : st === BEVIS ? "mangler bevis" : "mangler"}`, neste: malt.get(forste).neste };
+      return { status: st, tekst: `følger ${forste}, som ${st === ULEST ? "ikke kan leses" : st === BEVIS ? "mangler bevis" : st === FORBEHOLD ? "er ført uten at det kan verifiseres" : st === INFO ? "er til informasjon" : "mangler"}`, neste: malt.get(forste).neste };
     }
+    if (m.status === "ferdig" && kart(m.bevis) && m.bevis.hvordan === "kan-ikke") return { status: FORBEHOLD, tekst: `er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${m.bevis.hva ?? "beviset sier ikke hvorfor"}` };
     if (m.status === "ferdig" && m.bevis) return { status: OK, tekst: "" };
     if (m.status === "ferdig") return { status: BEVIS, tekst: `er ferdig i ${miljo} uten bevis`, neste: bak ? `${OPPDATER} før beviset føres på steget` : `Verifiser steget i Neo: les at det er gjort, og før beviset under miljo.${miljo} på steget: { dato, hvordan, hva }` };
     const nokler = bak ? [] : forslag(String(s.steg), behov).filter((k) => malt.has(k));
@@ -367,7 +411,8 @@ export function klar({ behov, dekning = new Map(), integrasjoner = null, eksport
   // Det sandkassen har uten fil, som ingen flyt peker på: til informasjon. Typen står slik Neo skriver den.
   const strom = new Set(behov.strommer.map((s) => s.navn));
   const utenFil = eksport && !eksport.feil ? liste(eksport.notExported).filter((x) => !(x.rootType === "stream" && strom.has(x.name))).map((x) => `\`${x.rootType}\` «${x.name}»`) : [];
-  return { miljo, klar: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil };
+  const forbehold = rader.filter((r) => r.status === FORBEHOLD);
+  return { miljo, etablert: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, forbehold: forbehold.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil };
 }
 
 // Hvorfor en flyt som er på, ikke får hendelser, slik Neo sier det (`notReceiving` i `GET /api/workflows`).
@@ -380,14 +425,17 @@ function ikkeMottar(n) {
   return `Neo sier «${n?.kind ?? JSON.stringify(n)}»`;
 }
 
-const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [ULEST]: "◻️", [INFO]: "ℹ️" };
+const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [ULEST]: "◻️", [INFO]: "ℹ️", [FORBEHOLD]: "❔" };
 
 export function render(k, { dir = "oppsett" } = {}) {
-  const out = [`# Klar for innsending i ${k.miljo}?`, ""];
-  if (k.klar) out.push(`Ja: klar for innsending. Alt filene i ${dir}/ peker på, er på plass i ${k.miljo}.`, "");
+  const navn = k.miljo === "sandkasse" ? "sandkassen" : `miljøet ${k.miljo}`;
+  const Navn = navn[0].toUpperCase() + navn.slice(1);
+  const out = [`# Er ${navn} etablert?`, ""];
+  const uten = k.forbehold ? `${k.forbehold} er ført uten at ${k.forbehold === 1 ? "det" : "de"} kan verifiseres` : null;
+  if (k.etablert) out.push(`${Navn} er etablert: alt repoet sier den skal ha, er på plass${uten ? `, og ${uten}` : ""}. Det sier ikke at løsningen er riktig eller prøvd: det viser testrunden.`, "");
   else {
-    const hva = [k.mangler ? `${k.mangler} mangler` : null, k.uleste ? `${k.uleste} kan ikke leses` : null].filter(Boolean).join(", og ");
-    out.push(`Nei: ${hva}.`, "", `→ Neste (${k.neste.del}): ${k.neste.hva}`, `  ${k.neste.gjor}`, "");
+    const hva = [k.mangler ? `${k.mangler} mangler` : null, k.uleste ? `${k.uleste} kan ikke leses` : null, uten].filter(Boolean);
+    out.push(`${Navn} er ikke etablert: ${hva.length > 1 ? `${hva.slice(0, -1).join(", ")}, og ${hva.at(-1)}` : hva[0]}.`, "", `→ Neste (${k.neste.del}): ${k.neste.hva}`, `  ${k.neste.gjor}`, "");
   }
   for (const d of k.deler) {
     out.push(`## ${d.navn}`, "");
@@ -395,14 +443,14 @@ export function render(k, { dir = "oppsett" } = {}) {
     out.push("");
   }
   if (k.utenFil.length) out.push(`ℹ️ Sandkassen har også dette uten fil, som ingen flyt peker på, med typen slik Neo skriver den: ${k.utenFil.join(", ")}. Det styres i Neo, og står i ikke-med.md i snapshotet.`, "");
-  out.push("✅ på plass · ❌ mangler · ⚠️ ferdig uten bevis · ◻️ kan ikke leses: les det i Neo-UI og før beviset, eller oppdater det raden sier · ℹ️ til informasjon");
+  out.push("✅ på plass · ❌ mangler · ⚠️ ferdig uten bevis · ◻️ kan ikke leses: les det i Neo-UI og før beviset, eller oppdater det raden sier · ❔ ført uten at det kan verifiseres · ℹ️ til informasjon");
   return out.join("\n");
 }
 
 const grunn = (e) => String(e?.message ?? e).split("\n")[0];
 
 export async function main(argv, { log = console.log, probe = {} } = {}) {
-  if (argv.some((a) => a !== "--json")) throw new Usage("Bruk: node klar.mjs [--json]");
+  if (argv.some((a) => a !== "--json")) throw new Usage("Bruk: node etablert.mjs [--json]");
   let t, o;
   try {
     t = await lesTilstanden({ probe });
@@ -448,10 +496,10 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
   // Repoet mot pluginen, slik trappa måler det («Repoet følger pluginen»).
   const a = avvik(repoet(root), (probe.malen ?? pluginen)());
   const bak = a?.retning === "repoet" ? { hva: a.hva, repo: a.repo, plugin: a.plugin } : null;
-  const k = klar({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir });
+  const k = etablert({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir, sendt: files.length, erklart: erklart(o.data).length });
   if (argv.includes("--json")) log(JSON.stringify({ ...k, integrasjonerGroenn: groenn(o.r), behov }, null, 2));
   else log(render(k, { dir }));
-  return k.klar ? 0 : 1;
+  return k.etablert ? 0 : 1;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {

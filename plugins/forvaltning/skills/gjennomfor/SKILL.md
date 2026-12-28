@@ -10,11 +10,11 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
 - **Sandkassen er kundens testrigg.** Det som prøves der, er en konfigversjon: en commit med filene og planen. To
   måter å gjennomføre på:
   - **Under løkka** (bygg, gjennomfør, test, før funnene, rett): fra greina med endringen, før merge. Runden viser til
-    konfigversjonen skriptet skriver ut. Greina merges når runden er ren. Hvem som godkjenner før merge, når kunden har
-    valgt det, står i README-en til `solution`, under «Løkka».
+    konfigversjonen skriptet skriver ut. Greina merges når runden er ren og sjekken er grønn. Agenten merger selv; krever
+    GitHub en godkjenning, ber agenten om den, slik README-en til `solution` sier under «Løkka».
   - **Etter merge:** fra `main`, så sandkassen har det som gjelder, før org-admin promoterer.
 - Filene og planen er committet. Skriptet stopper ellers, fordi en runde må kunne vise til versjonen den testet.
-- **Det som godkjennes i PR-en,** når kunden har en godkjenner, er endringen i `oppsett/` (diffen mot `main`) og planen i
+- **Det som godkjennes i PR-en,** når GitHub krever en godkjenning, er endringen i `oppsett/` (diffen mot `main`) og planen i
   `<reportsDir>/plan-<miljø>.md`. Planen lages mot sandkassen slik den er da planen lages. Under løkka er greina alt
   gjennomført i sandkassen, så en plan som lages på nytt etter en runde, viser det som er endret siden forrige
   gjennomføring, ikke alt som er endret mot det sandkassen hadde før løkka. Hele endringen er diffen i `oppsett/`.
@@ -47,8 +47,8 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
      sandkassen slik den er når filene før er skrevet, så en fil som peker på et objekt en annen fil lager, går;
    - skriver et oppgavemal-sett med steg som venter på en sakstype, én gang til når sakstypene er skrevet.
 2. Exit 1: si hva som er skrevet (skriptet lister det) og hvorfor det stoppet:
-   - **Planen er ikke den som er committet:** lag planen på nytt (`/forvaltning:plan`) og commit den. Har kunden en
-     godkjenner, godkjennes den nye planen.
+   - **Planen er ikke den som er committet:** lag planen på nytt (`/forvaltning:plan`) og commit den. Krever GitHub
+     en godkjenning, gjelder den den nye planen.
    - **409:** noe er endret i sandkassen mellom planen og skrivingen. Lag planen på nytt.
    - **422:** Neo avviste fila. Grunnene står i svaret.
    - **Avvist med `CASE_ACCESS_REQUIRED`:** flyten er aktiv og skriver i saker (se «Før du starter»).
