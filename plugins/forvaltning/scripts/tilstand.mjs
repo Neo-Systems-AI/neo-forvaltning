@@ -84,15 +84,19 @@ export function origin(url) {
 /**
  * De åpne PR-ene som endrer oppsettet, regnet ut av det gh ga. Ren.
  *
- * - `prs`: de åpne PR-ene, hver med `number`, `title`, `head` (greina), `url` og `filer` (stiene PR-en endrer);
- * - `dir`: mappa med oppsettet; `grein`: greina økta står på;
+ * - `prs`: de åpne PR-ene, hver med `number`, `title`, `head` (greina), `repo` (repoet greina ligger i), `url` og
+ *   `filer` (stiene PR-en endrer);
+ * - `dir`: mappa med oppsettet; `grein`: greina økta står på, eller null når økta ikke står på en grein (løs HEAD);
+ * - `repo`: repoet origin peker på. En PR fra en fork har greina i et annet repo, og er ikke greina økta står på;
  * - `feil`: grunnen når PR-ene ikke kunne leses. Da er `lest` false, og ingen PR er vurdert.
  */
-export function versjonene({ prs = [], dir = "oppsett", grein = null, feil = null }) {
+export function versjonene({ prs = [], dir = "oppsett", grein = null, repo = null, feil = null }) {
   if (feil) return { lest: false, feil, prs: [] };
   const under = (f) => String(f).startsWith(`${dir}/`);
-  const med = prs.map((p) => ({ number: p.number, title: p.title, head: p.head, url: p.url, filer: (p.filer ?? []).filter(under).sort() })).filter((p) => p.filer.length).sort((a, b) => a.number - b.number);
-  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein })) };
+  const lik = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  const fork = (p) => !!(p.repo && repo && !lik(p.repo, repo));
+  const med = prs.map((p) => ({ number: p.number, title: p.title, head: p.head, ...(fork(p) ? { fork: p.repo } : {}), url: p.url, filer: (p.filer ?? []).filter(under).sort() })).filter((p) => p.filer.length).sort((a, b) => a.number - b.number);
+  return { lest: true, grein, prs: med.map((p) => ({ ...p, her: grein !== null && p.head === grein && !p.fork })) };
 }
 
 // Raden om versjonen av oppsettet. Tom når ingen åpen PR endrer det.
@@ -101,9 +105,9 @@ export function visVersjonene(v, { dir = "oppsett" } = {}) {
   if (!v.lest) return ["", `Åpne PR-er som endrer ${dir}/: ikke lest (${v.feil}). Se etter dem selv før planen: en åpen PR kan ha en nyere versjon av oppsettet enn greina du står på.`];
   if (!v.prs.length) return [];
   const ut = ["", `Åpne PR-er som endrer ${dir}/:`];
-  for (const p of v.prs) ut.push(`   - #${p.number} «${p.title}», greina ${p.head}${p.her ? " (den du står på)" : ""}: ${p.filer.length} ${p.filer.length === 1 ? "fil" : "filer"} i ${dir}/ (${filene(p.filer)}). ${p.url}`);
+  for (const p of v.prs) ut.push(`   - #${p.number} «${p.title}», greina ${p.head}${p.fork ? ` i forken ${p.fork}` : ""}${p.her ? " (den du står på)" : ""}: ${p.filer.length} ${p.filer.length === 1 ? "fil" : "filer"} i ${dir}/ (${filene(p.filer)}). ${p.url}`);
   const her = v.prs.find((p) => p.her);
-  ut.push(her && v.prs.length === 1 ? `Du står på greina til #${her.number}: det er den versjonen planen bygger.` : `Velg versjonen av oppsettet før planen: ${v.grein ? `greina du står på (${v.grein})` : "greina du står på"}, eller greina til en av PR-ene. Planen bygger filene slik de står i arbeidsmappa.`);
+  ut.push(her && v.prs.length === 1 ? `Du står på greina til #${her.number}: det er den versjonen planen bygger.` : `Velg versjonen av oppsettet før planen: ${v.grein ? `greina du står på (${v.grein})` : "commiten du står på (økta står ikke på en grein)"}, eller greina til en av PR-ene. Planen bygger filene slik de står i arbeidsmappa.`);
   return ut;
 }
 
@@ -161,7 +165,7 @@ export function lesPrs(root, { cmd = kjor } = {}) {
   if (!o) throw new Error("adressen til origin har ikke verten og repoet");
   const gh = (sti, jq) => cmd("gh", ["api", "--hostname", o.vert, "--paginate", sti, "--jq", jq], root);
   const linjer = (t) => t.split("\n").filter(Boolean);
-  const prs = linjer(gh(`repos/${o.repo}/pulls?state=open&per_page=100`, ".[] | {number, title, head: .head.ref, url: .html_url} | @json")).map((l) => JSON.parse(l));
+  const prs = linjer(gh(`repos/${o.repo}/pulls?state=open&per_page=100`, ".[] | {number, title, head: .head.ref, repo: .head.repo.full_name, url: .html_url} | @json")).map((l) => JSON.parse(l));
   return prs.map((p) => ({ ...p, filer: linjer(gh(`repos/${o.repo}/pulls/${p.number}/files?per_page=100`, ".[].filename")) }));
 }
 
@@ -214,11 +218,18 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
     const cmd = probe.cmd ?? kjor;
     let grein = null;
     try {
-      grein = cmd("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], root) || null;
+      // Uten en grein (løs HEAD) feiler kommandoen: da står økta på en commit, ikke på en grein.
+      grein = cmd("git", ["-C", root, "symbolic-ref", "--quiet", "--short", "HEAD"], root) || null;
     } catch {
       grein = null;
     }
-    versjoner = versjonene({ prs: (probe.prs ?? lesPrs)(root, { cmd }), dir, grein });
+    let repo = null;
+    try {
+      repo = origin(cmd("git", ["-C", root, "remote", "get-url", "origin"], root))?.repo ?? null;
+    } catch {
+      repo = null;
+    }
+    versjoner = versjonene({ prs: (probe.prs ?? lesPrs)(root, { cmd }), dir, grein, repo });
   } catch (e) {
     versjoner = versjonene({ feil: grunn(e) });
   }

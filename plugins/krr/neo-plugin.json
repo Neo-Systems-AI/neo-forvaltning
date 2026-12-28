@@ -2,6 +2,7 @@
   "format": 1,
   "plugin": "krr",
   "system": "Kontakt- og reservasjonsregisteret",
+  "identiteter": [],
   "verdier": [
     {
       "path": "miljo",
@@ -34,6 +35,7 @@
           ]
         }
       ],
+      "evner": [],
       "oppskrift": "docs/krr.md#oppgavene"
     }
   ]

@@ -149,7 +149,8 @@ export function handlerForAndre(personaer, org) {
 // om hverandre (`["samarbeidsportalen", "ansattporten"]`). Alltid en liste av lister.
 export const identitetene = (spec) => (Array.isArray(spec?.identiteter) ? spec.identiteter.map((k) => [].concat(k).map(String)).filter((k) => k.length) : []);
 
-// Personaene med en identitet i ett av systemene, for organisasjonen: `treff` er dem som handler for den, eller som ikke
+// Personaene med en identitet i ett av systemene, for organisasjonen: `treff` er dem som handler for den, eller som
+// ikke
 // sier noen organisasjon (en konto i en tenant handler ikke for et organisasjonsnummer). `andre` handler for en annen.
 export function identiteterFor(personaer, systemer, org) {
   const treff = [];
@@ -164,7 +165,8 @@ export function identiteterFor(personaer, systemer, org) {
   return { treff, andre };
 }
 
-// Organisasjonen en klient i bruk hører til: `organisasjon` på klienten i utstederens del av config-fila, ellers kundens.
+// Organisasjonen en klient i bruk hører til: `organisasjon` på klienten i utstederens del av config-fila, ellers
+// kundens.
 // Null for en klient som ikke står med navn hos en utsteder: den sier ingen organisasjon.
 function klientOrg(manifester, data, k, kundeOrg) {
   const register = k.utsteder && manifester[k.utsteder]?.utsteder?.klienter;
@@ -308,6 +310,8 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     if (spec && !ikkeIBruk && gjenstaar) {
       const orger = [...new Set(klienter.filter((k) => k.plugin === system || k.utsteder === system).map((k) => klientOrg(manifester, data, k, kundeOrg)).filter(Boolean))];
       const gyldige = (orger.length ? orger : [kundeOrg]).filter((o) => o && !plassholder(o) && gyldigOrgnr(o));
+      // Et manifest uten feltet er fra før feltet fantes: det sier ikke «ingen», så det kan ikke avgjøres.
+      if (spec.identiteter === undefined) add(`Innloggingen i systemene stegene gjøres i, kan ikke avgjøres: pluginen ${system} sier ikke identitetene sine`, UKJENT, `Oppdater pluginen ${system} (/forvaltning:oppdater), og kjør på nytt`);
       for (const krav of identitetene(spec)) {
         const navn = krav.join(" eller ");
         for (const org of gyldige) {

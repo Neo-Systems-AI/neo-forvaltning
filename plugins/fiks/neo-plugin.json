@@ -3,7 +3,8 @@
   "plugin": "fiks",
   "system": "KS Fiks",
   "identiteter": [
-    "fiks-forvaltning"
+    "fiks-forvaltning",
+    "altinn"
   ],
   "utsteder": {
     "navn": "KS Fiks",
@@ -72,6 +73,7 @@
           "doc": "Rollen i Fiks register som gir hjemmel og bestemmer hvilke opplysninger oppslaget får"
         }
       ],
+      "evner": [],
       "oppskrift": "docs/fiks.md#svarut-og-fiks-folkeregister"
     },
     {
@@ -104,6 +106,7 @@
           ]
         }
       ],
+      "evner": [],
       "oppskrift": "docs/fiks.md#svarinn"
     }
   ],

@@ -430,10 +430,14 @@ alt er grønt.
 2. **Stopp bare for det et menneske må gjøre:** en ekte identitet, en hemmelighet, eller et valg som er kundens. Gi
    steget ferdig forberedt, og fortsett imens med det som ikke venter på det.
 3. **◻️ kan ikke leses med maskinklienten:** les det i Neo-UI med personens innlogging, rett det som mangler, og før
-   beviset på steget det hører til, med nøkkelen raden viser i `dekker`. Formen står i «Klar for innsending» i
-   `oppsettet.md`.
-4. **Et steg på et krav uten bevis er ikke ferdig.** Verifiser det, og før status og bevis under miljøet på steget.
-5. **Når skriptet er grønt,** si det på én linje, med det personen kan gjøre nå: sende inn en sak.
+   beviset på steget det hører til, med `dekker`. Skriptet skriver ut verdien under raden: før den nøyaktig slik.
+   Formen står i «Klar for innsending» i `oppsettet.md`.
+4. **Et steg på et krav uten bevis er ikke ferdig.** Er steget det samme som en rad skriptet måler, følger det raden
+   (`folger` på steget). Ellers: verifiser det, og før status og bevis under miljøet på steget. Et steg som ikke er et
+   steg i sandkassen, får `gjelder-ikke` med `hvorfor`.
+5. **Sier første rad at repoet er på en eldre mal,** oppdater repoet før noe bevis føres. **Sier en rad at noe ikke
+   kan avgjøres,** oppdater pluginen raden nevner.
+6. **Når skriptet er grønt,** si det på én linje, med det personen kan gjøre nå: sende inn en sak.
 
 ## Regler
 

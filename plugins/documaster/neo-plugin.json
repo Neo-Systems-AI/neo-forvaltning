@@ -2,6 +2,9 @@
   "format": 1,
   "plugin": "documaster",
   "system": "Documaster",
+  "identiteter": [
+    "entra"
+  ],
   "utsteder": {
     "navn": "Documasters egen pålogging",
     "neo": [
@@ -79,6 +82,7 @@
           "doc": "Adressen til API-et på instansen, for eksempel https://<instans>:8083. Ikke nettsiden på /v2/, som svarer 200 med HTML på alle stier"
         }
       ],
+      "evner": [],
       "oppskrift": "docs/documaster.md#oppgavene"
     }
   ]

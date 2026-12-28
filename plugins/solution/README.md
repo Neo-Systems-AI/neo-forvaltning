@@ -105,8 +105,9 @@ kunden tar dem i bruk fra katalogen.
   og fører svaret. Beviset (hva som ble sjekket, når og hvordan) står der statusen står, for eksempel i
   `integrasjoner/<system>/hos-kunden.md`, der statusen og beviset står per miljø i Neo. Et steg som er satt ferdig uten bevis, er gult (⚠️) i sjekken og i
   integrasjonene, og er neste steg til beviset er ført. Et steg som ikke kan verifiseres, sier det i beviset
-  (`hvordan: kan-ikke`). Et steg på et krav (`blir: steg`) har også statusen og beviset per miljø, på steget. Et steg
-  uten bevis er ikke ferdig: løsningen er klar for innsending når `klar.mjs` i pluginen `forvaltning` er grønn.
+  (`hvordan: kan-ikke`). Et steg på et krav (`blir: steg`) har også statusen og beviset per miljø, på steget, eller
+  følger raden `klar.mjs` i pluginen `forvaltning` måler (`folger`). Et steg uten bevis er ikke ferdig: løsningen er
+  klar for innsending når `klar.mjs` er grønn.
 - **Funnene går gjennom trinnene:** rettes i konfigen uten valg; peker til en endring som er åpen; et valg for den som
   eier løsningen; et ønske til Neo gjennom forvalteren. Metodefunn går til Neo Systems.
 

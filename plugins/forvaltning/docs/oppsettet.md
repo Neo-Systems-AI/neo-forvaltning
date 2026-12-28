@@ -1,9 +1,10 @@
 # Slik går oppsettet
 
 Det skillene i `forvaltning` har felles når agenten setter opp et repo sammen med en person: hvordan den snakker med
-personen, hvem som logger inn i et system, hvordan en verdi gis til personen, hvordan en plugin tas i bruk uten
-omstart, når oppsettet er ferdig, og hvordan det oppsettet skriver, kommer inn på `main`. Hvordan et menneskesteg gis, står i README-en til `solution`, under «Løkka», og hvordan en
-hemmelighet håndteres, i [hvelvet](hvelvet.md#når-et-system-viser-en-hemmelighet).
+personen, hvem som logger inn i et system, hvordan en verdi gis til personen, hvordan en plugin tas i bruk uten omstart,
+når oppsettet er ferdig, og hvordan det oppsettet skriver, kommer inn på `main`. Hvordan et menneskesteg gis, står i
+README-en til `solution`, under «Løkka», og hvordan en hemmelighet håndteres, i
+[hvelvet](hvelvet.md#når-et-system-viser-en-hemmelighet).
 
 ## Slik snakker du med personen
 
@@ -92,12 +93,13 @@ organisasjonen (`handler-for`), i systemet steget gjøres i. Oversikten over int
 personaen per klient. To klienter kan ha hver sin organisasjon, for eksempel når et scope ikke kan delegeres, så
 agenten spør aldri hvilken organisasjon det testes med.
 
-**Når identiteten mangler.** Oversikten over integrasjonene sier det før steget starter: hvert system stegene gjøres
-i, trenger en persona med identiteten der, for organisasjonen klienten hører til. Identiteten er kundens å oppgi.
-Agenten leter først i `test/personaer/` og i config-fila, og sier hvor den lette. Finnes ingen persona som handler for
-organisasjonen i systemet, spør den om rollen, ikke om et nummer: hvem hos kunden har rettigheten steget krever? For en ekte identitet er svaret en person som logger inn selv, og personaen får
-`innlogging: egen` uten fødselsnummer. For et testmiljø sier oppskriften for systemet hvordan en testidentitet skaffes
-der. Det agenten får vite, skriver den i personaen, og bruker den hver gang etter det.
+**Når identiteten mangler.** Oversikten over integrasjonene sier det før steget starter: hvert system stegene gjøres i,
+trenger en persona med identiteten der, for organisasjonen klienten hører til. Identiteten er kundens å oppgi. Agenten
+leter først i `test/personaer/` og i config-fila, og sier hvor den lette. Finnes ingen persona som handler for
+organisasjonen i systemet, spør den om rollen, ikke om et nummer: hvem hos kunden har rettigheten steget krever? For en
+ekte identitet er svaret en person som logger inn selv, og personaen får `innlogging: egen` uten fødselsnummer. For et
+testmiljø sier oppskriften for systemet hvordan en testidentitet skaffes der. Det agenten får vite, skriver den i
+personaen, og bruker den hver gang etter det.
 
 ## Pluginene
 
@@ -129,17 +131,31 @@ holder det mot sandkassen: integrasjonene, strømmene, filene, kartkildene, evne
 flytene, veiviserne, og stegene på kravene. Det svarer «klar for innsending», eller lister det som mangler, med ett
 neste steg. Bare lesing.
 
-- **Agenten går til skriptet er grønt.** Den tar neste steg, kjører skriptet igjen, og tar det neste, uten å spørre om
-  lov for det den kan gjøre selv. Den stopper bare for det et menneske må gjøre: en ekte identitet, en hemmelighet,
+- **Agenten går til skriptet er grønt.** Den tar neste steg, kjører skriptet igjen, og tar det neste, uten å spørre
+  om lov for det den kan gjøre selv. Den stopper bare for det et menneske må gjøre: en ekte identitet, en hemmelighet,
   eller et valg som er kundens. Imens fortsetter den med det som ikke venter på steget.
+- **Hver rad har en nøkkel,** `<slag>:<navn>`: `integrasjon`, `strom`, `flyt`, `kartkilde`, `kartkilder`, `evne` og
+  `veiviser`. Et bevis kan dekke en rad, og et steg kan følge en rad.
 - **◻️ kan ikke leses med maskinklienten:** kartkildene, evnene og veiviserne er bare åpne for en innlogget bruker i
   Neo. Agenten leser det i Neo-UI med personens innlogging, retter det som mangler, og fører beviset på steget det
-  hører til, med nøkkelen raden viser: `dekker: [veiviser:parkering]` i beviset. Da er raden grønn, og sier at den er
-  ført med bevis.
+  hører til, med `dekker` i beviset. Skriptet skriver ut verdien som skal føres, under raden: før den nøyaktig slik.
+  Da er raden grønn, og sier at den er ført med bevis.
+- **Et bevis som står inn for en fil, bærer fingeravtrykket av fila.** En veiviser, og kartkildene en fil gir som et
+  uttrykk, er utledet av fila. Nøkkelen i beviset slutter med `@` og tolv tegn. Er fila endret, er fingeravtrykket et
+  annet, og beviset gjelder ikke: raden sier hvorfor, og hva som føres nå. Etter en ny gjennomføring publiseres
+  veiviseren på nytt, med et nytt bevis.
 - **Et steg på et krav** (`blir: steg`) er gjort når det har status og bevis for miljøet, slik `felles/krav/README.md`
-  i repoet viser. Et steg uten bevis er ikke ferdig.
-- **Et bevis for en veiviser gjelder til fila endres.** Gjennomføringen skriver utkastet, og saken leser den
-  publiserte versjonen: etter en ny gjennomføring publiseres veiviseren på nytt, med et nytt bevis.
+  i repoet viser. Et steg uten bevis er ikke ferdig. Et steg som ikke er et steg i miljøet, har `gjelder-ikke` med
+  `hvorfor`.
+- **Et steg som er det samme som en rad, følger raden** (`folger` på steget, med nøklene). Det har da statusen til
+  radene, og trenger ikke eget bevis: en strøm som finnes, en flyt som er på. Skriptet foreslår nøkkelen når teksten
+  på steget nevner slaget og hele navnet på det raden måler. Ellers foreslår det ingenting.
+- **Det samme steget på flere krav er ett steg** i én løsning, og et steg i `felles/krav` er det samme som steget med
+  samme tekst i en løsning. To løsninger slås aldri sammen: et bevis gjelder løsningen det står i.
+- **Er repoet på en eldre mal enn pluginen er laget for,** er det første neste steget å oppdatere repoet. Sjekken i
+  repoet godtar ikke formen bevisene føres i før det.
+- **Sier en rad at noe ikke kan avgjøres,** er en systemplugin eldre enn `forvaltning`: oppdater pluginen raden
+  nevner.
 
 ## Etableringen
 

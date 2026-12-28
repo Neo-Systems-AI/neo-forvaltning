@@ -106,7 +106,8 @@ personen spør hvorfor et system settes opp nå. Peker ingenting på et system, 
   har identiteten for organisasjonen klienten hører til. Raden kommer før steget starter, og er neste steg: kunden
   oppgir identiteten. Spør hvem hos kunden som har rettigheten der, og skriv svaret i personaen. ✅ sier hvem agenten
   bruker.
-- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet).
+- ⏳ venter på et annet steg, og ◻️ kunne ikke leses (sandkassen eller hvelvet), eller kan ikke avgjøres: pluginen
+  til systemet er eldre enn `forvaltning`, og sier ikke identitetene sine. Oppdater pluginen raden nevner.
 - ℹ️ til informasjon: en hemmelighet som bare er til feilsøking (`formal: feilsoking` i manifestet), eller som hører
   til en type som ikke er i bruk (raden sier hvilken), og som ikke står i hvelvet. Den mangler ikke. Det samme gjelder
   en type som finnes i sandkassen uten å være i bruk, og et system der ingen type er i bruk: sandkassen sier hva som
@@ -220,13 +221,13 @@ miljo:
       hvordan: ui          # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
       hva: "Klienten åpnet på nytt i selvbetjeningen: klient-ID-en og scopet ks:fiks"
       verdier: [maskinporten.klienter.fiks.clientId]   # stiene i config-fila som ble lest tilbake i steget
-      dekker: ["evne:ALTINN_APPS/<navnet>/send_correspondence"]   # bare når steget dekker noe klar.mjs ikke kan lese
+      dekker: ["evne:<TYPE>/<navnet>/<evnen>"]   # bare når steget dekker noe klar.mjs ikke kan lese
 ```
 
 - **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`. Uten den står
   verdien som ikke verifisert i miljøet.
 - **`dekker`** er nøklene `klar.mjs` viser for det maskinklienten ikke kan lese i Neo: en evne på en integrasjon, en
-  kartkilde, en veiviser. Beviset gjør raden grønn.
+  kartkilde, en veiviser. Før verdien nøyaktig slik skriptet skriver den ut under raden. Beviset gjør raden grønn.
 - **`hva`** sier hva som ble sjekket, og svaret, kort nok til at en annen kan sjekke det på nytt.
 - **`bruker`:** agenten sa nøyaktig hva brukeren skulle se på, og hvor, og fører svaret slik brukeren ga det.
 - **`kan-ikke`:** steget kan ikke verifiseres fra noen kanal. `hva` sier hvorfor, og hva som viser det senere.

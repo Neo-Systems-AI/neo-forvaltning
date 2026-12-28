@@ -3,7 +3,9 @@
   "plugin": "altinn",
   "system": "Altinn",
   "identiteter": [
-    "altinn-studio"
+    "altinn-studio",
+    "altinn",
+    "ansattporten"
   ],
   "verdier": [
     {

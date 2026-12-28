@@ -46,7 +46,7 @@
     {
       "name": "documaster",
       "source": "./plugins/documaster",
-      "version": "0.9.1",
+      "version": "0.10.0",
       "category": "system"
     },
     {
@@ -64,7 +64,7 @@
     {
       "name": "krr",
       "source": "./plugins/krr",
-      "version": "0.9.1",
+      "version": "0.10.0",
       "category": "system"
     },
     {

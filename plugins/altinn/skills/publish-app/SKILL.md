@@ -20,7 +20,7 @@ Skriptene nevnt under ligger i `${CLAUDE_PLUGIN_ROOT}/scripts/`.
 | Forhåndsvise i Studio | kan, i en nettleser mennesket er logget inn i | ✅ |
 | Kopi til org, bygg, publiser | kan, i en nettleser mennesket er logget inn i, når mennesket har bedt om det | ✅ |
 | Kontroll mot miljøet | ✅ `check-deployed.mjs` | |
-| Sende inn med testbruker | ❌ agenten logger aldri inn med en testbruker | ✅ |
+| Sende inn med testbruker | fyller ut og sender inn, når mennesket har limt inn fødselsnummeret til testbrukeren i innloggingen | ✅ limer inn fødselsnummeret agenten gir i samtalen |
 
 ## 1. Tilgang (én gang per utvikler)
 
@@ -136,6 +136,6 @@ Endepunktene, hvis du vil se selv: `https://<org>.apps.tt02.altinn.no/<org>/<app
 
 `check-deployed.mjs` OK betyr at **riktig versjon kjører**. Det betyr ikke at innsending virker. Rapporter det som gjenstår som utestet:
 
-- **Innsending:** et menneske logger inn med en testbruker og sender inn. Agenten logger aldri inn med en testbruker.
+- **Innsending:** agenten klikker seg fram til innloggingen med testbrukeren, og gir fødselsnummeret alene i en kodeblokk i samtalen. Mennesket limer det inn, og agenten fyller ut og sender inn. Agenten skriver aldri et fødselsnummer inn i en innlogging, slik «Innloggingen i et system» i `docs/oppsettet.md` i pluginen `forvaltning` sier.
 - **Integrasjon:** fagsystemet oppretter en forhåndsutfylt instans, mottakeren svarer, og hendelsen `app.instance.process.completed` når fagsystemet. Det testes fra fagsystemets side.
 - **Testdata:** mottakere er **syntetiske** testorganisasjoner og testpersoner i tt02 (Tenor/TestID), aldri ekte virksomheter eller personer. Det gjelder også når demoen «spiller» en ekte kommune.

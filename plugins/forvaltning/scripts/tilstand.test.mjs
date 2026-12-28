@@ -161,6 +161,12 @@ test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina,
   assert.match(ut, /Åpne PR-er som endrer oppsett\/:\n   - #5 «Ny runde», greina parkering\/runde-2: 2 filer i oppsett\/ \(oppsett\/case-types\/parkering\.yaml, oppsett\/workflows\/inntak\.yaml\)\. https:\/\/github\.com\/eier\/repo\/pull\/5\nVelg versjonen av oppsettet før planen: greina du står på \(main\), eller greina til en av PR-ene\./);
   assert.match(visVersjonene(versjonene({ prs, grein: "parkering/runde-2" })).join("\n"), /greina parkering\/runde-2 \(den du står på\).*\nDu står på greina til #5: det er den versjonen planen bygger\./);
   assert.deepEqual(visVersjonene(versjonene({ prs: [prs[0]], grein: "main" })), [], "ingen PR endrer oppsettet: ingen rad");
+  // En PR fra en fork kan ha samme greinnavn: den er ikke greina økta står på. Og løs HEAD er ikke en grein.
+  const fork = versjonene({ prs: [{ ...prs[1], repo: "annen/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" });
+  assert.deepEqual([fork.prs[0].her, fork.prs[0].fork], [false, "annen/repo"]);
+  assert.match(visVersjonene(fork).join("\n"), /greina parkering\/runde-2 i forken annen\/repo: 2 filer.*\nVelg versjonen av oppsettet før planen: greina du står på \(parkering\/runde-2\)/);
+  assert.equal(versjonene({ prs: [{ ...prs[1], repo: "eier/repo" }], grein: "parkering/runde-2", repo: "Eier/Repo" }).prs[0].her, true, "samme repo, uansett store og små bokstaver");
+  assert.match(visVersjonene(versjonene({ prs, grein: null })).join("\n"), /Velg versjonen av oppsettet før planen: commiten du står på \(økta står ikke på en grein\), eller greina til en av PR-ene/);
   assert.deepEqual(versjonene({ prs: [{ ...prs[1], filer: ["oppsettet/x.yaml"] }] }).prs, [], "en annen mappe som begynner likt, er ikke oppsettet");
   const ulest = versjonene({ feil: "gh: command not found" });
   assert.equal(ulest.lest, false);
@@ -171,9 +177,9 @@ test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina,
   const cmd = (name, args) => {
     kall.push([name, ...args].join(" "));
     if (name === "git") return "https://ghe.example.no/eier/repo.git";
-    return args[4].includes("/files") ? "oppsett/workflows/inntak.yaml\nREADME.md" : JSON.stringify({ number: 5, title: "Ny runde", head: "runde-2", url: "u" });
+    return args[4].includes("/files") ? "oppsett/workflows/inntak.yaml\nREADME.md" : JSON.stringify({ number: 5, title: "Ny runde", head: "runde-2", repo: "eier/repo", url: "u" });
   };
-  assert.deepEqual(lesPrs("/repo", { cmd }), [{ number: 5, title: "Ny runde", head: "runde-2", url: "u", filer: ["oppsett/workflows/inntak.yaml", "README.md"] }]);
+  assert.deepEqual(lesPrs("/repo", { cmd }), [{ number: 5, title: "Ny runde", head: "runde-2", repo: "eier/repo", url: "u", filer: ["oppsett/workflows/inntak.yaml", "README.md"] }]);
   assert.ok(kall.slice(1).every((k) => k.startsWith("gh api --hostname ghe.example.no --paginate repos/eier/repo/pulls")), kall.join("\n"));
 
   // Skriptet sier det når gh ikke svarer, og tilstanden leses likevel.
@@ -189,6 +195,14 @@ test("versjonen av oppsettet: åpne PR-er som endrer oppsett/, står med greina,
     linjer.length = 0;
     await tilstandMain(["--json"], { log: (l) => linjer.push(l), probe: { api, prs: () => prs } });
     assert.deepEqual(JSON.parse(linjer.join("\n")).versjoner.prs.map((p) => p.number), [5]);
+    // Greina leses som en grein, ikke som «HEAD»: uten en grein feiler kommandoen, og økta står på en commit.
+    linjer.length = 0;
+    const git = (name, args) => {
+      if (args.includes("symbolic-ref")) throw new Error("fatal: ref HEAD is not a symbolic ref");
+      return "https://github.com/eier/repo.git";
+    };
+    await tilstandMain(["--json"], { log: (l) => linjer.push(l), probe: { api, cmd: git, prs: () => [{ ...prs[1], head: "HEAD", repo: "eier/repo" }] } });
+    assert.deepEqual([JSON.parse(linjer.join("\n")).versjoner.grein, JSON.parse(linjer.join("\n")).versjoner.prs[0].her], [null, false]);
   } finally {
     process.chdir(cwd);
     rmSync(root, { recursive: true });

@@ -431,7 +431,8 @@ test("identiteten for systemet stegene gjøres i, sies før steget starter: en p
   const steg = [task("fiks", "integrasjonen", { hvem: "Administratoren i Fiks forvaltning", gjor: "agent" }, "Lag integrasjonen")];
   const kjorMed = (personaer, o = {}) => analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: steg, kundeOrg: ORG, personaer, ...o });
 
-  // Personaen har identiteten for Samarbeidsportalen, men ikke for Fiks forvaltning: gult på KS Fiks, og det er neste steg.
+  // Personaen har identiteten for Samarbeidsportalen, men ikke for Fiks forvaltning: gult på KS Fiks, og det er neste
+  // steg.
   const uten = kjorMed(PERS);
   const raden = rad(uten, "fiks", /^Innloggingen i fiks-forvaltning/);
   assert.deepEqual([raden.status, raden.hva], ["bevis", `Innloggingen i fiks-forvaltning: ingen persona i test/personaer/ har identiteten for organisasjonen ${ORG}`]);
@@ -443,9 +444,22 @@ test("identiteten for systemet stegene gjøres i, sies før steget starter: en p
   assert.match(rad(annen, "fiks", /^Innloggingen i fiks-forvaltning/).hva, /Identitetene som finnes: admin \(fiks-forvaltning\) for 372962917$/);
 
   // Med identiteten er raden grønn, og sier hvem.
-  const med = kjorMed([{ id: "oppsett", data: { identiteter: { ...PERS[0].data.identiteter, "fiks-forvaltning": { innlogging: "egen", "handler-for": ORG } } } }]);
+  const med = kjorMed([{ id: "oppsett", data: { identiteter: { ...PERS[0].data.identiteter, "fiks-forvaltning": { innlogging: "egen", "handler-for": ORG }, altinn: { innlogging: "testid", "handler-for": ORG } } } }]);
   assert.deepEqual([rad(med, "fiks", /^Innloggingen i fiks-forvaltning/).status, rad(med, "fiks", /^Innloggingen i fiks-forvaltning/).hva], ["ok", `Innloggingen i fiks-forvaltning for organisasjonen ${ORG}: oppsett (fiks-forvaltning, egen)`]);
   assert.doesNotMatch(part(med, "fiks").neste, /identiteten/);
+
+  // Hvert system oppskriften logger inn i, har sin rad: Fiks forvaltning, og tilgangsstyringen i Altinn.
+  assert.equal(rad(med, "fiks", /^Innloggingen i altinn/).status, "ok");
+  assert.match(part(kjorMed([{ id: "oppsett", data: { identiteter: { ...PERS[0].data.identiteter, "fiks-forvaltning": { innlogging: "egen", "handler-for": ORG } } } }]), "fiks").neste, /^Kunden oppgir identiteten for altinn før stegene starter/);
+
+  // Et manifest uten feltet er fra før feltet fantes. Det sier ikke «ingen»: raden kan ikke avgjøres, og er aldri
+  // grønn.
+  const { identiteter: _, ...gammel } = ALLE.fiks;
+  const eldre = kjorMed(PERS, { manifester: { ...ALLE, fiks: gammel } });
+  const uavklart = rad(eldre, "fiks", /^Innloggingen i systemene/);
+  assert.deepEqual([uavklart.status, uavklart.hva, uavklart.neste], ["ukjent", "Innloggingen i systemene stegene gjøres i, kan ikke avgjøres: pluginen fiks sier ikke identitetene sine", "Oppdater pluginen fiks (/forvaltning:oppdater), og kjør på nytt"]);
+  assert.notEqual(part(eldre, "fiks").status, "ok");
+  assert.equal(rad(kjorMed(PERS, { manifester: { ...ALLE, fiks: { ...ALLE.fiks, identiteter: [] } } }), "fiks", /^Innloggingen i/), undefined, "en tom liste sier «ingen»");
 
   // Organisasjonen er klientens, også når den ikke er kundens; en av identitetene som kan brukes om hverandre, er nok.
   const prod = analyse({ data: { ...BRUK, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc", scopes: ["ks:fiks"], organisasjon: ANNEN } } } }, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: [], kundeOrg: ORG, personaer: [{ id: "leder", data: { identiteter: { ansattporten: { innlogging: "egen", "handler-for": ANNEN } } } }] });
