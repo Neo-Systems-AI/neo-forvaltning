@@ -533,7 +533,7 @@ test("oppgavene hos kunden per miljø: statusen og beviset står under miljo, og
   const root = repo({
     ...GOOD(),
     "integrasjoner/fiks/hos-kunden.md": [
-      steg("ok", "miljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest av siden, org: o/k, verdier: [fiks.integrasjon] } }\n  produksjon: { status: ikke-startet }\n"),
+      steg("ok", "miljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest av siden, org: o/k, verdier: [fiks.integrasjon@3f2a9c41d07b] } }\n  produksjon: { status: ikke-startet }\n"),
       steg("ikke-startet", ""),
       steg("uten-bevis", "miljo:\n  sandkasse: { status: ferdig }\n"),
       steg("to-steder", "status: ferdig\nmiljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest, org: o/k } }\n"),
@@ -549,7 +549,7 @@ test("oppgavene hos kunden per miljø: statusen og beviset står under miljo, og
     "feil: test er ikke et miljø i Neo (sandkasse, produksjon)",
     "feil, miljo.sandkasse: gjelder-ikke trenger hvorfor: grunnen til at steget ikke trengs i sandkasse",
     "feil, miljo.produksjon: status må være ikke-startet, i-gang, ferdig, gjelder-ikke",
-    "feil, miljo.produksjon: bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]",
+    "feil, miljo.produksjon: bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, med fingeravtrykket av verdien, for eksempel [fiks.integrasjon@3f2a9c41d07b]",
     "liste: miljo er et kart per miljø i Neo",
   ]);
   rmSync(root, { recursive: true });

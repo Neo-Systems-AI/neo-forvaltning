@@ -36,7 +36,8 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
   verdiene og hemmelighetene per type. `forvaltning` kjenner bare begrepene, som står i
   [`docs/modellen.md`](./docs/modellen.md), så et nytt system eller en ny type kommer med oppdateringen av pluginene.
 - `integrasjoner.mjs` regner ut hva integrasjonene trenger, og hva som mangler per system og utsteder: pekerne i
-  `oppsett/`, integrasjonene og postboksene i sandkassen (`GET /api/config/environment`), manifestene, config-fila,
+  `oppsett/`, integrasjonene og postboksene i sandkassen (`GET /api/config/environment`, og planen når en av dem heter noe
+  annet der), manifestene, config-fila,
   navnene i hvelvet og oppgavene i `integrasjoner/<system>/hos-kunden.md` med beviset. Den måler ett miljø i Neo,
   sandkassen, og sier per system hvorfor det er med, og per klient hvilken organisasjon og persona som gjelder. Bare
   lesing.

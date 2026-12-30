@@ -56,7 +56,7 @@ test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: in
   assert.doesNotMatch(ny, /ta snapshotet/, "snapshotet er tatt før tilstanden leses");
   const bak = visTilstand(tilstanden({ repo: filer, neo: ["case-types/parkering.yaml", ...STANDARD], losninger: ["parkering"], refs: [REF], environment: { integrations: [], mailboxes: [] } }));
   assert.match(bak, /Sandkassen \(sandkasse\): 3 filer, 1 av dem i oppsett\/\.\n\nTilstand: fortsett\. Sandkassen er bak repoet: den har 1 av 3 filer i oppsett\/, og mangler 2 \(workflows 2\)\. Det er løkka etter bygg, ikke en gjenoppbygging\.\n\nNeste: fortsett der arbeidet står: overleveringen i løsningens push\/, og åpne PR-er\. Planen \(\/forvaltning:plan\) viser det som mangler/);
-  assert.match(bak, /Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen:\n   - KS_FIKS «Fiks»: mangler i sandkassen/);
+  assert.match(bak, /Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen eller ikke er avgjort:\n   - KS_FIKS «Fiks»: mangler i sandkassen/);
   // En type som er i bruk gjennom stegene, uten en peker: samme liste, og en integrasjon av typen er nok.
   const STEG = { kind: "steg", ref: "steg:DOCUMASTER", type: "DOCUMASTER", app: "DOCUMASTER", system: "documaster", stegtyper: ["DocumasterOpprettJournalpost"], org: true, files: ["oppsett/workflows/vedtak.yaml"] };
   const medSteg = (integrations) => visTilstand(tilstanden({ repo: filer, neo: STANDARD, losninger: ["parkering"], refs: [STEG], environment: { integrations, mailboxes: [] } }));
@@ -97,6 +97,12 @@ test("CLI: leser oppsettet i repoet og filene Neo skriver for sandkassen; et kal
     assert.match(tom.ut, /KS_FIKS «Fiks»: mangler i sandkassen\. oppsett\/workflows\/inntak\.yaml peker på den/);
     const json = await kjor(["--json"], api({ ok: true, files: [{ path: "workflows/inntak.yaml", text: FLYT }] }));
     assert.deepEqual([JSON.parse(json.ut).tilstand, JSON.parse(json.ut).miljo], [FORTSETT, "sandkasse"]);
+    // Sandkassen har en annen av typen: planen sier om den brukes i stedet. Svarer ikke planen, er det ikke kjent.
+    const annen = { integrations: [{ appName: "KS_FIKS", name: "Fiks test", ref: "ref:integration:KS_FIKS/Fiks test" }], mailboxes: [] };
+    const medPlan = async (post) => (await kjor([], { ...api({ ok: true, files: [] }, annen), post })).ut;
+    assert.match(await medPlan(async () => ({ files: [{ path: "workflows/inntak.yaml", action: "create", sandboxBindings: [{ nodeId: "n", wanted: "ref:integration:KS_FIKS/Fiks", binding: "ref:integration:KS_FIKS/Fiks test" }] }] })), /KS_FIKS «Fiks»: finnes i sandkassen/);
+    assert.match(await medPlan(async () => ({ files: [{ path: "workflows/inntak.yaml", action: "rejected" }] })), /KS_FIKS «Fiks»: mangler i sandkassen/);
+    assert.match(await medPlan(async () => { throw new Error("403 Forbidden"); }), /KS_FIKS «Fiks»: ikke avgjort: planen er ikke lest \(403 Forbidden\)/);
     const utenMiljoet = await kjor([], api({ ok: true, files: [] }, new Error("GET /api/config/environment → 403 Forbidden")));
     assert.equal(utenMiljoet.kode, 0, "filene er lest, så tilstanden står");
     assert.match(utenMiljoet.ut, /Tilstand: gjenoppbygging/);

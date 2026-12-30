@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 6.0.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 6.0.1 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7931,7 +7931,7 @@ function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, \xC5\xC5\xC5\xC5-MM-DD" });
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan m\xE5 v\xE6re ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
-  if (bevis.verdier !== void 0 && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
+  if (bevis.verdier !== void 0 && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, med fingeravtrykket av verdien, for eksempel [fiks.integrasjon@3f2a9c41d07b]. integrasjoner.mjs i pluginen forvaltning skriver ut verdien" });
   if (bevis.org == null) out.push({ warn: true, text: "beviset mangler org, organisasjonen i Neo det ble f\xF8rt i, og gjelder ikke uten. etablert.mjs i pluginen forvaltning skriver ut verdien" });
   else if (!(typeof bevis.org === "string" && /^[^\s/]+(\/[^\s/]+)?$/.test(bevis.org))) out.push({ text: "bevis.org er organisasjonen i Neo beviset ble f\xF8rt i, slik etablert.mjs i pluginen forvaltning skriver den: id-en, og for en sandkasse kloningen den er laget av (<id>/<kloning>)" });
   if (bevis.dekker !== void 0) {
@@ -8413,7 +8413,7 @@ function render(root, { miljo } = {}) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "6.0.0";
+  if (true) return "6.0.1";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;

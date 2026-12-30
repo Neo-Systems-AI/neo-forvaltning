@@ -129,8 +129,10 @@ Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, regnes ut a
 
 - **Integrasjonene og postboksene sandkassen trenger,** regnes ut av pekerne i `oppsett/`
   (`ref:integration:<type>/<navn>` og `ref:mailbox:<leverandør>/<adresse>`). Skriptet holder dem mot det sandkassen
-  har (`GET /api/config/environment`). Navnet i Neo må være nøyaktig det pekeren sier. Integrasjonene er per miljø
-  med vilje: produksjonen får sine egne, og promoteringen i Neo viser dem som mangler.
+  har (`GET /api/config/environment`). Lag en ny integrasjon med nøyaktig det navnet pekeren sier. Heter
+  sandkassens noe annet enn den i produksjonen, sier planen fra Neo om stegene får den i stedet, og skriptet følger
+  planen. Integrasjonene er per miljø med vilje: produksjonen får sine egne, og promoteringen i Neo viser dem som
+  mangler.
 - **Verdiene som ikke er hemmelige** (klient-ID, scopes, integrasjons-ID, rollen, miljøet) står i systemets og
   utstederens del av `.claude/neo.config.json`, med stiene manifestene beskriver. Det som er ulikt i sandkassen og
   produksjonen, står under `<system>.byEnv.<miljø>`, på samme sti: `fiks.byEnv.sandkasse.integrasjon`. Det som står
