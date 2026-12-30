@@ -306,7 +306,9 @@ den ikke.
 
 **Mangler klienten en tilgang,** lages en ny klient med alle radene, med stegene over: Neo lar deg velge tilgangene bare når
 klienten lages. Den nye får et eget navn. Hemmeligheten bytter ut den gamle, under det samme navnet, slik
-`/forvaltning:nokler` sier, og klient-ID-en byttes i config-fila. Når trappa er grønn, og personen har sagt ja, stenges
+`/forvaltning:nokler` sier, og klient-ID-en byttes i config-fila. De to hører sammen:
+endringen i config-fila merges med en gang, for til da får alle på `main` beskjed om at hemmeligheten er feil, og skal ikke lage
+en ny på den gamle klienten. Når trappa er grønn, og personen har sagt ja, stenges
 den gamle klienten med «Steng» i lista under «Klienter».
 
 **Neo kjenner ikke klienten i config-fila** når trappa sier «Klienten finnes ikke i sandkasse». Det skjer når

@@ -470,8 +470,8 @@ export async function trappa({ root = null, probe = {} } = {}) {
         mk.push(row("Neo godtar maskinklienten", OK, { verdi: t.scope ? `scopene: ${t.scope}` : "fikk et token" }));
         // Uten scopene i svaret er det ukjent hva klienten har. Da sier det første kallet hva som mangler.
         const uten = t.scope ? manglerTilgang(t.scope) : [];
-        if (uten.length) mk.push(row("Tilgangene til maskinklienten", ROD, { verdi: `mangler ${uten.map((r) => `${r.rad} (${r.handlinger.join(", ")})`).join("; ")}`, handling: `Lag en ny maskinklient i ${env} med alle radene i /forvaltning:start, og bytt klient-ID-en og hemmeligheten: tilgangene på en klient som finnes, kan ikke endres i Neo` }));
-        else if (t.scope) mk.push(row("Tilgangene til maskinklienten", OK, { verdi: "alle radene i /forvaltning:start" }));
+        if (uten.length) mk.push(row("Tilgangene til maskinklienten", ROD, { verdi: `mangler ${uten.map((r) => `${r.rad} (${r.handlinger.join(", ")})`).join("; ")}`, handling: `Lag en ny maskinklient i ${env} med alle radene i /forvaltning:start, og bytt klient-ID-en i ${CONFIG} og hemmeligheten i hvelvet (node "${NOKLER_MJS}" sett neo--${env}-klient, slik /forvaltning:nokler sier): tilgangene på en klient som finnes, kan ikke endres i Neo` }));
+        else mk.push(!t.scope ? row("Tilgangene til maskinklienten", GUL, { verdi: "Neo sa ikke hvilke tilganger klienten har", handling: "Se at klienten har alle radene i /forvaltning:start, under API-klienter i Neo" }) : row("Tilgangene til maskinklienten", OK, { verdi: "alle radene i /forvaltning:start" }));
       } catch (e) {
         mk.push(row("Neo godtar maskinklienten", ROD, { verdi: e.message, handling: tokenFeil(e.message, { env }).handling }));
       }

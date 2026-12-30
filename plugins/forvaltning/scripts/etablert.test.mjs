@@ -213,7 +213,6 @@ test("planen: tilgangsgrupper som er andre i Neo, og funn i en fil, er ikke grø
   assert.deepEqual([differs.etablert, rad(differs, "Filene", /Tilgangsgruppene/).hva], [false, "Tilgangsgruppene på sakstypen i oppsett/case-types/parkering.yaml er andre i sandkasse (ingen) enn i fila («Parkering»), og en gjennomføring endrer dem ikke"]);
   for (const outcome of ["same", "link"]) assert.equal(med("case-types/parkering.yaml", { accessGroups: { ...g, outcome } }).etablert, true);
   assert.match(rad(med("case-types/parkering.yaml", { kind: "documentTemplate", funn: [{ regel: "x", melding: "Feltet finnes ikke" }] }), "Filene", /funn/).hva, /har 1 funn: Feltet finnes ikke$/);
-  assert.equal(med("workflows/vedtak.yaml", { kind: "workflow", funn: [{ regel: "x", melding: "y" }] }).etablert, false, "en flyt med funn er ikke grønn, også når den er på");
 });
 
 test("det som ikke er lest eller ikke har formen, gjør aldri et bevis grønt", () => {
@@ -229,6 +228,10 @@ test("det som ikke er lest eller ikke har formen, gjør aldri et bevis grønt", 
   assert.equal(stegene(uendret({ steg: [tekst] }))[0].status, "bevis");
   // Neo teller funn i en flyt som er på.
   assert.match(rad(uendret({ flyter: FLYTER.map((f) => ({ ...f, antallFunn: 2 })) }), "Flytene", /vedtak/).hva, /er på, men har funn: 2 funn$/);
+  // Et prøvesvar i sandkassen dekker et funn planen fortsatt har: tallet fra Neo gjelder. Uten tallet gjelder planen.
+  const medFunn = (flyter) => rad(uendret({ flyter, plan: PLAN.map((p) => ({ ...p, funn: [{ melding: "mangler utdata" }] })) }), "Flytene", /send vedtaket/);
+  assert.equal(medFunn(FLYTER).status, "ok");
+  assert.match(medFunn(FLYTER.map(({ antallFunn, ...f }) => f)).hva, /har funn: mangler utdata$/);
   // Organisasjonen mangler funksjonen: et scope hjelper ikke.
   assert.match(rad(uendret({ kartkilder: { feil: "403", scope: false, funksjon: true } }), "Kartkildene", /gatenett/).neste, /mangler funksjonen/);
 });
