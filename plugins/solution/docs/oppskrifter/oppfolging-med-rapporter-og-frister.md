@@ -62,7 +62,7 @@ hendelse.
 10. **Lag køen** for det som venter på oppfølging, og vis forfalte frister i Nøkkeltall.
     Regler: `../monstre/12-visninger.md#ko-i-lista-sum-i-innsikt`, `../monstre/12-visninger.md#sorter-etter-jobben`,
     `../monstre/13-innsikt.md#nokkeltall-for-arbeidsmengde`
-    Blir: steg i Neo: lagre visningen av køen
+    Blir: `oppsett/saved-views/`
 11. **Gjør et krav om tilbakebetaling eller en sanksjon til en egen sak** med relasjon fra vedtaket. Det nye vedtaket
     fattes i den nye saken ([Vedtak med begrunnelse](vedtak-med-begrunnelse.md)), og kan påklages som andre vedtak
     ([Endring og klage](endring-og-klage.md)). Er vedtakssaken avsluttet, flytter saksbehandleren den ut av

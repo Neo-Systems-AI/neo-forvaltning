@@ -80,7 +80,31 @@
           "doc": "Adressen til API-et på instansen, for eksempel https://<instans>:8083. Ikke nettsiden på /v2/, som svarer 200 med HTML på alle stier"
         }
       ],
-      "evner": [],
+      "evner": [
+        {
+          "id": "archive",
+          "navn": "arkivere i Documaster",
+          "steg": [
+            "DocumasterOpprettMappe",
+            "DocumasterOpprettSaksmappe",
+            "DocumasterOpprettJournalpost",
+            "DocumasterOpprettRegistrering",
+            "DocumasterOpprettDokument",
+            "DocumasterOppdaterDokument",
+            "DocumasterOppdaterEntitet",
+            "DocumasterAvskrivJournalpost",
+            "DocumasterSok",
+            "DocumasterSokMappe",
+            "DocumasterSokRegistrering",
+            "DocumasterFinnEksternId",
+            "DocumasterFinnJournalposterIMappe",
+            "DocumasterHentDokumentversjon",
+            "DocumasterHentDokument",
+            "DocumasterHentFilinnhold"
+          ],
+          "doc": "«Test tjenestekonto» på integrasjonen"
+        }
+      ],
       "oppskrift": "docs/documaster.md#oppgavene"
     }
   ]

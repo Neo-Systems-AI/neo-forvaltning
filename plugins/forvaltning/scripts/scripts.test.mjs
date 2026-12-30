@@ -63,6 +63,28 @@ test("rapporten viser Neo sine svar: endringer, det som blir stående, avvist og
   assert.match(md, /workflow «Gammel»/);
 });
 
+test("rapporten viser det planen sier i tillegg, også for en uendret fil", () => {
+  const uendret = { action: "unchanged", changes: [], notRemoved: [] };
+  const g = { wanted: ["Parkering"], missing: ["Parkering"], organizationGroups: ["Byggesak"] };
+  const md = markdown({ plans: [
+    { ...uendret, kind: "workflow", path: "workflows/a.yaml", funn: [{ regel: "x", melding: "Feltet finnes ikke" }], geoSources: [{ sourceKey: "a", status: "available" }, { sourceKey: "b", status: "disabled" }, { sourceKey: "c", status: "missing" }] },
+    { ...uendret, kind: "caseType", path: "case-types/a.yaml", accessGroups: { ...g, outcome: "differs", current: [] } },
+    { ...uendret, action: "create", kind: "caseType", path: "case-types/b.yaml", accessGroups: { ...g, outcome: "link", current: null } },
+    { ...uendret, kind: "caseType", path: "case-types/c.yaml", accessGroups: { ...g, outcome: "same", current: ["Parkering"] } },
+    { ...uendret, action: "create", kind: "savedView", path: "saved-views/a.yaml", takesDefaultFrom: "Alle saker" },
+    { ...uendret, action: "create", kind: "taskTemplateSet", path: "task-template-sets/a.yaml", deferredSteps: true },
+  ], notInFiles: { objects: [], problems: [] } });
+  assert.deepEqual(md.split("## Det planen sier i tillegg\n\n")[1].split("\n\n")[0].split("\n"), [
+    "- `workflows/a.yaml`: Funn: Feltet finnes ikke",
+    "- `workflows/a.yaml`: Kartkilden `b` er slått av i sandkassen.",
+    "- `workflows/a.yaml`: Kartkilden `c` finnes ikke i sandkassen.",
+    "- `case-types/a.yaml`: Tilgangsgruppene på sakstypen er ingen i sandkassen og «Parkering» i fila. Gjennomføringen endrer dem ikke.",
+    "- `case-types/b.yaml`: Tilgangsgruppene «Parkering» finnes ikke, og lages tomme. Gruppene i sandkassen er «Byggesak».",
+    "- `saved-views/a.yaml`: Visningen blir standard for lista, i stedet for «Alle saker».",
+    "- `task-template-sets/a.yaml`: Fila skrives på nytt etter sakstypene: noe i den venter på en sakstype som kobler den.",
+  ]);
+});
+
 test("sjekken mot den committede planen: samme endringer går, ny planHash teller ikke", () => {
   const approved = summary(plans);
   const again = plans.map((p) => ({ ...p, planHash: "ny" }));

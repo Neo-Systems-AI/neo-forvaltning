@@ -49,13 +49,13 @@ rapporten i Innsikt teller den, og andre systemer lytter på den samme hendelsen
 5. **Lag en egen strøm for Innsikt** per område, aktiv, med hele hendelsen og uten filter, før de første sakene kommer.
    Regler: `../monstre/13-innsikt.md#en-strom-for-innsikt`, `../monstre/13-innsikt.md#strommen-er-en-del-av-kjeden`,
    `../monstre/13-innsikt.md#mappingen-beholder-det-som-telles`, `../monstre/13-innsikt.md#filtrer-i-rapporten-ikke-i-strommen`
-   Blir: steg i Neo: opprette strømmen
+   Blir: `oppsett/streams/`
 6. **Bygg rapportene**, med andeler som to metrikker og en formel, og definisjonen i beskrivelsen.
    Regler: `../monstre/13-innsikt.md#andel-av-to-summer`, `../monstre/13-innsikt.md#definisjonen-i-beskrivelsen`
-   Blir: steg i Neo: lage rapportene i Innsikt
+   Blir: `oppsett/insight-reports/`
 7. **Lag ett dashbord per mottaker.**
    Regler: `../monstre/13-innsikt.md#dashbord-per-mottaker`
-   Blir: steg i Neo: lage dashbordene i Innsikt
+   Blir: `oppsett/insight-dashboards/`
 8. **Bruk Nøkkeltall for arbeidsmengden per ansatt.** Det krever kategorien på statusene og fristene på oppgavene.
    Regler: `../monstre/06-oppgaver.md#oppgave-frist`, `../monstre/13-innsikt.md#nokkeltall-for-arbeidsmengde`
    Blir: `oppsett/task-template-sets/`

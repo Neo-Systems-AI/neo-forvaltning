@@ -77,7 +77,10 @@ function stegeneUtenPeker(doc, steg) {
   for (const n of doc.spec.definition.nodes) {
     const data = n && typeof n === "object" && n.data && typeof n.data === "object" ? n.data : null;
     if (!data || typeof data.type !== "string") continue;
-    const type = steg.integrasjon?.[data.type];
+    // Et steg med valgfri integrasjon virker uten, og er bare i bruk når en er valgt.
+    const valgfri = steg.valgfri?.[data.type];
+    if (valgfri && !data.integrationId) continue;
+    const type = steg.integrasjon?.[data.type] ?? valgfri;
     if (/^ref:integration:/.test(String(data.integrationId ?? ""))) continue;
     const org = data.integrationId === "org";
     if (type) ut.push({ kind: org ? "steg" : "steg-ugyldig", type, stegtype: data.type });
@@ -102,6 +105,13 @@ export const refHvorfor = (r) =>
 // Finnes det pekeren eller steget viser til, i sandkassen? `environment` er svaret fra `GET /api/config/environment`.
 // For et steg uten peker står ikke navnet i fila: svaret er om sandkassen har en integrasjon av typen. Null når typen
 // ikke kan avgjøres.
+// Organisasjonen i Neo svaret gjelder, slik et bevis fører den (`bevis.org`): id-en, og kloningen en sandkasse er laget
+// av. En sandkasse som er laget på nytt, har samme navn, men en annen id og en annen kloning.
+export const orgen = (environment) => {
+  const id = environment?.organization?.id;
+  if (typeof id !== "string" || !id) return null;
+  return environment.clone?.runId ? `${id}/${environment.clone.runId}` : id;
+};
 export const avTypen = (type, environment) => (environment.integrations ?? []).filter((x) => x.appName === type);
 export const refFinnes = (r, environment) =>
   r.kind === "steg-ukjent" ? null : r.kind === "steg" || r.kind === "steg-ugyldig" ? avTypen(r.type, environment).length > 0 : [...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].some((x) => x.ref === r.ref);
@@ -248,8 +258,10 @@ function klientOrg(manifester, data, k, kundeOrg) {
  * - `kundeOrg`: kundens organisasjonsnummer (kunde.yaml); `personaer`: personaene (lesPersonaer).
  */
 export function analyse({ data, refs = [], environment = null, keyNames = null, plugins = [], systemDirs = [], tasks: alleSteg = [], manifester = manifestene(), miljo = get(data, "neo.defaultEnv") ?? "sandkasse", kundeOrg = null, personaer = [] }) {
-  // Hvert steg med statusen og beviset i miljøet som måles.
-  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo) }));
+  // Hvert steg med statusen og beviset i miljøet som måles. Et bevis fra en annen organisasjon i Neo gjelder ikke.
+  const org = orgen(environment);
+  const orgFelt = org ? `, org: ${org}` : "";
+  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo, org ?? undefined) }));
   const bevist = tasks.filter((t) => !t.error).flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map(String) : []));
   const verifisert = (sti) => bevist.some((b) => dekker(b, sti));
   const part = (p) => manifester[p] && (erSystem(manifester[p]) || erUtsteder(manifester[p]));
@@ -306,7 +318,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       for (const t of mine.filter((x) => x.error)) add(`${t.ref}`, MANGLER, `Rett yaml-blokken i ${t.file}: ${t.error}`);
       const uten = [...new Set(mine.filter((x) => !x.error && x.m.utenMiljo).map((x) => x.file))];
       if (uten.length) add(`${uten.join(", ")} sier ikke hvilket miljø statusen gjelder: den er lest som den står. Flytt status og bevis på hvert steg under miljo.${miljo}, eller under miljøet de gjelder`, INFO);
-      for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && !x.m.bevis)) add(`${t.ref} er ferdig i ${miljo} uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis under miljo.${miljo}: { dato, hvordan, hva }`);
+      for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && !x.m.bevis)) add(t.m.utgatt ? `${t.ref} er ferdig i ${miljo}, men beviset gjelder ikke: ${t.m.utgatt}` : `${t.ref} er ferdig i ${miljo} uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis under miljo.${miljo}: { dato, hvordan, hva${orgFelt} }`);
       for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && x.m.bevis?.hvordan === "kan-ikke")) add(`${t.ref} er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${t.m.bevis.hva ?? "beviset sier ikke hvorfor"}`, FORBEHOLD);
       const n = nesteOppgave(mine.filter((x) => !x.error), status);
       if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» i ${miljo} (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
@@ -459,7 +471,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     sett.add(hva);
     ukjente.push({ ref: x.ref ?? null, hva, hvor: x.hvor, files: [] });
   }
-  return { miljo, systems: out, ukjente };
+  return { miljo, org, systems: out, ukjente };
 }
 
 const MERKE = { [OK]: "✅", [MANGLER]: "❌", [BEVIS]: "⚠️", [VENTER]: "⏳", [UKJENT]: "◻️", [INFO]: "ℹ️", [FORBEHOLD]: "❔" };
@@ -470,9 +482,9 @@ export const UAVGJORT_NESTE = "Oppdater pluginen forvaltning (/forvaltning:oppda
 // Navnet på en part slik overskriften og trappa viser det: navnet i rollen, pluginen, og rollen når den er utsteder.
 export const tittel = (s) => `${s.navn === s.system ? s.system : `${s.navn} (${s.system})`}${s.rolle === "utsteder" ? ": utsteder" : s.rolle === "system og utsteder" ? (s.utstederNavn ? `: system, og utstederen ${s.utstederNavn}` : ": system og utsteder") : ""}`;
 
-export function render({ systems, ukjente, merknader = [], miljo }, { kilde } = {}) {
+export function render({ systems, ukjente, merknader = [], miljo, org }, { kilde } = {}) {
   const out = [`# Integrasjonene${miljo ? ` i ${miljo}` : ""}`, ""];
-  if (miljo) out.push(`Integrasjonene er per miljø i Neo. Dette er ${miljo}: stegene, bevisene og verdiene slik de står for det miljøet.`, "");
+  if (miljo) out.push(`Integrasjonene er per miljø i Neo. Dette er ${miljo}: stegene, bevisene og verdiene slik de står for det miljøet.${org ? ` Et bevis føres med org: ${org}` : ""}`, "");
   if (kilde) out.push(kilde, "");
   if (!systems.length) out.push("Ingen integrasjoner ennå: oppsettet bruker ingen, og ingen plugin for et system eller en utsteder er på.", "");
   for (const s of systems) {

@@ -48,7 +48,7 @@ journalføring og utsending → egen hendelse → neste oppgaver → «Venter p�
    Regler: `../monstre/10-skjema-og-innboks.md#neo-skjema-er-intern-inngang`, `../monstre/10-skjema-og-innboks.md#selvbetjent-bare-for-innganger`,
    `../monstre/07-flyt.md#flyt-valg-med-skjema`, `../monstre/10-skjema-og-innboks.md#skjemasvar-er-inndata`,
    `../monstre/10-skjema-og-innboks.md#skjema-navn-og-versjon`
-   Blir: steg i Neo: lag skjemaet med utfallet som RadioGroup.
+   Blir: `oppsett/forms/`, med utfallet som RadioGroup
 3. **Velg veien for teksten**: deterministisk, agentisk eller begge (se «Når den passer»).
    Blir: `design/`
 4. **Lag vedtaksmalen**: én for alle utfall, konklusjonen først, begrunnelsen i tre deler og klageadgangen fast. Fakta

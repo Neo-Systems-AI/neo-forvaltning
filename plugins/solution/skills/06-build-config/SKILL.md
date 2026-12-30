@@ -16,7 +16,9 @@ i roten av repoet, og `blir` på hvert krav.
 ## Formatet
 
 - **Skjemaet er Neos, og hentes:** manifestet på `GET <url>/api/config/schema` gir typene, mappa per type, feltene
-  nøkkelen er laget av, regelen for filnavnet og rekkefølgen filene skrives i (`applyOrder`);
+  nøkkelen er laget av (`keyFields`), regelen for filnavnet og rekkefølgen filene skrives i (`applyOrder`). En type
+  organisasjonen har høyst én av, har en fast nøkkel i stedet (`fixedKey`): fila heter det, for eksempel
+  `oppsett/case-number-pattern/saksnummer.yaml`;
   `GET <url>/api/config/schema/<type>.schema.json` gir feltene i hver type. Adressen til sandkassen gir
   `node "${CLAUDE_PLUGIN_ROOT}/scripts/lib/neo-config.mjs" --get url`. Skjemaet kopieres aldri inn i repoet.
 - **Konfigen står i `oppsett/` i roten,** som Neo eksporterer den: én fil per objekt, i mappa for typen, med filnavnet

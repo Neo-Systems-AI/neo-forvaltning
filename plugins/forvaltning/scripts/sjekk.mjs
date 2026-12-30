@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sjekken 5.0.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
+// Sjekken 6.0.0 for et repo laget fra neo-forvaltning-mal. GENERERT fra check/ i neo-forvaltning med
 // `node check/build.mjs`: endres der, ikke her. Én fil uten avhengigheter (yaml 2.9.1 er bygget inn).
 import { createRequire as __createRequire } from "node:module";
 const require = __createRequire(import.meta.url);
@@ -7849,12 +7849,16 @@ function tasks(root) {
   return out;
 }
 var gammelForm = (fields) => fields?.miljo === void 0 && (fields?.status !== void 0 || fields?.bevis !== void 0);
-function iMiljo(fields, env) {
-  if (!gammelForm(fields)) {
-    const m = isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
-    return { status: m.status ?? "ikke-startet", ...m.bevis != null ? { bevis: m.bevis } : {}, ...text(m.hvorfor) ? { hvorfor: m.hvorfor } : {} };
-  }
-  return { status: fields?.status, ...fields?.bevis != null ? { bevis: fields.bevis } : {}, utenMiljo: true };
+function iMiljo(fields, env, org) {
+  const gammel = gammelForm(fields);
+  const m = gammel ? fields : isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
+  const utgatt = org === void 0 || m.bevis == null || org && isMap(m.bevis) && m.bevis.org === org ? null : org === null ? "organisasjonen i Neo er ikke lest, s\xE5 beviset kan ikke holdes mot den" : !isMap(m.bevis) || m.bevis.org == null ? "det sier ikke hvilken organisasjon i Neo det ble f\xF8rt i (org)" : "det ble f\xF8rt i en annen organisasjon i Neo, eller f\xF8r sandkassen ble laget p\xE5 nytt";
+  return {
+    status: gammel ? m.status : m.status ?? "ikke-startet",
+    ...m.bevis != null && !utgatt ? { bevis: m.bevis } : {},
+    ...utgatt ? { utgatt } : {},
+    ...gammel ? { utenMiljo: true } : text(m.hvorfor) ? { hvorfor: m.hvorfor } : {}
+  };
 }
 var unnagjort = (status) => status === "ferdig" || status === GJELDER_IKKE;
 function checkMiljo(miljo, miljoer = MILJOER, { verifiser = VERIFISER } = {}) {
@@ -7911,26 +7915,28 @@ function checkIntegrasjoner(root, envs = []) {
   for (const t of all) for (const e of t.etter) if (!refs.has(e)) f.push({ check: "integrasjon", file: t.file, line: t.line, message: `${t.id}: venter p\xE5 ${e}, som ikke finnes. Rett id-en i etter, eller ta den bort` });
   return f;
 }
-var RADER = { malt: ["integrasjon", "strom", "flyt"], ulest: ["kartkilde", "kartkilder", "evne", "veiviser"], avtrykk: ["kartkilder", "veiviser"] };
+var RADER = { malt: ["integrasjon", "strom", "flyt", "kartkilde", "evne", "veiviser"], ulest: ["kartkilder"] };
 var AVTRYKK = /@[0-9a-f]{12}$/;
 var slaget = (v) => typeof v === "string" ? /^([a-z]+):\S/.exec(v)?.[1] : void 0;
-var dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v) === RADER.avtrykk.includes(slaget(v));
+var dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v);
 var folgerNokkel = (v) => [...RADER.malt, ...RADER.ulest].includes(slaget(v)) && !AVTRYKK.test(v);
 var VERIFISER = "Verifiser steget slik oppskriften sier";
 function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   const out = [];
   if (bevis == null) {
-    if (status === "ferdig") out.push({ warn: true, text: `ferdig uten bevis. ${verifiser}, og f\xF8r bevis: { dato, hvordan, hva }` });
+    if (status === "ferdig") out.push({ warn: true, text: `ferdig uten bevis. ${verifiser}, og f\xF8r bevis: { dato, hvordan, hva, org }` });
     return out;
   }
-  if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: \xC5\xC5\xC5\xC5-MM-DD, hvordan, hva }" }];
+  if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: \xC5\xC5\xC5\xC5-MM-DD, hvordan, hva, org }" }];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, \xC5\xC5\xC5\xC5-MM-DD" });
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan m\xE5 v\xE6re ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
   if (bevis.verdier !== void 0 && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
+  if (bevis.org == null) out.push({ warn: true, text: "beviset mangler org, organisasjonen i Neo det ble f\xF8rt i, og gjelder ikke uten. etablert.mjs i pluginen forvaltning skriver ut verdien" });
+  else if (!(typeof bevis.org === "string" && /^[^\s/]+(\/[^\s/]+)?$/.test(bevis.org))) out.push({ text: "bevis.org er organisasjonen i Neo beviset ble f\xF8rt i, slik etablert.mjs i pluginen forvaltning skriver den: id-en, og for en sandkasse kloningen den er laget av (<id>/<kloning>)" });
   if (bevis.dekker !== void 0) {
     const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
-    if (feil.length) out.push({ text: `bevis.dekker er en liste over n\xF8klene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet n\xF8yaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), s\xE5 beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
+    if (feil.length) out.push({ text: `bevis.dekker er en liste over n\xF8klene beviset dekker: det som ikke kan m\xE5les, skrevet n\xF8yaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<fil>@<fingeravtrykket>`).join(", ")}). Fingeravtrykket er tolv tegn, og gj\xF8r at beviset ikke gjelder etter at fila er endret. Det skriptet m\xE5ler selv (${RADER.malt.join(", ")}), trenger ikke et bevis: ta det bort${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
   }
   return out;
 }
@@ -8407,7 +8413,7 @@ function render(root, { miljo } = {}) {
 
 // sjekk.mjs
 function version() {
-  if (true) return "5.0.0";
+  if (true) return "6.0.0";
   return JSON.parse(readFileSync9(join9(dirname2(fileURLToPath2(import.meta.url)), "package.json"), "utf8")).version;
 }
 var readKunde2 = readKunde;

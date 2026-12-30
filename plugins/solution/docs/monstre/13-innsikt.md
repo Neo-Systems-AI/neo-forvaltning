@@ -15,8 +15,8 @@ Et tall i en rapport hviler alltid på de samme fire leddene:
    skriver med «Skriv hendelse» der det skjer, med verdiene slik de var da.
 4. **Flyten** som skriver den, og det som starter flyten.
 
-Filene i oppsettet har hendelsestypene og flytene som skriver dem. Strømmen, rapportene og dashbordene er ikke filer:
-de settes opp i Neo (steg i Neo). Innsikt regner bare vanlige rapporter: trakt, flyt og retensjon
+Filene i oppsettet har hendelsestypene og flytene som skriver dem. Strømmen, rapportene og dashbordene er også
+filer, i `streams/`, `insight-reports/` og `insight-dashboards/`. Innsikt regner bare vanlige rapporter: trakt, flyt og retensjon
 finnes som typer, men regnes ikke. Det finnes ingen varsler på en terskel, og ingen sum over saksdata.
 
 ## Kortversjonen
@@ -77,7 +77,7 @@ krever: [07-flyt.md#strom-pause-er-tap]
 opphav: skrevet
 ```
 
-- **Gjør:** Lag strømmen i Neo sammen med hendelsestypene (steg i Neo), aktiv, med hver hendelse rapportene trenger
+- **Gjør:** Lag strømmen som en fil sammen med hendelsestypene, aktiv, med hver hendelse rapportene trenger
   slått på. Promoteres den til en produksjon som alt har strømmen, sjekk at den har en aktiv abonnent. Gjør det før de
   første sakene kommer.
 - **Ikke gjør:** Ikke sett Innsikt-strømmen på pause, og ikke slå av abonnenten.

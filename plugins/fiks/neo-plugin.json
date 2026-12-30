@@ -73,7 +73,25 @@
           "doc": "Rollen i Fiks register som gir hjemmel og bestemmer hvilke opplysninger oppslaget får"
         }
       ],
-      "evner": [],
+      "evner": [
+        {
+          "id": "folkeregister",
+          "navn": "slå opp i Folkeregisteret",
+          "steg": [
+            "OppslagFolkeregister"
+          ],
+          "doc": "«Verifiser» på integrasjonen. Integrasjonen må ha en rolle for Folkeregisteret i Fiks forvaltning"
+        },
+        {
+          "id": "svarut",
+          "navn": "sende med SvarUt",
+          "steg": [
+            "SvarUtSend",
+            "SvarUtHentStatus"
+          ],
+          "doc": "«Verifiser» på integrasjonen. En SvarUt-konto må være oppgitt på integrasjonen, med rettighetene i Fiks forvaltning"
+        }
+      ],
       "oppskrift": "docs/fiks.md#svarut-og-fiks-folkeregister"
     },
     {

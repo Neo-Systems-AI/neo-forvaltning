@@ -145,25 +145,27 @@ etablert» med det som mangler og ett neste steg. Bare lesing.
   om lov for det den kan gjøre selv. Den stopper bare for det et menneske må gjøre: en ekte identitet, en hemmelighet,
   eller et valg som er kundens. Imens fortsetter den med det som ikke venter på steget.
 - **Ingen rad er grønn uten at den er målt,** eller ført med et bevis som gjelder. Filene er grønne når planen fra Neo
-  sier «uendret» for hver fil som ble sendt.
+  sier «uendret» for hver fil som ble sendt. En mal med funn, og en sakstype med andre tilgangsgrupper i Neo enn i fila, er
+  likevel ikke grønn.
 - **Et steg med koblingen satt i organisasjonen** (`integrationId: org`) er grønt når planen fra Neo sier at steget er
   koblet til en integrasjon. At en integrasjon av typen finnes, er ikke nok: hvert steg som står ukoblet, har sin egen
   rad, med flyten og steget.
 - **❔ ført uten at det kan verifiseres:** et steg som er `ferdig` med `hvordan: kan-ikke` i beviset. Det stopper ikke
   tilstanden, men er aldri grønt: raden sier hvorfor, og oppsummeringen teller dem. Et slikt bevis dekker heller ikke
-  en rad maskinklienten ikke kan lese.
-- **Er sandkassen laget på nytt, gjelder ikke bevisene** som ble ført for den gamle. De nullstilles med
-  `nullstill-bevis.mjs` før noe bygges, slik «Sandkassen bygges opp igjen» i `/forvaltning:start` sier.
+  en rad som ikke kan måles.
+- **Et bevis gjelder bare organisasjonen i Neo det ble ført i.** `org` i beviset er id-en på organisasjonen og kloningen
+  sandkassen er laget av. Skriptet skriver ut verdien. Er sandkassen laget på nytt, er begge andre, også når navnet og
+  klienten er de samme. Da gjelder ingen av de gamle bevisene, og hvert steg verifiseres på nytt. Det som er gjort i
+  kundens egne systemer, gjøres ikke om igjen: det leses på nytt.
 - **Hver rad har en nøkkel,** `<slag>:<navn>`: `integrasjon`, `strom`, `flyt`, `kartkilde`, `kartkilder`, `evne` og
-  `veiviser`. Et bevis kan dekke en rad, og et steg kan følge en rad.
-- **◻️ kan ikke leses med maskinklienten:** kartkildene, evnene og veiviserne er bare åpne for en innlogget bruker i
-  Neo. Agenten leser det i Neo-UI med personens innlogging, retter det som mangler, og fører beviset på steget det
-  hører til, med `dekker` i beviset. Skriptet skriver ut verdien som skal føres, under raden: før den nøyaktig slik.
-  Da er raden grønn, og sier at den er ført med bevis.
-- **Et bevis som står inn for en fil, bærer fingeravtrykket av fila.** En veiviser, og kartkildene en fil gir som et
-  uttrykk, er utledet av fila. Nøkkelen i beviset slutter med `@` og tolv tegn. Er fila endret, er fingeravtrykket et
-  annet, og beviset gjelder ikke: raden sier hvorfor, og hva som føres nå. Etter en ny gjennomføring publiseres
-  veiviseren på nytt, med et nytt bevis.
+  `veiviser`. Et steg kan følge en rad.
+- **Svarene kommer fra Neo,** med maskinklienten: strømmen er på, kartkilden er organisasjonens egen og er på, veiviseren
+  er publisert uten endringer som ikke er det, og evnen er klar i den siste målingen. Mangler klienten et scope, står
+  raden som ◻️ og sier hvilket.
+- **◻️ kan ikke måles** gjelder ett slag: kartkildene en flyt regner ut mens den kjører (`kartkilder:<fil>`). Agenten
+  finner nøklene uttrykket gir, ser at kildene er klare, og fører beviset på steget det hører til, med `dekker`.
+  Skriptet skriver ut verdien under raden: før den nøyaktig slik. Nøkkelen slutter med `@` og fingeravtrykket av fila.
+  Er fila endret, gjelder ikke beviset, og raden sier hva som føres nå.
 - **Et steg på et krav** (`blir: steg`) er gjort når det har status og bevis for miljøet, slik `felles/krav/README.md`
   i repoet viser. Et steg uten bevis er ikke ferdig. Et steg som ikke er et steg i miljøet, har `gjelder-ikke` med
   `hvorfor`.

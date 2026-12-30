@@ -58,7 +58,7 @@ E-post, SvarInn eller ekstern løsning → henvendelse i innboksen med tagg → 
    Regler: `../monstre/10-skjema-og-innboks.md#selvbetjent-bare-for-innganger`,
    `../monstre/10-skjema-og-innboks.md#skjema-navn-og-versjon`,
    `../monstre/10-skjema-og-innboks.md#skjema-knappen-sier-handlingen`
-   Blir: steg i Neo: lag og publiser skjemaet
+   Blir: `oppsett/forms/`, publisert (`isPublished`)
 9. **La en flyt opprette saken fra skjemaet** og skrive svarene i saken.
    Regler: `../monstre/10-skjema-og-innboks.md#skjemasvar-er-inndata`, `../monstre/07-flyt.md#flyt-saksdata-adresse`
    Blir: `oppsett/workflows/`

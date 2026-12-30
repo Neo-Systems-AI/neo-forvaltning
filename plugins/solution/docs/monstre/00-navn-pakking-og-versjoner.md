@@ -16,7 +16,7 @@ gjelder likt, og det som er endret i Neo, tas inn i repoet før neste plan (`end
 | Bruker flere løsninger det (et felt uten sakstype, et statussett, en innboks-tagg)? | Én felles fil i `oppsett/` | `felles-er-en-fil` |
 | Peker en flyt på det? | Det finnes som fil i `oppsett/`, eller er satt opp i Neo før gjennomføringen | `oppsettet-har-det-flyten-peker-pa` |
 | Er noe endret i Neo (i UI, en katalogløsning, en ny versjon)? | Tas inn i `oppsett/` før neste plan | `endringer-i-neo-tas-inn` |
-| Er det noe Neo ikke skriver som fil (skjema, strøm, visning, søk, Innsikt, tilgang)? | Et steg i Neo, i sandkassen, og promoteres | `endre-i-sandboxen` |
+| Er det noe Neo ikke skriver som fil (søk, integrasjon, postboks, tilgang)? | Et steg i Neo, i sandkassen, og promoteres | `endre-i-sandboxen` |
 | Er organisasjonen i bruk? | Endringen gjennomføres og prøves i sandkassen, og promoteres | `endre-i-sandboxen`, `test-i-sandboxen` |
 | Er en ny flyt gjennomført eller promotert? | Les gapene og aktiver | `flyter-lander-som-utkast` |
 | Skal en publisert hendelsestype endres? | Legg til felt, eller lag en ny type | `hendelsestypen-brytes-ikke` |
@@ -174,7 +174,7 @@ opphav: skrevet
 ```
 
 - **Gjør:** Legg feltene, statusene, malene og hendelsestypene en flyt peker på, i `oppsett/`. Det Neo ikke skriver som
-  fil (skjemaet, strømmen, integrasjonen, postboksen), settes opp i sandkassen før gjennomføringen, med det navnet
+  fil (integrasjonen, postboksen), settes opp i sandkassen før gjennomføringen, med det navnet
   flyten peker på. Ta bare med objekter et krav trenger.
 - **Ikke gjør:** Ikke gå ut fra at kunden har et felt eller en status med samme navn. Ikke legg med objekter «i tilfelle».
 - **Hvorfor:** Planen stopper på en peker til et objekt som ikke finnes. Ved promoteringen skrives pekerne om til

@@ -34,7 +34,7 @@ saken.
    hendelsestype per app.
    Regler: `../monstre/11-integrasjoner.md#en-klient-mange-integrasjoner`,
    `../monstre/11-integrasjoner.md#en-app-per-innsending`
-   Blir: steg i Neo: legg inn klienten og integrasjonen, opprett abonnementet og strømmen
+   Blir: steg i Neo: legg inn klienten og integrasjonen, og opprett abonnementet; strømmen blir `oppsett/streams/`
 3. **Lag saksdatamalen for søknaden**, og valgfeltene med nøkler som inntaket skal fylle.
    Regler: `../monstre/05-felt-og-saksdata.md#fakta-og-vurdering-hver-sin-mal`,
    `../monstre/05-felt-og-saksdata.md#nokkel-og-etikett`, `../monstre/07-flyt.md#flyt-saksdata-adresse`

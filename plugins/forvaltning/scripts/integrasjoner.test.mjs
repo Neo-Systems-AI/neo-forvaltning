@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import * as integrasjonene from "./integrasjoner.mjs";
-import { analyse, groenn, handlerFor, main, parseRef, refsIn, render, tittel } from "./integrasjoner.mjs";
+import { analyse, groenn, handlerFor, main, parseRef, refsIn, render, tittel, orgen } from "./integrasjoner.mjs";
 import { iBruk, iMappa, les } from "./manifester.mjs";
 
 // Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
@@ -267,6 +267,21 @@ test("en oppgave som er ferdig med et bevis som sier at den ikke kan verifiseres
   assert.match(render(r), /\n- ❔ krr\/avtale er ført som ferdig i sandkasse, men kan ikke verifiseres/);
   assert.equal(rad(kjorMedSteg({ dato: "2027-01-12", hvordan: "ui", hva: "lest" }), "krr", /^krr\/avtale/), undefined, "et bevis som er lest, gir ingen rad");
   assert.equal(rad(kjorMedSteg(null), "krr", /^krr\/avtale/).status, "bevis");
+});
+
+test("et HTTP-steg uten integrasjon er i orden; med en er typen i bruk", () => {
+  const flyten = (mer) => iRepo({ "oppsett/workflows/h.yaml": `kind: workflow\nspec: { name: H, definition: { nodes: [{ id: a, data: { type: HttpRequest${mer} } }] } }\n` }).map((r) => [r.kind, r.type]);
+  assert.deepEqual([flyten(""), flyten(", integrationId: org")], [[], [["steg", "HTTP_CONNECTION"]]]);
+});
+
+test("et bevis gjelder bare organisasjonen i Neo det ble ført i", () => {
+  assert.deepEqual([orgen({ organization: { id: "a" }, clone: { runId: "k" } }), orgen({ organization: { id: "a" }, clone: null }), orgen({}), orgen(null)], ["a/k", "a", null, null]);
+  const steg = task("krr", "avtale", { hvem: "IT", miljo: { sandkasse: { status: "ferdig", bevis: { dato: "2027-01-12", hvordan: "ui", hva: "lest", org: "a/k1" } } } }, "Avtalen er inngått");
+  const kjorI = (runId) => kjor({ refs: [ref("ref:integration:KRR/Kontaktregisteret")], plugins: ["krr"], tasks: [steg], environment: { organization: { id: "a" }, clone: { runId }, integrations: [], mailboxes: [] } });
+  assert.equal(rad(kjorI("k1"), "krr", /^krr\/avtale/), undefined);
+  const r = rad(kjorI("k2"), "krr", /^krr\/avtale/);
+  assert.deepEqual([r.status, /men beviset gjelder ikke: det ble ført i en annen organisasjon/.test(r.hva), /org: a\/k2 \}/.test(r.neste)], ["bevis", true, true]);
+  assert.match(render(kjorI("k2")), /Et bevis føres med org: a\/k2/);
 });
 
 test("en ny Fiks-integrasjon hos en kunde: bare kunderepoet endres, med en peker til", () => {
