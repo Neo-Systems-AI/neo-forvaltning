@@ -77,7 +77,10 @@ function stegeneUtenPeker(doc, steg) {
   for (const n of doc.spec.definition.nodes) {
     const data = n && typeof n === "object" && n.data && typeof n.data === "object" ? n.data : null;
     if (!data || typeof data.type !== "string") continue;
-    const type = steg.integrasjon?.[data.type];
+    // Et steg med valgfri integrasjon virker uten, og er bare i bruk når en er valgt.
+    const valgfri = steg.valgfri?.[data.type];
+    if (valgfri && !data.integrationId) continue;
+    const type = steg.integrasjon?.[data.type] ?? valgfri;
     if (/^ref:integration:/.test(String(data.integrationId ?? ""))) continue;
     const org = data.integrationId === "org";
     if (type) ut.push({ kind: org ? "steg" : "steg-ugyldig", type, stegtype: data.type });
@@ -258,7 +261,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   // Hvert steg med statusen og beviset i miljøet som måles. Et bevis fra en annen organisasjon i Neo gjelder ikke.
   const org = orgen(environment);
   const orgFelt = org ? `, org: ${org}` : "";
-  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo, org) }));
+  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo, org ?? undefined) }));
   const bevist = tasks.filter((t) => !t.error).flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map(String) : []));
   const verifisert = (sti) => bevist.some((b) => dekker(b, sti));
   const part = (p) => manifester[p] && (erSystem(manifester[p]) || erUtsteder(manifester[p]));

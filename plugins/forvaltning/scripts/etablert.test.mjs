@@ -213,7 +213,24 @@ test("planen: tilgangsgrupper som er andre i Neo, og funn i en fil, er ikke grø
   assert.deepEqual([differs.etablert, rad(differs, "Filene", /Tilgangsgruppene/).hva], [false, "Tilgangsgruppene på sakstypen i oppsett/case-types/parkering.yaml er andre i sandkasse (ingen) enn i fila («Parkering»), og en gjennomføring endrer dem ikke"]);
   for (const outcome of ["same", "link"]) assert.equal(med("case-types/parkering.yaml", { accessGroups: { ...g, outcome } }).etablert, true);
   assert.match(rad(med("case-types/parkering.yaml", { kind: "documentTemplate", funn: [{ regel: "x", melding: "Feltet finnes ikke" }] }), "Filene", /funn/).hva, /har 1 funn: Feltet finnes ikke$/);
-  assert.equal(med("workflows/vedtak.yaml", { kind: "workflow", funn: [{ regel: "x", melding: "y" }] }).etablert, true, "funnene i en flyt står under Flytene, der Neo teller dem");
+  assert.equal(med("workflows/vedtak.yaml", { kind: "workflow", funn: [{ regel: "x", melding: "y" }] }).etablert, false, "en flyt med funn er ikke grønn, også når den er på");
+});
+
+test("det som ikke er lest eller ikke har formen, gjør aldri et bevis grønt", () => {
+  // Miljøet svarte ikke: organisasjonen er ukjent, og ingen bevis kan holdes mot den. Uten en integrasjon i bruk er det
+  // bare raden om organisasjonen som sier det.
+  for (const environment of [null, { feil: "403" }]) {
+    const k = uendret({ environment, behov: behovene({ docs: [] }), plan: [], sendt: 0, dekning: new Map() });
+    assert.equal(k.etablert, false);
+    assert.equal(rad(k, "Integrasjonene", /^Organisasjonen i sandkasse er ikke lest/).status, ULEST);
+    assert.equal(stegene(k)[0].status, ULEST);
+  }
+  const tekst = steget({ fields: { miljo: { sandkasse: { status: "ferdig", bevis: "sett i UI" } } } });
+  assert.equal(stegene(uendret({ steg: [tekst] }))[0].status, "bevis");
+  // Neo teller funn i en flyt som er på.
+  assert.match(rad(uendret({ flyter: FLYTER.map((f) => ({ ...f, antallFunn: 2 })) }), "Flytene", /vedtak/).hva, /er på, men har funn: 2 funn$/);
+  // Organisasjonen mangler funksjonen: et scope hjelper ikke.
+  assert.match(rad(uendret({ kartkilder: { feil: "403", scope: false, funksjon: true } }), "Kartkildene", /gatenett/).neste, /mangler funksjonen/);
 });
 
 test("kartkilder en flyt regner ut: et bevis står inn, og bærer fingeravtrykket av fila", () => {
@@ -317,7 +334,7 @@ test("integrasjonene, strømmene og filene: det første som ikke er grønt, er n
 });
 
 test("et repo uten filer, men med neo.iBruk, måles på det det har", () => {
-  const uten = { behov: behovene({ docs: [] }), eksport: { ok: true, files: [], notExported: [] }, plan: [], sendt: 0, flyter: null, erklart: 1 };
+  const uten = { behov: behovene({ docs: [] }), eksport: { ok: true, files: [], notExported: [] }, plan: [], sendt: 0, flyter: null, erklart: 1, environment: MILJO };
   const entra = (status, rader = []) => ({ systems: [{ system: "entra", navn: "Microsoft Entra ID", rolle: "system", status, neste: "Lag appregistreringen", hvorfor: ["ENTRA_ID: neo.iBruk.innlogging i .claude/neo.config.json sier det"], rader }], ukjente: [], merknader: [] });
   const ok = etablert({ ...uten, integrasjoner: entra("ok") });
   assert.deepEqual([ok.etablert, rad(ok, "Filene", /Ingen filer/).status, rad(ok, "Filene", /Ingen filer/).hva], [true, "info", "Ingen filer i oppsett/: sandkasse måles på det neo.iBruk i .claude/neo.config.json sier"]);

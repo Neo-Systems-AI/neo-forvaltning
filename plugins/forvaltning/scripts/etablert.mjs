@@ -130,10 +130,11 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
         const type = n.data.type;
         if (n.data.integrationId === "org") {
           ubundet.push(type);
-          org.push({ id: n.id ?? null, stegtype: type, type: steg.integrasjon?.[type] ?? null });
+          org.push({ id: n.id ?? null, stegtype: type, type: steg.integrasjon?.[type] ?? steg.valgfri?.[type] ?? null });
         }
-        // Et HTTP-steg kan kalle uten en integrasjon: bare et steg som har valgt en, bruker typen.
-        if (steg.integrasjon?.[type] && n.data.integrationId) legg(typer, steg.integrasjon[type], path);
+        // Et HTTP-steg kan kalle uten en integrasjon (valgfri): bare et steg som har valgt en, bruker typen.
+        const kaller = steg.integrasjon?.[type] ?? (n.data.integrationId ? steg.valgfri?.[type] : undefined);
+        if (kaller) legg(typer, kaller, path);
         const felt = steg.kartkilde?.[type];
         const kilde = felt ? n.data.inputs?.[felt] : undefined;
         if (typeof kilde === "string" && kilde.trim()) {
@@ -249,7 +250,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   };
   // Et svar fra Neo som ikke er lest: raden sier hvorfor, og hvilket scope klienten mangler.
   const ikkeLest = (svar) => (svar?.feil ? ` (${svar.feil})` : "");
-  const gjorLest = (svar, scope, raden) => (svar?.scope ? `Gi maskinklienten scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
+  const gjorLest = (svar, scope, raden) => (svar?.funksjon ? "Organisasjonen mangler funksjonen Neo nevner: si det til forvalteren" : svar?.scope ? `Gi maskinklienten scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
 
   // Repoet mot pluginen: er repoet bak, er oppdateringen det første.
   if (bak) {
@@ -259,7 +260,8 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
 
   // Integrasjonene: hver part i oversikten.
   let add = del("Integrasjonene");
-  if (environment && !environment.feil && !org) add("Neo svarte uten organisasjonen svarene gjelder, så bevisene kan ikke holdes mot den", ULEST, "Si det til forvalteren: svaret fra GET /api/config/environment har en annen form enn skriptet kjenner");
+  const lest = environment && !environment.feil;
+  if (!org) add(lest ? "Neo svarte uten organisasjonen svarene gjelder, så bevisene kan ikke holdes mot den" : `Organisasjonen i ${miljo} er ikke lest${ikkeLest(environment)}, så bevisene kan ikke holdes mot den`, ULEST, lest ? "Si det til forvalteren: svaret fra GET /api/config/environment har en annen form enn skriptet kjenner" : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
   if (!integrasjoner) add("Oversikten over integrasjonene er ikke lest", ULEST, "Kjør integrasjoner.mjs, og rett det den sier");
   else {
     for (const s of integrasjoner.systems) {
@@ -399,6 +401,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
         else if (w.status !== "ACTIVE") add(`${hva} er ${w.published ? "slått av" : "et utkast, aldri slått på"}${w.antallFunn ? `, med ${antall(w.antallFunn, "funn", "funn")} i editoren` : ""}${ubundet}`, MANGLER, `${f.ubundet.length ? "Sett opp integrasjonen stegene trenger, koble stegene til den i Neo-UI, og slå" : "Slå"} flyten på med bryteren i lista over flyter i ${miljo}`, nokkel);
         else if (w.notReceiving) add(`${hva} er på, men får ingen hendelser: ${ikkeMottar(w.notReceiving)}`, MANGLER, `Slå på det flyten lytter på i Neo-UI i ${miljo}: ${ikkeMottar(w.notReceiving)}`, nokkel);
         else if (w.hasDraft) add(`${hva} er på, men har endringer i Neo som ikke er publisert`, MANGLER, `Publiser endringene i Neo-UI, eller forkast dem. Ta et snapshot etterpå, og ta det som er endret, inn i ${dir}/`, nokkel);
+        else if (w.antallFunn || liste(planFor.get(f.file)?.funn).length) add(`${hva} er på, men har funn: ${liste(planFor.get(f.file)?.funn).map((x) => x?.melding ?? x?.regel).join("; ") || antall(w.antallFunn, "funn", "funn")}`, MANGLER, `Rett funnene i ${f.file}, og gjennomfør planen på nytt. Editoren i Neo viser hvert funn på steget`, nokkel);
         else add(`${hva} er på`, OK, null, nokkel);
       }
     }
@@ -441,6 +444,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     }
     if (m.status === "ferdig" && kart(m.bevis) && m.bevis.hvordan === "kan-ikke") return { status: FORBEHOLD, tekst: `er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${m.bevis.hva ?? "beviset sier ikke hvorfor"}` };
     if (m.status === "ferdig" && m.bevis) return { status: OK, tekst: "" };
+    if (m.status === "ferdig" && m.utgatt && !org) return { status: ULEST, tekst: `er ferdig i ${miljo}, men ${m.utgatt}`, neste: "Se raden om organisasjonen under Integrasjonene" };
     if (m.status === "ferdig") return { status: BEVIS, tekst: m.utgatt ? `er ferdig i ${miljo}, men beviset gjelder ikke: ${m.utgatt}` : `er ferdig i ${miljo} uten bevis`, neste: bak ? `${OPPDATER} før beviset føres på steget` : `Verifiser steget i Neo: les at det er gjort, og før beviset under miljo.${miljo} på steget: { dato, hvordan, hva${orgFelt} }` };
     const nokler = bak ? [] : forslag(String(s.steg), behov).filter((k) => malt.has(k));
     const folg = nokler.length ? ` Teksten nevner ${nokler.join(" og ")}, som skriptet måler: er steget det samme som raden, før ${fores("folger", nokler)} på steget i stedet.` : "";
@@ -602,7 +606,10 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
       const svar = rader(await api.get(sti));
       return Array.isArray(svar) ? svar : { feil: `Neo svarte ikke med en liste på ${sti}` };
     } catch (e) {
-      return { feil: grunn(e), scope: e instanceof NeoApiError && e.status === 403 };
+      // Neo svarer 403 både når klienten mangler scopet, og når organisasjonen mangler funksjonen (no_feature).
+      const nei = e instanceof NeoApiError && e.status === 403;
+      const funksjon = nei && e.body?.code === "no_feature";
+      return { feil: grunn(e), scope: nei && !funksjon, funksjon };
     }
   };
   const [flyter, strommer, kartkilder, veivisere] = await Promise.all([

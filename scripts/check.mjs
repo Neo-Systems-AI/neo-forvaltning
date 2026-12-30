@@ -335,6 +335,7 @@ export function checkModell(root, manifester = manifestene(root)) {
           else if (steg[st] !== o.type) feil(kf(p), `${slag}: ${o.type}, evnen ${e.id}: steget ${st} kaller med ${steg[st]}, ikke ${o.type}. Evnen står på typen steget kaller med`);
         }
       }
+      for (const [navn, t] of Object.entries(liste.steg?.valgfri ?? {})) if (!liste.slag.integrasjoner.typer.includes(t)) feil(TYPER, `steg.valgfri: ${navn} kan kalle med ${t}, som ikke er en type i lista`);
       const kart = liste.steg?.kartkilde;
       if (!kart || typeof kart !== "object" || Array.isArray(kart) || Object.values(kart).some((v) => typeof v !== "string" || !v.trim())) feil(TYPER, "steg.kartkilde mangler: stegtypene som slår opp i én kartkilde, med feltet i inputs som bærer nøkkelen");
     }

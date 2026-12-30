@@ -269,6 +269,11 @@ test("en oppgave som er ferdig med et bevis som sier at den ikke kan verifiseres
   assert.equal(rad(kjorMedSteg(null), "krr", /^krr\/avtale/).status, "bevis");
 });
 
+test("et HTTP-steg uten integrasjon er i orden; med en er typen i bruk", () => {
+  const flyten = (mer) => iRepo({ "oppsett/workflows/h.yaml": `kind: workflow\nspec: { name: H, definition: { nodes: [{ id: a, data: { type: HttpRequest${mer} } }] } }\n` }).map((r) => [r.kind, r.type]);
+  assert.deepEqual([flyten(""), flyten(", integrationId: org")], [[], [["steg", "HTTP_CONNECTION"]]]);
+});
+
 test("et bevis gjelder bare organisasjonen i Neo det ble ført i", () => {
   assert.deepEqual([orgen({ organization: { id: "a" }, clone: { runId: "k" } }), orgen({ organization: { id: "a" }, clone: null }), orgen({}), orgen(null)], ["a/k", "a", null, null]);
   const steg = task("krr", "avtale", { hvem: "IT", miljo: { sandkasse: { status: "ferdig", bevis: { dato: "2027-01-12", hvordan: "ui", hva: "lest", org: "a/k1" } } } }, "Avtalen er inngått");

@@ -533,11 +533,11 @@ test("oppgavene hos kunden per miljø: statusen og beviset står under miljo, og
   const root = repo({
     ...GOOD(),
     "integrasjoner/fiks/hos-kunden.md": [
-      steg("ok", "miljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest av siden, verdier: [fiks.integrasjon] } }\n  produksjon: { status: ikke-startet }\n"),
+      steg("ok", "miljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest av siden, org: o/k, verdier: [fiks.integrasjon] } }\n  produksjon: { status: ikke-startet }\n"),
       steg("ikke-startet", ""),
       steg("uten-bevis", "miljo:\n  sandkasse: { status: ferdig }\n"),
-      steg("to-steder", "status: ferdig\nmiljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest } }\n"),
-      steg("feil", "miljo:\n  test: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest } }\n  sandkasse: { status: gjelder-ikke }\n  produksjon: { status: snart, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest, verdier: fiks.integrasjon } }\n"),
+      steg("to-steder", "status: ferdig\nmiljo:\n  sandkasse: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest, org: o/k } }\n"),
+      steg("feil", "miljo:\n  test: { status: ferdig, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest, org: o/k } }\n  sandkasse: { status: gjelder-ikke }\n  produksjon: { status: snart, bevis: { dato: 2027-01-12, hvordan: ui, hva: Lest, org: o/k, verdier: fiks.integrasjon } }\n"),
       steg("liste", "miljo: [sandkasse]\n"),
     ].join("\n"),
     "integrasjoner/krr/hos-kunden.md": steg("gammel", "status: ikke-startet\n") + "\n" + steg("gammel-to", "status: i-gang\n"),
@@ -573,12 +573,12 @@ test("oppgavene hos kunden: hvem som gjør steget, og en ferdig oppgave har bevi
     "integrasjoner/fiks/hos-kunden.md": [
       "## tilgang Sjekk tilgangen\n\n```yaml\nstatus: ferdig\nhvem: Agenten\ngjor: agent\nbevis: { dato: 2027-01-12, hvordan: api, hva: \"token med ks:fiks\" }\n```\n",
       "## konto Lag kontoen\n\n```yaml\nstatus: ferdig\nhvem: Administratoren i Fiks forvaltning\ngjor: menneske\n```\n",
-      "## rolle Rollen\n\n```yaml\nstatus: i-gang\nhvem: Administratoren\nbevis: { dato: i dag, hvordan: sett, hva: \"\" }\n```\n",
+      "## rolle Rollen\n\n```yaml\nstatus: i-gang\nhvem: Administratoren\nbevis: { dato: i dag, hvordan: sett, hva: \"\", org: o }\n```\n",
       "## sertifikat Sertifikatet\n\n```yaml\nstatus: ikke-startet\nhvem: IT\ngjor: robot\n```\n",
     ].join("\n"),
   });
   const f = check(root).filter((x) => x.check === "integrasjon");
-  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => x.message.split(".")[0]), ["konto: ferdig uten bevis", "rolle: gjor mangler", "Stegene sier ikke hvilket miljø i Neo statusen og beviset gjelder"]);
+  assert.deepEqual(f.filter((x) => x.level === "warn").map((x) => x.message.split(".")[0]), ["tilgang: beviset mangler org, organisasjonen i Neo det ble ført i, og gjelder ikke uten", "konto: ferdig uten bevis", "rolle: gjor mangler", "Stegene sier ikke hvilket miljø i Neo statusen og beviset gjelder"]);
   assert.deepEqual(f.filter((x) => x.level === "fail").map((x) => x.message.split(",")[0].split(":").slice(0, 2).join(":")).sort(), [
     "rolle: bevis.dato er datoen steget ble verifisert",
     "rolle: bevis.hva mangler",
@@ -598,6 +598,8 @@ test("kravene: et steg har statusen og beviset per miljø, beviset sier hva det 
   const [{ fields }] = kravSteg(god);
   assert.ok(iMiljo(fields, "sandkasse", "org-1/kloning-1").bevis);
   assert.deepEqual([iMiljo(fields, "sandkasse", "org-1/kloning-2").bevis, iMiljo(fields, "sandkasse", "org-1/kloning-2").status], [undefined, "ferdig"]);
+  assert.match(iMiljo(fields, "sandkasse", null).utgatt, /ikke lest/);
+  assert.match(iMiljo({ miljo: { sandkasse: { status: "ferdig", bevis: "sett i UI" } } }, "sandkasse", "org-1").utgatt, /ikke hvilken organisasjon/);
   rmSync(god, { recursive: true });
 
   const feil = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg('    status: ferdig\n    folger: ["veiviser:parkering@0123456789ab"]\n    miljo:\n      test: { status: ferdig }\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: x, org: "a/b/c", dekker: ["kartkilder:a.yaml", "veiviser:parkering", "flyt:Inntak"] }\n') });
@@ -609,6 +611,6 @@ test("kravene: et steg har statusen og beviset per miljø, beviset sier hva det 
     "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen»: test er ikke et miljø i Neo (sandkasse, produksjon). Rett navnet under miljo",
     "losninger/parkering/krav/forlop.md: frist: blir.steg.folger er en liste over radene i etablert.mjs steget følger, med nøkkelen raden har (integrasjon:<navn>, strom:<navn>, flyt:<navn>, kartkilde:<navn>, evne:<navn>, veiviser:<navn>, kartkilder:<navn>), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis",
   ]);
-  assert.deepEqual(msgs(f, "krav", "warn"), ["losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.test: ferdig uten bevis. Verifiser steget i Neo: les at det er gjort, og før bevis: { dato, hvordan, hva }"]);
+  assert.deepEqual(msgs(f, "krav", "warn"), ["losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.test: ferdig uten bevis. Verifiser steget i Neo: les at det er gjort, og før bevis: { dato, hvordan, hva, org }"]);
   rmSync(feil, { recursive: true });
 });

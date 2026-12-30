@@ -292,11 +292,11 @@ export function tasks(root) {
 const gammelForm = (fields) => fields?.miljo === undefined && (fields?.status !== undefined || fields?.bevis !== undefined);
 //
 // Med `org`, organisasjonen i Neo det måles mot, gjelder et bevis bare når det ble ført i den (`bevis.org`). Ellers er
-// steget uten bevis, og `utgatt` sier hvorfor.
-export function iMiljo(fields, env, org = null) {
+// steget uten bevis, og `utgatt` sier hvorfor. `org: null` er en organisasjon som ikke er lest: da gjelder ingen bevis.
+export function iMiljo(fields, env, org) {
   const gammel = gammelForm(fields);
   const m = gammel ? fields : isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
-  const utgatt = org && isMap(m.bevis) && m.bevis.org !== org ? (m.bevis.org == null ? "det sier ikke hvilken organisasjon i Neo det ble ført i (org)" : "det ble ført i en annen organisasjon i Neo, eller før sandkassen ble laget på nytt") : null;
+  const utgatt = org === undefined || m.bevis == null || (org && isMap(m.bevis) && m.bevis.org === org) ? null : org === null ? "organisasjonen i Neo er ikke lest, så beviset kan ikke holdes mot den" : (!isMap(m.bevis) || m.bevis.org == null ? "det sier ikke hvilken organisasjon i Neo det ble ført i (org)" : "det ble ført i en annen organisasjon i Neo, eller før sandkassen ble laget på nytt");
   return {
     status: gammel ? m.status : (m.status ?? "ikke-startet"),
     ...(m.bevis != null && !utgatt ? { bevis: m.bevis } : {}),
@@ -384,15 +384,16 @@ const VERIFISER = "Verifiser steget slik oppskriften sier";
 export function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   const out = [];
   if (bevis == null) {
-    if (status === "ferdig") out.push({ warn: true, text: `ferdig uten bevis. ${verifiser}, og før bevis: { dato, hvordan, hva }` });
+    if (status === "ferdig") out.push({ warn: true, text: `ferdig uten bevis. ${verifiser}, og før bevis: { dato, hvordan, hva, org }` });
     return out;
   }
-  if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: ÅÅÅÅ-MM-DD, hvordan, hva }" }];
+  if (!isMap(bevis)) return [{ text: "bevis er et kart: { dato: ÅÅÅÅ-MM-DD, hvordan, hva, org }" }];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bevis.dato instanceof Date ? bevis.dato.toISOString().slice(0, 10) : bevis.dato ?? ""))) out.push({ text: "bevis.dato er datoen steget ble verifisert, ÅÅÅÅ-MM-DD" });
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan må være ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
   if (bevis.verdier !== undefined && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
-  if (bevis.org !== undefined && !(typeof bevis.org === "string" && /^[^\s/]+(\/[^\s/]+)?$/.test(bevis.org))) out.push({ text: "bevis.org er organisasjonen i Neo beviset ble ført i, slik etablert.mjs i pluginen forvaltning skriver den: id-en, og for en sandkasse kloningen den er laget av (<id>/<kloning>)" });
+  if (bevis.org == null) out.push({ warn: true, text: "beviset mangler org, organisasjonen i Neo det ble ført i, og gjelder ikke uten. etablert.mjs i pluginen forvaltning skriver ut verdien" });
+  else if (!(typeof bevis.org === "string" && /^[^\s/]+(\/[^\s/]+)?$/.test(bevis.org))) out.push({ text: "bevis.org er organisasjonen i Neo beviset ble ført i, slik etablert.mjs i pluginen forvaltning skriver den: id-en, og for en sandkasse kloningen den er laget av (<id>/<kloning>)" });
   if (bevis.dekker !== undefined) {
     const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
     if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det som ikke kan måles, skrevet nøyaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<fil>@<fingeravtrykket>`).join(", ")}). Fingeravtrykket er tolv tegn, og gjør at beviset ikke gjelder etter at fila er endret. Det skriptet måler selv (${RADER.malt.join(", ")}), trenger ikke et bevis: ta det bort${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
