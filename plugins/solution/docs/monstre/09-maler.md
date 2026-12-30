@@ -6,7 +6,7 @@ saksbehandleren (eller agenten) skal skrive vurderingen. Dokumentet lages i sake
 av en flyt. Det sendte brevet er beviset for at plikten er oppfylt (`brevet-er-beviset`).
 
 Flettingen leser saksfeltene, partene og kontaktene, statusen, den ansvarlige, organisasjonen og dokumentets egne felt.
-Den leser ikke saksdata, relasjoner eller oppgaver.
+Relasjoner, oppgaver og andre lister flettes med en listeblokk (`mal-ingen-lister`). Saksdata leser den ikke.
 
 ## Kortversjonen
 
@@ -25,7 +25,7 @@ Den leser ikke saksdata, relasjoner eller oppgaver.
 | Står det i saken som felt, part, status, ansvarlig eller organisasjon? | **Flett det** (`mal-navnerommet`, `mal-mottaker-er-part`, `mal-organisasjonen-flettes`) |
 | Gjelder verdien bare dette brevet (en svarfrist, beløpet i ett av flere brev)? | **Et dokumentfelt**, satt av flyten som sender (`mal-dokumentfelt`, `mal-ingen-fast-frist`) |
 | Er det en vurdering eller en begrunnelse? | **En veiledning** saksbehandleren eller agenten skriver ut (`mal-fakta-og-skjonn`) |
-| Er det en liste med en rad per element? | **En veiledning**; lista skrives fra saksdata (`mal-ingen-lister`) |
+| Er det en liste med en rad per element? | **En listeblokk** når elementene er relasjoner, kontakter, oppgaver, dokumenter, kartobjekter eller verdiene i et felt; ellers **en veiledning** (`mal-ingen-lister`) |
 | Er det likt i hvert vedtak og påkrevd av loven? | **Fast tekst** i malen (`mal-klageadgang`) |
 
 ---
@@ -72,10 +72,12 @@ krever: [05-felt-og-saksdata.md#utfall-som-felt]
 opphav: praksis
 ```
 
-- **Gjør:** Lag én vedtaksmal. Merk seksjonene som bare gjelder ett utfall («Ved innvilgelse: …», «Ved avslag: …»), og
-  skriv i en kursiv linje under overskriften at seksjonen slettes ved det andre utfallet. Hold begrunnelsen og
-  klageadgangen felles. Flett utfallet fra utfallsfeltet.
-- **Ikke gjør:** Ikke lag én mal for innvilgelse og én for avslag.
+- **Gjør:** Lag én vedtaksmal. Legg det som bare gjelder ett utfall, i en «Vis når»-blokk (`mergeWhenBlock`) med
+  utfallsfeltet som betingelse, så Neo tar det med bare ved det utfallet. Hold begrunnelsen og klageadgangen felles. Flett
+  utfallet fra utfallsfeltet.
+- **Ikke gjør:** Ikke lag én mal for innvilgelse og én for avslag. Ikke be saksbehandleren slette seksjoner for hånd. Ikke
+  legg en «Vis når» inne i en annen, eller i en liste: betingelsen gjelder saken.
+- **Merk:** Er utfallsfeltet tomt, er blokken uavklart, og feltet meldes som manglende. Sett utfallet før vedtaket flettes.
 - **Hvorfor:** En mal med konklusjonen ferdigskrevet krever at utfallet er bestemt før dokumentet finnes, og to maler må
   holdes i takt for alt de har felles. Utfallet er et valgfelt, og det flettes som etiketten.
 
@@ -84,9 +86,8 @@ opphav: praksis
 
 Utfall: **{{case:utfall}}**
 
-## Ved innvilgelse: beløp og vilkår
-
-_Slett denne seksjonen ved avslag._
+[Vis når utfallet er «Innvilget»]
+## Beløp og vilkår
 ```
 
 Eksempel: utfallet kommer fra skjemaet i handlingen «Send vedtaket», og flyten setter både status og utfallsfeltet fra
@@ -97,7 +98,7 @@ samme svar (`10-skjema-og-innboks.md#skjemasvar-er-inndata`). Saksbehandleren ve
 ```yaml
 id: mal-fakta-og-skjonn
 klasse: felle
-gjelder: [documentTemplate.content, documentTemplate.mergeFields]
+gjelder: [documentTemplate.content]
 krever: [05-felt-og-saksdata.md#vurdering-i-saksdata]
 opphav: praksis
 ```
@@ -106,29 +107,30 @@ opphav: praksis
   vurderingen skal stå: hva som skal skrives, og hvilken saksdata eller regel det bygger på.
 - **Ikke gjør:** Ikke lag flettefelt for begrunnelser og vurderinger. Ikke lag et saksfelt for en vurdering bare for å
   kunne flette den. Ikke skriv eksempeltekst som kan bli stående.
-- **Hvorfor:** Vurderingen står i saksdata, og flettingen leser ikke saksdata. Et flettefelt uten verdi står igjen som
-  `{{…}}` og meldes som manglende; en veiledning er synlig og må erstattes.
+- **Hvorfor:** Vurderingen står i saksdata, og flettingen leser ikke saksdata. Et flettefelt uten verdi meldes
+  som manglende, og kan stoppe PDF-en (`mal-navnerommet`); en veiledning er synlig og må erstattes.
 
 ## mal-navnerommet Bruk bare flettefeltene Neo kjenner
 
 ```yaml
 id: mal-navnerommet
 klasse: felle
-gjelder: [documentTemplate.mergeFields]
+gjelder: [documentTemplate.content]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser, 05-felt-og-saksdata.md#parten-er-sakspart]
 opphav: praksis
 ```
 
-- **Gjør:** Bruk nøklene flettingen kjenner:
+- **Gjør:** Sett feltet inn i innholdet, som en `mergeField`-node med nøkkelen i `attrs.id`. Malen har ingen egen liste over
+  feltene. Bruk nøklene flettingen kjenner:
   - `case:number`, `case:title`, `case:status` (etiketten), `case:type` og `case:<feltnavn>` for saksfeltene
   - `party:`, `reporter:`, `representative:` og `cc:` med `name`, `email`, `phone`, `address` eller `orgName`
   - `assignee:name`, `assignee:email` og `org:name`
-  - `system:date` (eller `system:documentDate`, som gir det samme) og `system:time`
+  - `system:date` og `system:time`
   - `document:<feltnavn>` for dokumentets egne felt
-- **Ikke gjør:** Ikke finn opp nøkler som `{{vedtak:begrunnelse}}` eller `{{sak:nummer}}`. Ikke flett saksdata, oppgaver
-  eller relasjoner; det har flettingen ingen nøkkel for.
-- **Hvorfor:** En nøkkel flettingen ikke kjenner, blir stående som `{{…}}` og meldes som manglende. Mønsteret er
-  `{{ord:ord}}`, og alt annet er vanlig tekst.
+- **Ikke gjør:** Ikke finn opp nøkler som `{{vedtak:begrunnelse}}` eller `{{sak:nummer}}`. Ikke flett saksdata: det
+  har flettingen ingen nøkkel for. Oppgaver og relasjoner er lister, og flettes med en listeblokk (`mal-ingen-lister`).
+- **Hvorfor:** En nøkkel flettingen ikke kjenner, meldes som manglende, og stopper PDF-en når flyten krever at alle
+  felt er løst (standard). Er kravet slått av, er feltet usynlig i PDF-en.
 
 ## mal-organisasjonen-flettes Navnet på organisasjonen flettes; bare det som følger av loven skrives fast
 
@@ -149,7 +151,7 @@ opphav: praksis
 ```yaml
 id: mal-mottaker-er-part
 klasse: valg
-gjelder: [documentTemplate.mergeFields]
+gjelder: [documentTemplate.content]
 krever: [05-felt-og-saksdata.md#parten-er-sakspart]
 opphav: praksis
 ```
@@ -157,15 +159,15 @@ opphav: praksis
 - **Gjør:** Flett mottakeren med `{{party:name}}` og `{{party:address}}`. Sørg for at søkeren er lagt til som part med
   rollen `PARTY`. Har parten ikke adresse for utsending, la adressen stå som en markør.
 - **Ikke gjør:** Ikke flett mottakeren fra et tekstfelt på saken.
-- **Hvorfor:** Søkeren skal stå ett sted. Har saken flere parter med rollen, flettes alle verdiene med «, » imellom; i
-  PDF-en kan skillet ikke endres.
+- **Hvorfor:** Søkeren skal stå ett sted. Har saken flere parter med rollen, flettes alle verdiene med «, » imellom.
+  Skal det stå noe annet mellom dem, som « og », brukes listeblokken på én linje, der skilletegnet settes.
 
 ## mal-valg-gir-etikett Et valgfelt flettes som etiketten, ikke som nøkkelen
 
 ```yaml
 id: mal-valg-gir-etikett
 klasse: felle
-gjelder: [documentTemplate.mergeFields, customFieldDefinition]
+gjelder: [documentTemplate.content, customFieldDefinition]
 krever: [05-felt-og-saksdata.md#nokkel-og-etikett]
 opphav: praksis
 ```
@@ -174,22 +176,21 @@ opphav: praksis
 - **Ikke gjør:** Ikke lag et ekstra tekstfelt med etiketten for at brevet skal se riktig ut.
 - **Hvorfor:** Feltet lagrer nøkkelen, og flettingen viser etiketten. Et felt med flere valg flettes med «, » imellom.
 
-## mal-flettefeltene-lost La «Krev at alle flettefelt er løst» stå på, og regn ikke med standardverdien i PDF-en
+## mal-flettefeltene-lost La «Krev at alle flettefelt er løst» stå på
 
 ```yaml
 id: mal-flettefeltene-lost
 klasse: felle
-gjelder: [LagPdfFraSaksdokument.krevAlleFeltLost, documentTemplate.mergeFields]
+gjelder: [LagPdfFraSaksdokument.krevAlleFeltLost, documentTemplate.content]
 krever: [07-flyt.md#flyt-forvaltningshandling]
 opphav: skrevet
 ```
 
 - **Gjør:** La `krevAlleFeltLost` stå på i «Lag PDF fra saksdokument»; det er standarden. Sørg for at verdien finnes i
   saken før PDF-en lages.
-- **Ikke gjør:** Ikke slå den av for å få et brev ut. Ikke regn med at `defaultValue` eller `required` på flettefeltet
-  fyller eller stopper noe i PDF-en.
-- **Hvorfor:** Med valget på stopper flyten og lister feltene som mangler, før noe er sendt. PDF-en flettes uten
-  feltoppsettet, med vilje, så en standardverdi brukes bare i forhåndsvisningen, og `required` leses ikke av flettingen.
+- **Ikke gjør:** Ikke slå den av for å få et brev ut. Et flettefelt har ingen standardverdi og kan ikke merkes som
+  påkrevd.
+- **Hvorfor:** Med valget på stopper flyten og lister feltene som mangler, før noe er sendt.
 
 ## mal-klageadgang Hvert vedtak har en seksjon om klageadgang
 
@@ -273,7 +274,7 @@ opphav: forslag
 - **Hvorfor:** Typen ordner og grupperer menyen «Lag dokument», med vedtakene først. Agenten, flytene, PDF-en og
   veiviseren leser den ikke.
 
-## mal-ingen-lister Malen kan ikke gjenta en rad per element; lister skrives av saksbehandleren eller agenten
+## mal-ingen-lister En liste fra saksdata kan ikke flettes; den skrives av saksbehandleren eller agenten
 
 ```yaml
 id: mal-ingen-lister
@@ -283,11 +284,12 @@ krever: [05-felt-og-saksdata.md#flere-rader-er-saksdata]
 opphav: forslag
 ```
 
-- **Gjør:** Står det en liste i brevet (utbetalingsplan, vilkår per sted, rapportfrister), la en veiledning si at
-  saksbehandleren eller agenten skriver den fra tabellen i saksdata.
+- **Gjør:** Er lista i brevet rader i saksdata (utbetalingsplan, vilkår per sted, rapportfrister), la en veiledning si at
+  saksbehandleren eller agenten skriver den fra tabellen. Er den relasjonene, kontaktene, oppgavene, dokumentene eller
+  kartobjektene på saken, eller verdiene i et felt med flere valg, bruk listeblokken i maleditoren.
 - **Ikke gjør:** Ikke bruk `{{#each …}}` eller andre løkker. Ikke lag et tekstfelt på saken med lista ferdig skrevet for
   å kunne flette den.
-- **Hvorfor:** Flettingen har ingen løkker; `{{#each}}` blir stående som tekst. Et tekstfelt med lista er samme
+- **Hvorfor:** Listeblokken leser ikke saksdata, og `{{#each}}` blir stående som tekst. Et tekstfelt med lista er samme
   opplysning to steder.
 
 ## mal-dokumentfelt Verdier som hører til ett brev, står på dokumentet

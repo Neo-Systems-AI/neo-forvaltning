@@ -263,7 +263,7 @@ test("identitetene stegene logger inn med, og evnene en integrasjon må være kl
   // Feltene står uttrykkelig, også som tom liste: et manifest uten dem er fra før feltet fantes, og sier ikke «ingen».
   assert.match(m((x) => delete x.identiteter)[0], /^identiteter mangler: systemene stegene i oppskriften logger inn i, slik personaene navngir dem, eller \[\] når ingen steg logger inn/);
   assert.match(m((x) => delete x.integrasjoner[1].evner)[0], /^integrasjoner: BREV_INN: evner mangler: evnene integrasjonen må være klar for utover «klar til bruk», eller \[\] når den ikke har noen/);
-  for (const evner of [[{ ...e, steg: [] }], [{ ...e, id: "Send" }], [{ id: "send_brev", navn: "n", steg: ["BrevSend"] }], [{ ...e, scopes: [] }]]) assert.match(m((x) => (x.integrasjoner[0].evner = evner))[0], /^integrasjoner: BREV_UT: evner er en liste med \{ id, navn, steg, doc \}/, JSON.stringify(evner));
+  for (const evner of [[{ ...e, steg: [] }], [{ ...e, strom: false }], [{ ...e, id: "Send" }], [{ id: "send_brev", navn: "n", steg: ["BrevSend"] }], [{ ...e, scopes: [] }]]) assert.match(m((x) => (x.integrasjoner[0].evner = evner))[0], /^integrasjoner: BREV_UT: evner er en liste med \{ id, navn, steg, doc, strom \}/, JSON.stringify(evner));
   assert.deepEqual(m((x) => (x.integrasjoner[0].evner = [e, e])), ["integrasjoner: BREV_UT: en evne står to ganger"]);
 
   // Stegene en evne nevner, holdes mot kopien av Neos steg: en skrivefeil, eller et steg som kaller med en annen type.

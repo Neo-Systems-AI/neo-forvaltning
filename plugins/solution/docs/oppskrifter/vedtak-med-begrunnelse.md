@@ -126,10 +126,10 @@ journalføring og utsending → egen hendelse → neste oppgaver → «Venter p�
 
 ## Grensene
 
-- Malen kan ikke gjenta en rad per element; lister skrives av saksbehandleren eller agenten
+- En liste fra saksdata kan ikke flettes; den skrives av saksbehandleren eller agenten
   (`../monstre/09-maler.md#mal-ingen-lister`).
 - Flettingen kjenner saksfelt, ikke saksdata (`../monstre/12-visninger.md#kolonne-krever-saksfelt`).
-- `required` på et flettefelt håndheves ikke; bare valget i PDF-noden stopper (`../monstre/09-maler.md#mal-flettefeltene-lost`).
+- Et flettefelt kan ikke merkes som påkrevd; bare valget i PDF-noden stopper et brev med et tomt felt (`../monstre/09-maler.md#mal-flettefeltene-lost`).
 - Blokkstatusene stopper ikke en sending (`../monstre/15-dokumenter-under-arbeid.md#send-bare-ferdig`).
 - Neo har ikke tekstbiter (`../monstre/16-skriving.md#standardformulering-i-malen`).
 - En flyt kan ikke opprette en relasjon; et menneske knytter klagesaken til vedtaket

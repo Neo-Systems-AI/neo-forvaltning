@@ -91,6 +91,28 @@
             "AltinnSendMelding"
           ],
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopene altinn:serviceowner og altinn:correspondence.write, og en meldingstjeneste må være valgt og lagret under «Meldingstjeneste»"
+        },
+        {
+          "id": "manage_subscriptions",
+          "navn": "styre abonnementet på hendelser",
+          "steg": [
+            "AltinnHentInnsending",
+            "AltinnHentSkjemadata",
+            "AltinnHentArkivbytes"
+          ],
+          "strom": true,
+          "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/events"
+        },
+        {
+          "id": "read_events",
+          "navn": "lese hendelser",
+          "steg": [
+            "AltinnHentInnsending",
+            "AltinnHentSkjemadata",
+            "AltinnHentArkivbytes"
+          ],
+          "strom": true,
+          "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:events.subscribe. Uten det kommer ingen innsendinger inn"
         }
       ],
       "oppskrift": "docs/altinn.md#altinn-som-tjenesteeier"

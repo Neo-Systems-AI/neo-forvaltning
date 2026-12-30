@@ -96,7 +96,8 @@ const nodene = (doc) => liste(doc?.spec?.definition?.nodes).filter((n) => kart(n
  * Det filene i oppsettet trenger av sandkassen, utledet av filene, manifestene og Neos stegtyper. Ren.
  *
  * - `docs`: filene i oppsettet, lest: [{ path, doc, text }], med stien fra roten av repoet;
- * - `manifester`: manifestene til pluginene. `evner` på en type sier hvilke steg som bruker en evne;
+ * - `manifester`: manifestene til pluginene. `evner` på en type sier hvilke steg som bruker en evne, og `strom` at den
+ *   bare trengs når flyten starter på en strøm;
  * - `steg`: Neos stegtyper ({ integrasjon, kartkilde }).
  */
 export function behovene({ docs = [], manifester = {}, steg = STEG }) {
@@ -108,13 +109,14 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
   const uttrykk = new Map();
   const evner = new Map();
   const typer = new Map();
-  // Typen → oppføringen i manifestet, og stegtypen → evnen.
+  // Typen → oppføringen i manifestet, og stegtypen → evnene. En evne med `strom` trengs bare når flyten starter på en
+  // strøm: uten den kommer ikke hendelsene steget leser.
   const oppforing = new Map();
   const evneFor = new Map();
   for (const m of Object.values(manifester)) {
     for (const o of oppforinger(m).filter((x) => x.slag === "integrasjoner")) {
       oppforing.set(o.type, { plugin: m.plugin, sier: Array.isArray(o.evner) });
-      for (const e of liste(o.evner)) for (const s of liste(e.steg)) evneFor.set(s, { type: o.type, plugin: m.plugin, evne: e });
+      for (const e of liste(o.evner)) for (const s of liste(e.steg)) evneFor.set(s, [...(evneFor.get(s) ?? []), { type: o.type, plugin: m.plugin, evne: e }]);
     }
   }
   const legg = (map, key, file, mer = {}) => {
@@ -126,6 +128,7 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
       const navn = typeof doc.spec?.name === "string" ? doc.spec.name : null;
       const ubundet = [];
       const org = [];
+      const paaStrom = nodene(doc).some((n) => n.data.type === "EventReceived" && strommer(n).length);
       for (const n of nodene(doc)) {
         const type = n.data.type;
         if (n.data.integrationId === "org") {
@@ -141,8 +144,7 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
           if (kilde.includes("{{")) legg(uttrykk, path, n.id, { avtrykk: avtrykk(text) });
           else legg(kilder, kilde.trim(), path);
         }
-        const e = evneFor.get(type);
-        if (e) {
+        for (const e of (evneFor.get(type) ?? []).filter((x) => !x.evne.strom || paaStrom)) {
           const ref = /^ref:integration:[^/]+\/(.+)$/.exec(String(n.data.integrationId ?? ""));
           const integrasjon = ref ? decode(ref[1]) : null;
           const nokkel = `evne:${e.type}/${integrasjon ?? "org"}/${e.evne.id}`;
@@ -258,17 +260,21 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     del("Repoet")(`Repoet er på ${hva} ${bak.repo}, og pluginen er laget for ${bak.plugin}. Sjekken i repoet godtar ikke formen bevisene og stegene føres i`, MANGLER, "Oppdater repoet (/forvaltning:oppdater), og kjør på nytt");
   }
 
-  // Integrasjonene: hver part i oversikten.
+  // Integrasjonene: hver part i oversikten. En part som ikke er i bruk, er grønn uten å være målt.
+  const ikkeIBruk = new Set();
   let add = del("Integrasjonene");
   const lest = environment && !environment.feil;
   if (!org) add(lest ? "Neo svarte uten organisasjonen svarene gjelder, så bevisene kan ikke holdes mot den" : `Organisasjonen i ${miljo} er ikke lest${ikkeLest(environment)}, så bevisene kan ikke holdes mot den`, ULEST, lest ? "Si det til forvalteren: svaret fra GET /api/config/environment har en annen form enn skriptet kjenner" : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
   if (!integrasjoner) add("Oversikten over integrasjonene er ikke lest", ULEST, "Kjør integrasjoner.mjs, og rett det den sier");
   else {
     for (const s of integrasjoner.systems) {
+      if (s.ikkeIBruk) ikkeIBruk.add(`integrasjon:${s.system}`);
       const n = s.rader.filter((r) => ![OK, INFO, FORBEHOLD].includes(r.status)).length;
       const forbehold = s.rader.filter((r) => r.status === FORBEHOLD).length;
       if (s.status === OK && forbehold) add(`${tittel(s)}: ${forbehold} steg er ført som ferdig uten at ${forbehold === 1 ? "det" : "de"} kan verifiseres`, FORBEHOLD, null, `integrasjon:${s.system}`);
-      else if (s.status === OK) add(`${tittel(s)}${s.hvorfor?.length ? "" : " (ikke i bruk)"}`, OK, null, `integrasjon:${s.system}`);
+      else if (s.status === OK) {
+        add(`${tittel(s)}${s.hvorfor?.length ? "" : " (ikke i bruk)"}`, OK, null, `integrasjon:${s.system}`);
+      }
       else add(`${tittel(s)}: ${n === 1 ? "1 rad er ikke grønn" : `${n} rader er ikke grønne`} i oversikten`, s.status === UKJENT ? ULEST : s.status === BEVIS ? BEVIS : MANGLER, s.neste, `integrasjon:${s.system}`);
     }
     for (const u of (integrasjoner.ukjente ?? []).filter((x) => x.avgjores === false)) add(`${u.hva[0].toUpperCase()}${u.hva.slice(1)} (${u.hvor}): ${UAVGJORT}`, ULEST, UAVGJORT_NESTE);
@@ -437,6 +443,8 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     const folger = liste(s.fields.folger).map(String);
     if (folger.length) {
       const ukjent = folger.filter((k) => !malt.has(k));
+      const ubrukt = folger.filter((k) => ikkeIBruk.has(k));
+      if (ubrukt.length) return { status: MANGLER, tekst: `følger ${ubrukt.join(", ")}, som ikke er i bruk, så raden måler ingenting`, neste: `Trengs steget, er det en fil i ${dir}/ som mangler. Ellers: sett status: gjelder-ikke med hvorfor under miljo.${miljo} på steget i ${s.file}` };
       if (ukjent.length) return { status: MANGLER, tekst: `følger ${ukjent.join(", ")}, som ikke er en rad her`, neste: `Rett folger på steget i ${s.file}: nøkkelen er den raden har. Radene: ${[...malt.keys()].join(", ") || "ingen"}` };
       const st = verst(folger.map((k) => malt.get(k).status));
       if (st === OK) return { status: OK, tekst: `følger ${folger.join(", ")}` };

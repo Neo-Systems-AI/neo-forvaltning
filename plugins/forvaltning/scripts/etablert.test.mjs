@@ -81,7 +81,7 @@ const VEIVISERE = [{ name: "Søknad om parkering", caseType: { name: "Parkering"
 const klar = (...keys) => keys.map((key) => ({ key, label: key, state: "ready", reasons: [] }));
 const integrasjon = (appName, name, capabilities) => ({ appName, name, ref: `ref:integration:${appName}/${name}`, verifiedAt: "2027-03-01T08:00:00.000Z", capabilities });
 const ORG = "org-1/kloning-1";
-const MILJO = { organization: { id: "org-1", createdAt: "2027-01-01T00:00:00.000Z", environmentType: "SANDBOX" }, clone: { runId: "kloning-1", status: "SUCCEEDED" }, integrations: [integrasjon("ALTINN_APPS", "Altinn test", klar("read_submissions", "acknowledge", "send_correspondence")), integrasjon("DOCUMASTER", "Arkivet", klar("archive"))], mailboxes: [] };
+const MILJO = { organization: { id: "org-1", createdAt: "2027-01-01T00:00:00.000Z", environmentType: "SANDBOX" }, clone: { runId: "kloning-1", status: "SUCCEEDED" }, integrations: [integrasjon("ALTINN_APPS", "Altinn test", klar("read_submissions", "acknowledge", "send_correspondence", "manage_subscriptions", "read_events")), integrasjon("DOCUMASTER", "Arkivet", klar("archive"))], mailboxes: [] };
 // Planen slik Neo svarer: hver fil med action, og koblingen hvert steg med integrationId: org har i organisasjonen.
 const PLAN = Object.keys(FILER).map((p) => ({ path: p.replace("oppsett/", ""), action: "unchanged", orgBindings: p.endsWith("vedtak.yaml") ? [{ nodeId: "arkiver", binding: "ref:integration:DOCUMASTER/Arkivet" }] : [] }));
 const GRONN = { systems: [{ system: "altinn", navn: "Altinn", rolle: "system", status: "ok", neste: "", hvorfor: ["x"], rader: [] }], ukjente: [], merknader: [] };
@@ -106,6 +106,8 @@ test("behovene regnes ut av filene: flytene, veiviserne, strømmene, kartkildene
   ], "kartstegene og kartlagene på sakstypen; et annet steg med et felt som heter det samme, er ikke en kartkilde");
   assert.deepEqual(BEHOV.kartuttrykk, [{ file: "oppsett/workflows/inntak.yaml", noder: ["krets"], avtrykk: I }], "en kilde som er et uttrykk, står ikke i fila");
   assert.deepEqual(BEHOV.evner.map((e) => [e.nokkel, e.integrasjon, e.files]), [
+    ["evne:ALTINN_APPS/Altinn test/manage_subscriptions", "Altinn test", ["oppsett/workflows/inntak.yaml"]],
+    ["evne:ALTINN_APPS/Altinn test/read_events", "Altinn test", ["oppsett/workflows/inntak.yaml"]],
     ["evne:ALTINN_APPS/Altinn test/read_submissions", "Altinn test", ["oppsett/workflows/inntak.yaml"]],
     [EVNE, "Altinn test", ["oppsett/workflows/vedtak.yaml"]],
     ["evne:DOCUMASTER/org/archive", null, ["oppsett/workflows/vedtak.yaml"]],
@@ -182,11 +184,30 @@ test("strømmene, kartkildene og veiviserne måles med svarene fra Neo", () => {
   assert.match(rad(uendret({ kartkilder: { feil: "fetch failed" } }), "Kartkildene", /gatenett/).neste, /^Se at trappa er grønn/);
 });
 
+test("en flyt som starter på en strøm og leser en innsending, trenger at integrasjonen kan ta imot hendelser", () => {
+  const uten = { ...MILJO, integrations: MILJO.integrations.map((i) => ({ ...i, capabilities: i.capabilities.map((c) => (c.key === "read_events" ? { ...c, state: "not_ready", reasons: [{ code: "missing_scopes", scopes: ["altinn:events.subscribe"] }] } : c)) })) };
+  const k = uendret({ environment: uten });
+  assert.deepEqual([k.etablert, rad(k, "Evnene", /lese hendelser/).status], [false, "mangler"], "strømmen og flyten er på, men ingenting kommer inn");
+  const utenStrom = INNTAK.replace('"ref:stream:Søknad om parkering – innsendt"', '""');
+  assert.deepEqual(behovene({ docs: lest({ "oppsett/workflows/i.yaml": utenStrom }), manifester: ALLE }).evner.map((e) => e.evne.id), ["read_submissions"]);
+});
+
+test("et steg som følger en integrasjon som ikke er i bruk, er ikke gjort", () => {
+  const s = steget({ steg: "Integrasjonen lages", fields: { folger: ["integrasjon:fiks"] } });
+  const ubrukt = { ...GRONN, systems: [...GRONN.systems, { system: "fiks", navn: "KS Fiks", rolle: "system", status: "ok", neste: "", hvorfor: [], ikkeIBruk: true, rader: [] }] };
+  const egen = { ...ubrukt, systems: ubrukt.systems.map((x) => ({ ...x, ikkeIBruk: false })) };
+  assert.equal(stegene(uendret({ integrasjoner: egen, steg: [STEGET, s] })).find((x) => /Integrasjonen lages/.test(x.hva)).status, "ok", "kundens eget system uten plugin");
+  const r = stegene(uendret({ integrasjoner: ubrukt, steg: [STEGET, s] })).find((x) => /Integrasjonen lages/.test(x.hva));
+  assert.deepEqual([r.status, /ikke er i bruk/.test(r.hva), /gjelder-ikke/.test(r.neste)], ["mangler", true, true]);
+});
+
 test("evnene måles med det Neo sier om integrasjonen, også når koblingen er satt i organisasjonen", () => {
   const med = (endring, plan = PLAN) => uendret({ plan, environment: { ...MILJO, integrations: MILJO.integrations.map((i) => ({ ...i, ...endring(i) })) } });
   const evne = (state, reasons = []) => (i) => ({ capabilities: i.capabilities.map((c) => (["send_correspondence", "archive"].includes(c.key) ? { ...c, state, reasons } : c)) });
   const alle = (k) => k.deler.find((d) => d.navn === "Evnene").rader.map((r) => [r.status, r.hva]);
   assert.deepEqual(alle(uendret({})), [
+    ["ok", "ALTINN_APPS «Altinn test», evnen «styre abonnementet på hendelser» (oppsett/workflows/inntak.yaml bruker den) er klar, målt 2027-03-01"],
+    ["ok", "ALTINN_APPS «Altinn test», evnen «lese hendelser» (oppsett/workflows/inntak.yaml bruker den) er klar, målt 2027-03-01"],
     ["ok", "ALTINN_APPS «Altinn test», evnen «lese innsendinger» (oppsett/workflows/inntak.yaml bruker den) er klar, målt 2027-03-01"],
     ["ok", "ALTINN_APPS «Altinn test», evnen «sende vedtak og meldinger» (oppsett/workflows/vedtak.yaml bruker den) er klar, målt 2027-03-01"],
     ["ok", "DOCUMASTER «Arkivet», evnen «arkivere i Documaster» (oppsett/workflows/vedtak.yaml bruker den) er klar, målt 2027-03-01"],
@@ -198,10 +219,10 @@ test("evnene måles med det Neo sier om integrasjonen, også når koblingen er s
   const umalt = rad(med(evne("not_verified")), "Evnene", /arkivere/);
   assert.deepEqual([umalt.status, umalt.neste], ["mangler", "Mål integrasjonen på nytt i Neo-UI i sandkasse: «Test tjenestekonto» på integrasjonen"]);
   // `null` er ingen måling, aldri klar. En evne Neo ikke kjenner, og en integrasjon som ikke finnes, heller ikke.
-  assert.deepEqual(alle(med(() => ({ capabilities: null }))).map(([s]) => s), [ULEST, ULEST, ULEST]);
-  assert.deepEqual(alle(med(() => ({ capabilities: [] }))).map(([s]) => s), [ULEST, ULEST, ULEST]);
-  assert.deepEqual(alle(uendret({ environment: { ...MILJO, integrations: [] } })).map(([s]) => s), ["mangler", "mangler", "mangler"]);
-  assert.deepEqual(alle(uendret({ environment: { feil: "fetch failed" } })).map(([s]) => s), [ULEST, ULEST, ULEST]);
+  assert.deepEqual(alle(med(() => ({ capabilities: null }))).map(([s]) => s), Array(5).fill(ULEST));
+  assert.deepEqual(alle(med(() => ({ capabilities: [] }))).map(([s]) => s), Array(5).fill(ULEST));
+  assert.deepEqual(alle(uendret({ environment: { ...MILJO, integrations: [] } })).map(([s]) => s), Array(5).fill("mangler"));
+  assert.deepEqual(alle(uendret({ environment: { feil: "fetch failed" } })).map(([s]) => s), Array(5).fill(ULEST));
   const ukoblet = med(() => ({}), PLAN.map((p) => ({ ...p, orgBindings: [{ nodeId: "arkiver", binding: null }] })));
   assert.match(rad(ukoblet, "Evnene", /arkivere/).hva, /et steg er ikke koblet, så evnen kan ikke leses$/);
 });
@@ -377,7 +398,7 @@ test("koblingene: et steg med integrationId: org er koblet når planen sier det,
   const plan = (inntak, vedtak) => PLAN.map((p) => (p.path === "workflows/inntak.yaml" ? { ...p, ...inntak } : p.path === "workflows/vedtak.yaml" ? { ...p, ...vedtak } : p));
   // Fila er endret, så beviset for kartkildene i den føres med det nye fingeravtrykket.
   const s = steget({ fields: bevis([`kartkilder:oppsett/workflows/inntak.yaml@${avtrykk(filer["oppsett/workflows/inntak.yaml"])}`]) });
-  const environment = { ...MILJO, integrations: [...MILJO.integrations, integrasjon("ALTINN_APPS", "Altinn/test", klar("read_submissions"))] };
+  const environment = { ...MILJO, integrations: [...MILJO.integrations, integrasjon("ALTINN_APPS", "Altinn/test", klar("read_submissions", "manage_subscriptions", "read_events"))] };
   const alt = { ...ALT(), behov, environment, dekning: dekningen({ steg: [s], org: ORG }), steg: [s] };
   const kjor = (p) => etablert({ ...alt, plan: p });
   const koblingene = (k) => k.deler.find((d) => d.navn === "Koblingene").rader.map((r) => [r.status, r.hva]);
