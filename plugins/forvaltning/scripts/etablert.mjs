@@ -250,7 +250,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   };
   // Et svar fra Neo som ikke er lest: raden sier hvorfor, og hvilket scope klienten mangler.
   const ikkeLest = (svar) => (svar?.feil ? ` (${svar.feil})` : "");
-  const gjorLest = (svar, scope, raden) => (svar?.funksjon ? "Organisasjonen mangler funksjonen Neo nevner: si det til forvalteren" : svar?.scope ? `Gi maskinklienten scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
+  const gjorLest = (svar, scope, raden) => (svar?.funksjon ? "Organisasjonen mangler funksjonen Neo nevner: si det til forvalteren" : svar?.scope ? `Maskinklienten mangler scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo). Gjør det trappa sier i trinn 4 (check-setup.mjs), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
 
   // Repoet mot pluginen: er repoet bak, er oppdateringen det første.
   if (bak) {
@@ -401,7 +401,8 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
         else if (w.status !== "ACTIVE") add(`${hva} er ${w.published ? "slått av" : "et utkast, aldri slått på"}${w.antallFunn ? `, med ${antall(w.antallFunn, "funn", "funn")} i editoren` : ""}${ubundet}`, MANGLER, `${f.ubundet.length ? "Sett opp integrasjonen stegene trenger, koble stegene til den i Neo-UI, og slå" : "Slå"} flyten på med bryteren i lista over flyter i ${miljo}`, nokkel);
         else if (w.notReceiving) add(`${hva} er på, men får ingen hendelser: ${ikkeMottar(w.notReceiving)}`, MANGLER, `Slå på det flyten lytter på i Neo-UI i ${miljo}: ${ikkeMottar(w.notReceiving)}`, nokkel);
         else if (w.hasDraft) add(`${hva} er på, men har endringer i Neo som ikke er publisert`, MANGLER, `Publiser endringene i Neo-UI, eller forkast dem. Ta et snapshot etterpå, og ta det som er endret, inn i ${dir}/`, nokkel);
-        else if (w.antallFunn || liste(planFor.get(f.file)?.funn).length) add(`${hva} er på, men har funn: ${liste(planFor.get(f.file)?.funn).map((x) => x?.melding ?? x?.regel).join("; ") || antall(w.antallFunn, "funn", "funn")}`, MANGLER, `Rett funnene i ${f.file}, og gjennomfør planen på nytt. Editoren i Neo viser hvert funn på steget`, nokkel);
+        // Neo trekker fra det et prøvesvar dekker, og planen gjør ikke det. Tallet fra Neo avgjør når det finnes.
+        else if (w.antallFunn ?? liste(planFor.get(f.file)?.funn).length) add(`${hva} er på, men har funn: ${liste(planFor.get(f.file)?.funn).map((x) => x?.melding ?? x?.regel).join("; ") || antall(w.antallFunn, "funn", "funn")}`, MANGLER, `Rett funnene i ${f.file}, og gjennomfør planen på nytt. Editoren i Neo viser hvert funn på steget`, nokkel);
         else add(`${hva} er på`, OK, null, nokkel);
       }
     }

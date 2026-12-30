@@ -112,9 +112,9 @@ test("oppgavene hos kunden: et ferdig steg uten bevis er gult og neste steg, så
 
 test("alt på plass: neste steg er «Verifiser» i Neo, og et hvelv som ikke kan leses, er ukjent", () => {
   const data = { ...DATA, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc", scopes: ["ks:fiks"] } } }, fiks: { miljo: "test", klient: "fiks" } };
-  const tasks = [task("fiks", "tilgang", { hvem: "Agenten", miljo: { sandkasse: { status: "ferdig", bevis: { dato: "2027-01-02", hvordan: "ui", hva: "rollen gir familierelasjoner" } } } })];
+  const tasks = [task("fiks", "tilgang", { hvem: "Agenten", miljo: { sandkasse: { status: "ferdig", bevis: { dato: "2027-01-02", hvordan: "ui", hva: "rollen gir familierelasjoner", org: "a" } } } })];
   const refs = [{ ...parseRef("ref:integration:KS_FIKS/Fiks"), files: ["a.yaml"] }];
-  const env = { integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] };
+  const env = { organization: { id: "a" }, integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] };
   let r = analyse({ data, refs, environment: env, keyNames: new Set(["fiks--integrasjon-passord", "fiks--svarinn-passord"]), plugins: ["fiks"], systemDirs: ["fiks"], tasks });
   const fiks = r.systems.find((s) => s.system === "fiks");
   assert.equal(fiks.status, "ok");
@@ -282,6 +282,12 @@ test("et bevis gjelder bare organisasjonen i Neo det ble ført i", () => {
   const r = rad(kjorI("k2"), "krr", /^krr\/avtale/);
   assert.deepEqual([r.status, /men beviset gjelder ikke: det ble ført i en annen organisasjon/.test(r.hva), /org: a\/k2 \}/.test(r.neste)], ["bevis", true, true]);
   assert.match(render(kjorI("k2")), /Et bevis føres med org: a\/k2/);
+  // Er organisasjonen ikke lest, er det ukjent om beviset gjelder: aldri grønt, og ikke et steg som må gjøres på nytt.
+  for (const environment of [{ feil: "403" }, { integrations: [], mailboxes: [] }]) {
+    const u = kjor({ systemDirs: ["krr"], plugins: ["krr"], tasks: [steg], environment });
+    assert.deepEqual([groenn({ ...u, merknader: [] }), rad(u, "krr", /^krr\/avtale/).status], [false, "ukjent"]);
+  }
+  assert.equal(rad(kjor({ systemDirs: ["krr"], plugins: ["krr"], tasks: [steg], environment: null }), "krr", /^krr\/avtale/), undefined, "uten Neo holdes beviset ikke mot noe");
 });
 
 test("en ny Fiks-integrasjon hos en kunde: bare kunderepoet endres, med en peker til", () => {
@@ -452,7 +458,7 @@ const ORG = "363086381";
 const ANNEN = "372962917";
 const BRUK = { ...DATA, maskinporten: { miljo: "test", klienter: { fiks: { clientId: "abc", scopes: ["ks:fiks"] } } }, fiks: { miljo: "test", klient: "fiks", integrasjon: "i-1" } };
 const FIKS = [ref("ref:integration:KS_FIKS/Fiks")];
-const bevis = (verdier) => ({ dato: "2027-01-02", hvordan: "ui", hva: "lest av siden", ...(verdier ? { verdier } : {}) });
+const bevis = (verdier) => ({ dato: "2027-01-02", hvordan: "ui", hva: "lest av siden", org: "a", ...(verdier ? { verdier } : {}) });
 
 // En persona som handler for kunden, så klientene har en å logge inn som.
 const PERS = [{ id: "oppsett", data: { identiteter: { samarbeidsportalen: { miljo: "test", innlogging: "testid", "handler-for": ORG } } } }];
@@ -474,7 +480,7 @@ test("et steg står én gang, og bare miljøet som måles, teller: ferdig i prod
 });
 
 test("en verdi i config-fila uten bevis i miljøet er ikke verifisert der, og er neste steg; kundens valg leses ikke tilbake", () => {
-  const kjorMed = (tasks, data = BRUK) => analyse({ data, refs: FIKS, environment: { integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: [], tasks, kundeOrg: ORG, personaer: PERS });
+  const kjorMed = (tasks, data = BRUK) => analyse({ data, refs: FIKS, environment: { organization: { id: "a" }, integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, keyNames: new Set(["fiks--integrasjon-passord"]), plugins: ["fiks", "maskinporten"], systemDirs: [], tasks, kundeOrg: ORG, personaer: PERS });
   const uten = kjorMed([task("fiks", "integrasjon", { hvem: "A", gjor: "agent", miljo: { produksjon: { status: "ferdig", bevis: bevis(["fiks.integrasjon"]) } } })]);
   const r1 = rad(uten, "fiks", /fiks\.integrasjon/);
   assert.deepEqual([r1.hva, r1.status], ["fiks.integrasjon (står uten miljø) er ikke verifisert i sandkasse", "bevis"], "et bevis i produksjonen verifiserer ikke verdien i sandkassen");

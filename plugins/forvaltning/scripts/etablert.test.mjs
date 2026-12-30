@@ -213,7 +213,6 @@ test("planen: tilgangsgrupper som er andre i Neo, og funn i en fil, er ikke grø
   assert.deepEqual([differs.etablert, rad(differs, "Filene", /Tilgangsgruppene/).hva], [false, "Tilgangsgruppene på sakstypen i oppsett/case-types/parkering.yaml er andre i sandkasse (ingen) enn i fila («Parkering»), og en gjennomføring endrer dem ikke"]);
   for (const outcome of ["same", "link"]) assert.equal(med("case-types/parkering.yaml", { accessGroups: { ...g, outcome } }).etablert, true);
   assert.match(rad(med("case-types/parkering.yaml", { kind: "documentTemplate", funn: [{ regel: "x", melding: "Feltet finnes ikke" }] }), "Filene", /funn/).hva, /har 1 funn: Feltet finnes ikke$/);
-  assert.equal(med("workflows/vedtak.yaml", { kind: "workflow", funn: [{ regel: "x", melding: "y" }] }).etablert, false, "en flyt med funn er ikke grønn, også når den er på");
 });
 
 test("det som ikke er lest eller ikke har formen, gjør aldri et bevis grønt", () => {
@@ -229,6 +228,10 @@ test("det som ikke er lest eller ikke har formen, gjør aldri et bevis grønt", 
   assert.equal(stegene(uendret({ steg: [tekst] }))[0].status, "bevis");
   // Neo teller funn i en flyt som er på.
   assert.match(rad(uendret({ flyter: FLYTER.map((f) => ({ ...f, antallFunn: 2 })) }), "Flytene", /vedtak/).hva, /er på, men har funn: 2 funn$/);
+  // Et prøvesvar i sandkassen dekker et funn planen fortsatt har: tallet fra Neo gjelder. Uten tallet gjelder planen.
+  const medFunn = (flyter) => rad(uendret({ flyter, plan: PLAN.map((p) => ({ ...p, funn: [{ melding: "mangler utdata" }] })) }), "Flytene", /send vedtaket/);
+  assert.equal(medFunn(FLYTER).status, "ok");
+  assert.match(medFunn(FLYTER.map(({ antallFunn, ...f }) => f)).hva, /har funn: mangler utdata$/);
   // Organisasjonen mangler funksjonen: et scope hjelper ikke.
   assert.match(rad(uendret({ kartkilder: { feil: "403", scope: false, funksjon: true } }), "Kartkildene", /gatenett/).neste, /mangler funksjonen/);
 });
@@ -311,7 +314,7 @@ test("flytene: på, med versjonen i fila og hendelsene sine; ellers sier raden h
   assert.match(rad(borte, "Flytene", /send vedtaket/).hva, /finnes ikke i sandkasse$/);
   assert.equal(rad(etablert({ ...ALT(), flyter: [...FLYTER, FLYTER[0]] }), "Flytene", /inntak/).status, "mangler", "to flyter med samme navn");
   const scope = etablert({ ...ALT(), flyter: { feil: "GET /api/workflows → 403: mangler scope", scope: true } });
-  assert.deepEqual([rad(scope, "Flytene", /ikke lest/).status, rad(scope, "Flytene", /ikke lest/).neste], [ULEST, "Gi maskinklienten scopet workflow:read («Se» på raden «Saksoppsett og flyter» under API-klienter i Neo), og kjør på nytt"]);
+  assert.deepEqual([rad(scope, "Flytene", /ikke lest/).status, rad(scope, "Flytene", /ikke lest/).neste], [ULEST, "Maskinklienten mangler scopet workflow:read («Se» på raden «Saksoppsett og flyter» under API-klienter i Neo). Gjør det trappa sier i trinn 4 (check-setup.mjs), og kjør på nytt"]);
 });
 
 test("integrasjonene, strømmene og filene: det første som ikke er grønt, er neste steg", () => {
@@ -587,7 +590,7 @@ test("skriptet leser repoet og sandkassen, og gir exit 0 bare når alt er grønt
     // Klienten mangler scopet: raden sier hvilket.
     const uten = await kjor({ api: api("ACTIVE", { veivisere: new NeoApiError("GET", "/api/case-wizards", 403, "mangler scope") }) });
     assert.equal(uten.kode, 1);
-    assert.match(uten.ut, /Gi maskinklienten scopet case_wizard:read \(«Se» på raden «Veivisere» under API-klienter i Neo\)/);
+    assert.match(uten.ut, /Maskinklienten mangler scopet case_wizard:read \(«Se» på raden «Veivisere» under API-klienter i Neo\)/);
 
     // Steget følger raden for veiviseren i stedet for å ha eget bevis.
     skriv("losninger/parkering/krav/forlop.md", krav('    folger: ["veiviser:parkering", "flyt:Varsel"]\n'));

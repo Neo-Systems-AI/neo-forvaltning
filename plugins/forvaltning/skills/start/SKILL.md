@@ -88,7 +88,7 @@ og gå til det laveste røde trinnet. Det som er grønt, gjøres ikke på nytt, 
 | 1 | Verktøyene | `git`, `gh`, `node` (22 eller nyere) eller `az` mangler |
 | 2 | Innloggingene | `gh` er ikke logget inn mot verten der repoets `origin` ligger |
 | 3 | Repoet og pluginene | Repoet, `origin`, `kunde.yaml`, config-fila eller pluginene mangler |
-| 4 | Maskinklienten og nøklene | Hvelvet, adressen til API-et i sandkassen, maskinklienten, `az` i tenanten til hvelvet, nøkkelen til maskinklienten i hvelvet, eller Neo avviser klienten |
+| 4 | Maskinklienten og nøklene | Hvelvet, adressen til API-et i sandkassen, maskinklienten, `az` i tenanten til hvelvet, nøkkelen til maskinklienten i hvelvet, Neo avviser klienten, eller klienten mangler en tilgang |
 | 5 | MCP-koblingen | En MCP-server mangler i `.mcp.json`, når `monitoring` eller `data` er på |
 | 6 | Kildene | Registeret i `felles/kilder/` er tomt: intervjuet er ikke registrert |
 
@@ -304,13 +304,20 @@ er `manage`, og `manage_global` for visningene. Ikke kryss av mer: saker, kontak
 klienten ikke. Avkrysningen «Konfigurasjon» øverst velger alle handlingene på alle konfig-radene, også «Slette»: bruk
 den ikke.
 
+**Mangler klienten en tilgang,** lages en ny klient med alle radene, med stegene over: Neo lar deg velge tilgangene bare når
+klienten lages. Den nye får et eget navn. Hemmeligheten bytter ut den gamle, under det samme navnet, slik
+`/forvaltning:nokler` sier, og klient-ID-en byttes i config-fila. De to hører sammen:
+endringen i config-fila merges med en gang, for til da får alle på `main` beskjed om at hemmeligheten er feil, og skal ikke lage
+en ny på den gamle klienten. Når trappa er grønn, og personen har sagt ja, stenges
+den gamle klienten med «Steng» i lista under «Klienter».
+
 **Neo kjenner ikke klienten i config-fila** når trappa sier «Klienten finnes ikke i sandkasse». Det skjer når
 sandkassen er laget på nytt. Se i lista under «Klienter»: står klienten der med en annen klient-ID, rett ID-en i
 config-fila. Står den ikke der, lag en ny med stegene over.
 
 **Nøklene** legges inn slik `/forvaltning:nokler` sier, også maskinklientens hemmelighet (`neo--sandkasse-klient`,
 med prefikset foran i et delt hvelv). Verdien står aldri i repoet eller i samtalen. Sjekken er trappa: nøklene står i hvelvet, og Neo gir maskinklienten et
-token med scopene. En 403 i snapshotet sier hvilket scope som mangler.
+token med alle tilgangene i tabellen.
 
 ### 5. MCP-koblingen
 

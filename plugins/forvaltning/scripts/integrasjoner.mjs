@@ -261,9 +261,15 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   // Hvert steg med statusen og beviset i miljøet som måles. Et bevis fra en annen organisasjon i Neo gjelder ikke.
   const org = orgen(environment);
   const orgFelt = org ? `, org: ${org}` : "";
-  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo, org ?? undefined) }));
+  // Er Neo ikke spurt (--uten-neo), holdes bevisene ikke mot noen organisasjon. Er Neo spurt uten at svaret sier
+  // organisasjonen, er det ukjent om de gjelder.
+  const orgUlest = environment !== null && !org;
+  const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo, environment === null ? undefined : org) }));
   const bevist = tasks.filter((t) => !t.error).flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map(String) : []));
   const verifisert = (sti) => bevist.some((b) => dekker(b, sti));
+  // Verdiene et bevis fører, når det er ukjent om beviset gjelder organisasjonen.
+  const kanskje = orgUlest ? alleSteg.filter((t) => !t.error).flatMap((t) => iMiljo(t.fields, miljo).bevis?.verdier ?? []).map(String) : [];
+  const lesOrg = environment?.feil ? `Kunne ikke lese sandkassen: ${environment.feil}. Kjør på nytt når Neo svarer` : "Si det til forvalteren: svaret fra GET /api/config/environment mangler organisasjonen";
   const part = (p) => manifester[p] && (erSystem(manifester[p]) || erUtsteder(manifester[p]));
   // Det kunden bruker: typene oppsettet peker på, typene stegene i flytene kaller med, eller det kunderepoet sier
   // (neo.iBruk), og klientene deres med utstederen.
@@ -318,7 +324,8 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       for (const t of mine.filter((x) => x.error)) add(`${t.ref}`, MANGLER, `Rett yaml-blokken i ${t.file}: ${t.error}`);
       const uten = [...new Set(mine.filter((x) => !x.error && x.m.utenMiljo).map((x) => x.file))];
       if (uten.length) add(`${uten.join(", ")} sier ikke hvilket miljø statusen gjelder: den er lest som den står. Flytt status og bevis på hvert steg under miljo.${miljo}, eller under miljøet de gjelder`, INFO);
-      for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && !x.m.bevis)) add(t.m.utgatt ? `${t.ref} er ferdig i ${miljo}, men beviset gjelder ikke: ${t.m.utgatt}` : `${t.ref} er ferdig i ${miljo} uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis under miljo.${miljo}: { dato, hvordan, hva${orgFelt} }`);
+      for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && !x.m.bevis)) if (orgUlest && t.m.utgatt) add(`${t.ref} er ferdig i ${miljo}, men ${t.m.utgatt}`, UKJENT, lesOrg);
+      else add(t.m.utgatt ? `${t.ref} er ferdig i ${miljo}, men beviset gjelder ikke: ${t.m.utgatt}` : `${t.ref} er ferdig i ${miljo} uten bevis`, BEVIS, `Verifiser «${t.title || t.id}» slik oppskriften sier, og før bevis under miljo.${miljo}: { dato, hvordan, hva${orgFelt} }`);
       for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && x.m.bevis?.hvordan === "kan-ikke")) add(`${t.ref} er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${t.m.bevis.hva ?? "beviset sier ikke hvorfor"}`, FORBEHOLD);
       const n = nesteOppgave(mine.filter((x) => !x.error), status);
       if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» i ${miljo} (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
@@ -348,7 +355,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     // kan komme fra et tidligere oppsett eller et annet miljø, og brukes ikke før den er lest tilbake. Kundens valg
     // (miljøet hos systemet, utstederen, navnet på klienten) leses ikke tilbake.
     const register = spec?.utsteder?.klienter ? `${system}.${spec.utsteder.klienter}` : null;
-    const ikkeVerifisert = (sti) => add(`${sti}${iMiljoet(data, sti, miljo) ? "" : " (står uten miljø)"} er ikke verifisert i ${miljo}`, BEVIS, `Les ${sti} tilbake fra systemet slik oppskriften sier, rett den i .claude/neo.config.json om den ikke stemmer, og før stien i beviset på steget (bevis.verdier under miljo.${miljo}). Verdien brukes ikke før den er lest tilbake`);
+    const ikkeVerifisert = (sti) => kanskje.some((b) => dekker(b, sti)) ? add(`${sti}: organisasjonen i Neo er ikke lest, så det er ukjent om beviset gjelder`, UKJENT, lesOrg) : add(`${sti}${iMiljoet(data, sti, miljo) ? "" : " (står uten miljø)"} er ikke verifisert i ${miljo}`, BEVIS, `Les ${sti} tilbake fra systemet slik oppskriften sier, rett den i .claude/neo.config.json om den ikke stemmer, og før stien i beviset på steget (bevis.verdier under miljo.${miljo}). Verdien brukes ikke før den er lest tilbake`);
     for (const r of ikkeIBruk ? [] : alle.filter((x) => !x.nokkel && !x.path.startsWith("neo.") && !valg.has(x.path))) {
       if (r.scopes) add(r.path, MANGLER, r.doc);
       else if (!r.ok || plassholder(r.value)) add(r.path, MANGLER, `Les verdien av i systemet, og skriv den i .claude/neo.config.json${r.klientRad || r.path === register ? "" : `, under ${system}.byEnv.${miljo} når den er ulik i miljøene`}: ${r.doc}`);
