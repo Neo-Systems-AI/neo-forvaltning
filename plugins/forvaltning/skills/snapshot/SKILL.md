@@ -76,3 +76,6 @@ Snapshotet tas av sandkassen. Hva som skiller den fra produksjonen, viser forhå
 
 `ikke-med.md` sier hva, per objekt, for eksempel en flyt som tildeler til et bestemt medlem. Det styres i Neo, og står
 som et steg på kravet det gjelder (`blir: steg`). Når Neo tar det med, kommer det med i neste snapshot av seg selv.
+
+Begynner grunnen med «Bryter reglene for konfig», mangler det ikke støtte i Neo: objektet bryter en regel, og grunnen sier
+hvilken. Agenten retter det i sandkassen med brukerens innlogging, og tar snapshotet på nytt.

@@ -67,4 +67,5 @@ oppslagene i saksbehandlingen henter det som står der.
 
 Verden har et tidspunkt, med endringene siden scenarioene og oversettelsene. Hvert scenario sier forløpet det prøver
 og utfallet kunden venter, og har en rad per lag. Hver verdi har slag, kilde og dekning, og hvert hull har det det stopper og hva
-som kan lukke det. Legg kartet og hullene fram for personen, som avgjør hva som mockes og hva som endres.
+som kan lukke det. Er hullet et sjeldent tilfelle testmiljøet ikke har, foreslå å holde det utenfor testen framfor å bruke tid på
+å bygge det. Legg kartet og hullene fram for personen, som avgjør hva som mockes, hva som endres og hva som holdes utenfor.

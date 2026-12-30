@@ -61,6 +61,9 @@ system, og `innlogging` på identiteten sier hvilken regel som gjelder. Oppskrif
   `handler-for` på identiteten.
 - **Agenten leser hvem siden sier at den er logget inn for,** og holder personen og organisasjonsnummeret mot
   identiteten og `handler-for`. Det er beviset for tilgangen (`ui`), og agenten leser det selv.
+- **I Neo kan innloggingen lande i kundens egen organisasjon i stedet for sandkassen.** Agenten leser hvilken
+  organisasjon siden viser før den endrer noe, og bytter til sandkassen når det er feil. Det gjelder også når siden er
+  lastet på nytt.
 
 ### En verdi personen limer inn
 

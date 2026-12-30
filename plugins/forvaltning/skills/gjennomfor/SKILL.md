@@ -77,7 +77,7 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
 
 ## Det som gjøres utenom
 
-- Det Neo ikke skriver som fil ennå (`ikke-med.md` i snapshotet), og stegene i kravene (`blir: steg`), gjør agenten i
+- Det som ikke er med i filene (`ikke-med.md` i snapshotet), og stegene i kravene (`blir: steg`), gjør agenten i
   sandkassen med brukerens innlogging, og snapshotet etterpå viser at det er gjort. Hva et menneske gjør, står i
   README-en til `solution`, under «Løkka».
 - Den samme kommandoen kan kjøres av en jobb i GitHub etter merge, med maskinklientens hemmelighet som secret.

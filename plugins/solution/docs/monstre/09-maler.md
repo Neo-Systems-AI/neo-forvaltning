@@ -47,8 +47,9 @@ opphav: forslag
 - **Ikke gjør:** Ikke lag et saksfelt eller en saksdatamal for «foreløpig svar sendt», «dato for forhåndsvarsel» eller
   «vedtak sendt». Ikke la saksbehandleren krysse av for at brevet er sendt.
 - **Hvorfor:** Plikten bevises der den skjer: i dokumentet som sendes. Neo registrerer selv når fila ble lagt i saken, og
-  arkivet har journalposten. En betingelse i veiviseren kan telle filene på et dokumentfelt, men ikke på malen eller
-  dokumentstatusen, så dokumenttypen er det som gjør brevet lesbart for veiviseren. «Dokumenttype» finnes i
+  arkivet har journalposten. En betingelse i veiviseren kan telle dokumentene på et dokumentfelt eller på malen de er
+  laget fra, men ikke på dokumentstatusen. Fila som ble sendt, er en egen fil, så dokumenttypen er det som gjør brevet lesbart
+  for veiviseren. «Dokumenttype» finnes i
   grunnoppsettet og i Documaster-løsningen, så det er samme felt som avgjør hva som arkiveres.
 
 ```yaml

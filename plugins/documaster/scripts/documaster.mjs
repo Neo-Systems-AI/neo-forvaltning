@@ -56,7 +56,7 @@ export async function getToken(s, clientSecret, { fetchImpl = fetch } = {}) {
   return { accessToken: res.body.access_token, tokenType: res.body.token_type, expiresIn: res.body.expires_in, scope: res.body.scope ?? s.scope };
 }
 
-// Spørringene. Bare formen `felt = @param`, den produktet bruker; om spørrespråket tar && og || er ikke prøvd her.
+// Spørringene. Bare formen `felt = @param`, den produktet bruker.
 const limitOf = (n, fallback = 10) => {
   const v = n === undefined ? fallback : Number(n);
   if (!Number.isInteger(v) || v < 1 || v > MAX_LIMIT) throw new Usage(`--limit må være et heltall fra 1 til ${MAX_LIMIT}`);
