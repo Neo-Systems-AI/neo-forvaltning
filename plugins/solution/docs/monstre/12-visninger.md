@@ -4,8 +4,8 @@ En lagret visning (`savedView`) er et navngitt utvalg av en liste: filtre, sorte
 oppsettet er den en arbeidskø eller et oppslag i saksoversikten, «Oppgaver» eller «Dokumenter». Den gir ingen tilgang
 og regner ingen summer: lista viser hvilke saker, Innsikt viser hvor mange og hvor mye.
 
-Visningene oppsettet setter opp, er globale. De er ikke filer: de lages i Neo i sandkassen (steg i Neo) og promoteres
-med resten. Private og delte visninger er brukernes egne og hører ikke til oppsettet.
+Visningene oppsettet setter opp, er globale, og er filer i `oppsett/saved-views/`. Nøkkelen er lista og navnet. En
+visning som gjelder en bestemt person eller rolle, og visningene i innboksen og kontaktene, er ikke filer. Private og delte visninger er brukernes egne og hører ikke til oppsettet.
 Visningene av relasjonstabellen står på sakstypen, i [04-relasjoner.md](04-relasjoner.md).
 
 ## Kortversjonen

@@ -13,8 +13,28 @@ export const summary = (plans) =>
     notRemoved: p.notRemoved ?? [],
     deferredSteps: p.deferredSteps ?? false,
     reasons: p.reasons ?? [],
+    funn: (p.funn ?? []).map((f) => f.melding ?? f.regel),
+    geoSources: (p.geoSources ?? []).filter((g) => g.status !== "available").map(({ sourceKey, status }) => ({ sourceKey, status })),
+    accessGroups: p.accessGroups && p.accessGroups.outcome !== "same" ? p.accessGroups : null,
+    takesDefaultFrom: p.takesDefaultFrom ?? null,
     planHash: p.planHash ?? null,
   }));
+
+// Det planen sier om fila utover endringene i den: det som mangler i sandkassen, og det gjennomføringen gjør i tillegg.
+// Det gjelder også en uendret fil.
+const KILDE = { missing: "finnes ikke i sandkassen", disabled: "er slått av i sandkassen", computed: "regnes ut av flyten, så bare kjøringen kan svare" };
+const navn = (l) => (l ?? []).map((x) => `«${x}»`).join(", ") || "ingen";
+export function merknader(p) {
+  const g = p.accessGroups;
+  return [
+    ...p.funn.map((f) => `Funn: ${f}`),
+    ...p.geoSources.map((k) => `Kartkilden \`${k.sourceKey}\` ${KILDE[k.status] ?? `har statusen ${k.status}`}.`),
+    ...(g?.outcome === "differs" ? [`Tilgangsgruppene på sakstypen er ${navn(g.current)} i sandkassen og ${navn(g.wanted)} i fila. Gjennomføringen endrer dem ikke.`] : []),
+    ...(g?.outcome === "link" && g.missing?.length ? [`Tilgangsgruppene ${navn(g.missing)} finnes ikke, og lages tomme. Gruppene i sandkassen er ${navn(g.organizationGroups)}.`] : []),
+    ...(p.takesDefaultFrom ? [`Visningen blir standard for lista, i stedet for «${p.takesDefaultFrom}».`] : []),
+    ...(p.deferredSteps ? ["Fila skrives på nytt etter sakstypene: noe i den venter på en sakstype som kobler den."] : []),
+  ];
+}
 
 const show = (v) => {
   const s = v === undefined ? "–" : JSON.stringify(v);
@@ -47,8 +67,13 @@ export function markdown({ plans, notInFiles }) {
         out.push("");
       }
       if (p.notRemoved.length) out.push(`Fjernet i fila, men blir stående i Neo: ${p.notRemoved.join(", ")}.`, "");
-      if (p.deferredSteps) out.push("Stegene i settet skrives først når en sakstype kobler det: fila skrives på nytt etter sakstypene.", "");
     }
+  }
+  const sagt = s.filter((p) => p.action !== "rejected" && merknader(p).length);
+  if (sagt.length) {
+    out.push("## Det planen sier i tillegg", "");
+    for (const p of sagt) for (const m of merknader(p)) out.push(`- \`${p.path}\`: ${m}`);
+    out.push("");
   }
   if (notInFiles) {
     const objects = notInFiles.objects ?? [];

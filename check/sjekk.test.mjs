@@ -163,6 +163,12 @@ test("konfigfilene i oppsett/ og snapshots/ er Neos filer: den gamle JSON-formen
   rmSync(root, { recursive: true });
 });
 
+test("de nyere filtypene fra Neo godtas i oppsett/ og snapshots/", () => {
+  const typer = { "notification-policy/varslingsoppsett": "notificationPolicy", "case-number-pattern/saksnummer": "caseNumberPattern", "saved-views/case--mine": "savedView", "insight-reports/antall": "insightReport", "insight-dashboards/leder": "insightDashboard", "forms/utfall": "form", "streams/innsendt": "stream" };
+  const filer = Object.fromEntries(Object.entries(typer).flatMap(([sti, kind]) => ["oppsett", "snapshots/sandkasse"].map((m) => [`${m}/${sti}.yaml`, `apiVersion: neo-config/v1\nkind: ${kind}\nspec:\n  name: X\n`])));
+  assert.deepEqual(check(repo({ ...GOOD(), ...filer })).filter((f) => f.level === "fail"), []);
+});
+
 test("en konfigfil i oppsett/ uten krav bak seg er gul", () => {
   const root = repo({ ...GOOD(), "oppsett/workflows/varsel.yaml": "apiVersion: neo-config/v1\nkind: workflow\nspec:\n  name: Varsel\n" });
   assert.deepEqual(msgs(check(root), "brukt", "warn"), ["oppsett/workflows/varsel.yaml: Ingen krav har denne fila som blir. En fil uten krav bak seg lages ikke"]);
@@ -584,19 +590,24 @@ test("oppgavene hos kunden: hvem som gjør steget, og en ferdig oppgave har bevi
 
 test("kravene: et steg har statusen og beviset per miljø, beviset sier hva det dekker, og et steg kan følge en rad", () => {
   const steg = (miljo) => krav("frist", `blir:\n  - fil: oppsett/case-types/parkering.yaml\n  - steg: Veiviseren publiseres i sandkassen\n    hvorfor: Gjennomføringen skriver utkastet\n${miljo}`);
-  const dekker = '["veiviser:parkering@0123456789ab", "kartkilde:soner", "evne:BREV_UT/Brev test/send_brev"]';
-  const god = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg(`    folger: ["flyt:Parkering – inntak", "strom:Innsendt", "veiviser:parkering"]\n    miljo:\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: "Veiviseren står som publisert", dekker: ${dekker} }\n      produksjon: { status: gjelder-ikke, hvorfor: Promoteres fra sandkassen }\n`) });
+  const dekker = '["kartkilder:oppsett/workflows/inntak.yaml@0123456789ab"]';
+  const god = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg(`    folger: ["flyt:Parkering – inntak", "strom:Innsendt", "veiviser:parkering"]\n    miljo:\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: "Veiviseren står som publisert", org: org-1/kloning-1, dekker: ${dekker} }\n      produksjon: { status: gjelder-ikke, hvorfor: Promoteres fra sandkassen }\n`) });
   assert.deepEqual(check(god), []);
-  assert.deepEqual(kravSteg(god).map((s) => [s.krav, s.sted, s.felles, s.steg, s.fields.folger.length, iMiljo(s.fields, "sandkasse").status, iMiljo(s.fields, "sandkasse").bevis.dekker.length]), [["frist", "parkering", false, "Veiviseren publiseres i sandkassen", 3, "ferdig", 3]]);
+  assert.deepEqual(kravSteg(god).map((s) => [s.krav, s.sted, s.felles, s.steg, s.fields.folger.length, iMiljo(s.fields, "sandkasse").status, iMiljo(s.fields, "sandkasse").bevis.dekker.length]), [["frist", "parkering", false, "Veiviseren publiseres i sandkassen", 3, "ferdig", 1]]);
+  // Med organisasjonen det måles mot, gjelder beviset bare i den.
+  const [{ fields }] = kravSteg(god);
+  assert.ok(iMiljo(fields, "sandkasse", "org-1/kloning-1").bevis);
+  assert.deepEqual([iMiljo(fields, "sandkasse", "org-1/kloning-2").bevis, iMiljo(fields, "sandkasse", "org-1/kloning-2").status], [undefined, "ferdig"]);
   rmSync(god, { recursive: true });
 
-  const feil = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg('    status: ferdig\n    folger: ["veiviser:parkering@0123456789ab"]\n    miljo:\n      test: { status: ferdig }\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: x, dekker: ["veiviser:parkering", "kartkilde:soner@0123456789ab", "flyt:Inntak"] }\n') });
+  const feil = repo({ ...GOOD(), "losninger/parkering/krav/forlop.md": steg('    status: ferdig\n    folger: ["veiviser:parkering@0123456789ab"]\n    miljo:\n      test: { status: ferdig }\n      sandkasse:\n        status: ferdig\n        bevis: { dato: 2025-01-15, hvordan: ui, hva: x, org: "a/b/c", dekker: ["kartkilder:a.yaml", "veiviser:parkering", "flyt:Inntak"] }\n') });
   const f = check(feil);
   assert.deepEqual(msgs(f, "krav", "fail"), [
     "losninger/parkering/krav/forlop.md: frist: blir.steg har bare steg, hvorfor, miljo og folger. Ta bort de andre feltene",
-    "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.sandkasse: bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik etablert.mjs i pluginen forvaltning viser dem (kartkilde:<navn>, kartkilder:<navn>, evne:<navn>, veiviser:<navn>). kartkilder og veiviser gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret. Rett \"veiviser:parkering\", \"kartkilde:soner@0123456789ab\", \"flyt:Inntak\"",
+    "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.sandkasse: bevis.dekker er en liste over nøklene beviset dekker: det som ikke kan måles, skrevet nøyaktig slik etablert.mjs i pluginen forvaltning viser dem (kartkilder:<fil>@<fingeravtrykket>). Fingeravtrykket er tolv tegn, og gjør at beviset ikke gjelder etter at fila er endret. Det skriptet måler selv (integrasjon, strom, flyt, kartkilde, evne, veiviser), trenger ikke et bevis: ta det bort. Rett \"kartkilder:a.yaml\", \"veiviser:parkering\", \"flyt:Inntak\"",
+    "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.sandkasse: bevis.org er organisasjonen i Neo beviset ble ført i, slik etablert.mjs i pluginen forvaltning skriver den: id-en, og for en sandkasse kloningen den er laget av (<id>/<kloning>)",
     "losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen»: test er ikke et miljø i Neo (sandkasse, produksjon). Rett navnet under miljo",
-    "losninger/parkering/krav/forlop.md: frist: blir.steg.folger er en liste over radene i etablert.mjs steget følger, med nøkkelen raden har (integrasjon:<navn>, strom:<navn>, flyt:<navn>, kartkilde:<navn>, kartkilder:<navn>, evne:<navn>, veiviser:<navn>), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis",
+    "losninger/parkering/krav/forlop.md: frist: blir.steg.folger er en liste over radene i etablert.mjs steget følger, med nøkkelen raden har (integrasjon:<navn>, strom:<navn>, flyt:<navn>, kartkilde:<navn>, evne:<navn>, veiviser:<navn>, kartkilder:<navn>), uten fingeravtrykk. Steget har da statusen til radene, og trenger ikke eget bevis",
   ]);
   assert.deepEqual(msgs(f, "krav", "warn"), ["losninger/parkering/krav/forlop.md: frist: blir.steg «Veiviseren publiseres i sandkassen», miljo.test: ferdig uten bevis. Verifiser steget i Neo: les at det er gjort, og før bevis: { dato, hvordan, hva }"]);
   rmSync(feil, { recursive: true });

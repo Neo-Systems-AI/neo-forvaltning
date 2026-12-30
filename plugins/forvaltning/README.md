@@ -45,10 +45,8 @@ Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
   Den lister også de åpne PR-ene som endrer `oppsett/`, så versjonen velges før planen.
 - `etablert.mjs` sier om sandkassen er etablert: alt repoet sier den skal ha (integrasjonene, strømmene, filene,
   koblingene, kartkildene, evnene, flytene, veiviserne og stegene på kravene), holdt mot sandkassen, med ett neste steg.
-  Definisjonen står i «Etablert» i `docs/oppsettet.md`. Det maskinklienten ikke kan lese, står som «kan ikke leses» til
-  et bevis dekker det. Bare lesing; exit 0 bare når alt er grønt.
-- `nullstill-bevis.mjs` setter stegene for miljøet tilbake til `ikke-startet` uten bevis, i `hos-kunden.md` og på
-  kravene, når sandkassen er laget på nytt. Viser bare hva den vil gjøre til den får `--skriv`.
+  Definisjonen står i «Etablert» i `docs/oppsettet.md`. Svarene kommer fra Neo, og et bevis gjelder bare organisasjonen
+  det ble ført i. Bare lesing; exit 0 bare når alt er grønt.
 - `hvem.mjs` spør `gh` om brukeren på verten der repoets `origin` ligger, og holder den mot forvalteren og
   løsningseieren (`losningseier`) i `kunde.yaml`. Bare lesing.
 - `nokler.mjs` viser nøklene pluginene som er på, trenger, og om de står i hvelvet (`sjekk`), og legger inn det som

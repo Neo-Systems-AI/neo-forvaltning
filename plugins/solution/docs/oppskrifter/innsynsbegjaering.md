@@ -53,7 +53,7 @@ klage.
    «Frister».
    Regler: `../monstre/06-oppgaver.md#oppgave-milepael`, `../monstre/06-oppgaver.md#oppgave-frist`,
    `../monstre/06-oppgaver.md#oppgave-ansvarlig-tom`, `../monstre/06-oppgaver.md#frist-varsles-av-neo`
-   Blir: `oppsett/task-template-sets/`, og steg i Neo: sett varslingsoppsettet «Frister»
+   Blir: `oppsett/task-template-sets/` og `oppsett/notification-policy/`
 5. **Lag saksdatamalen for vurderingen**, med en rad per dokument: innsyn, delvis innsyn eller unntak, hjemmelen, og om
    merinnsyn er vurdert.
    Regler: `../monstre/05-felt-og-saksdata.md#vurdering-i-saksdata`, `../monstre/05-felt-og-saksdata.md#flere-rader-er-saksdata`,

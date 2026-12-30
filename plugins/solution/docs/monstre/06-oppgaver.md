@@ -280,7 +280,7 @@ opphav: skrevet
 ```
 
 - **Gjør:** Gi oppgaven eller milepælen fristen og en ansvarlig. Sett i varslingsoppsettet for kategorien «Frister» hvor
-  mange virkedager før fristen Neo skal varsle (steg i Neo, én gang for organisasjonen).
+  mange virkedager før fristen Neo skal varsle (`oppsett/notification-policy/`, én fil for organisasjonen).
 - **Ikke gjør:** Ikke bygg en flyt med «Vent» bare for å varsle om en frist. Ikke la en oppgave med frist stå uten
   ansvarlig.
 - **Hvorfor:** Neo går over de åpne oppgavene hver morgen og varsler den ansvarlige i appen og på e-post når fristen

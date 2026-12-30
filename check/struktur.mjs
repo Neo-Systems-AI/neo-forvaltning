@@ -290,12 +290,19 @@ export function tasks(root) {
 // `status` eller `bevis` rett på steget, uten miljø: den leses som den står, for miljøet det spørres om, og `utenMiljo`
 // sier at steget ikke sier hvilket miljø det gjelder.
 const gammelForm = (fields) => fields?.miljo === undefined && (fields?.status !== undefined || fields?.bevis !== undefined);
-export function iMiljo(fields, env) {
-  if (!gammelForm(fields)) {
-    const m = isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
-    return { status: m.status ?? "ikke-startet", ...(m.bevis != null ? { bevis: m.bevis } : {}), ...(text(m.hvorfor) ? { hvorfor: m.hvorfor } : {}) };
-  }
-  return { status: fields?.status, ...(fields?.bevis != null ? { bevis: fields.bevis } : {}), utenMiljo: true };
+//
+// Med `org`, organisasjonen i Neo det måles mot, gjelder et bevis bare når det ble ført i den (`bevis.org`). Ellers er
+// steget uten bevis, og `utgatt` sier hvorfor.
+export function iMiljo(fields, env, org = null) {
+  const gammel = gammelForm(fields);
+  const m = gammel ? fields : isMap(fields?.miljo?.[env]) ? fields.miljo[env] : {};
+  const utgatt = org && isMap(m.bevis) && m.bevis.org !== org ? (m.bevis.org == null ? "det sier ikke hvilken organisasjon i Neo det ble ført i (org)" : "det ble ført i en annen organisasjon i Neo, eller før sandkassen ble laget på nytt") : null;
+  return {
+    status: gammel ? m.status : (m.status ?? "ikke-startet"),
+    ...(m.bevis != null && !utgatt ? { bevis: m.bevis } : {}),
+    ...(utgatt ? { utgatt } : {}),
+    ...(gammel ? { utenMiljo: true } : text(m.hvorfor) ? { hvorfor: m.hvorfor } : {}),
+  };
 }
 // Et steg som er ferdig i miljøet, eller som ikke gjelder der, holder ikke noe annet tilbake.
 export const unnagjort = (status) => status === "ferdig" || status === GJELDER_IKKE;
@@ -363,14 +370,13 @@ export function checkIntegrasjoner(root, envs = []) {
 // Beviset på en oppgave hos kunden: når den ble verifisert, hvordan, og hva som ble sjekket. En oppgave står ikke som
 // ferdig uten det; et steg som ikke kan verifiseres, sier det med hvordan: kan-ikke.
 // Nøklene etablert.mjs i pluginen forvaltning gir radene sine: `<slag>:<navn>`. `malt` er det skriptet måler selv,
-// `ulest` det maskinklienten ikke kan lese i Neo, der et bevis står inn (`dekker`). `avtrykk` er dem som gjelder en
-// fil: nøkkelen i beviset slutter med fingeravtrykket av fila, så beviset ikke gjelder etter at fila er endret.
-export const RADER = { malt: ["integrasjon", "strom", "flyt"], ulest: ["kartkilde", "kartkilder", "evne", "veiviser"], avtrykk: ["kartkilder", "veiviser"] };
+// `ulest` det som ikke kan måles, der et bevis står inn (`dekker`): kartkildene en flyt regner ut mens den kjører.
+// Nøkkelen i beviset slutter med fingeravtrykket av fila, så beviset ikke gjelder etter at fila er endret.
+export const RADER = { malt: ["integrasjon", "strom", "flyt", "kartkilde", "evne", "veiviser"], ulest: ["kartkilder"] };
 const AVTRYKK = /@[0-9a-f]{12}$/;
 const slaget = (v) => (typeof v === "string" ? /^([a-z]+):\S/.exec(v)?.[1] : undefined);
-// En nøkkel et bevis dekker: et av slagene maskinklienten ikke kan lese, med fingeravtrykket der nøkkelen gjelder en
-// fil.
-export const dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v) === RADER.avtrykk.includes(slaget(v));
+// En nøkkel et bevis dekker: et av slagene som ikke kan måles, med fingeravtrykket av fila.
+export const dekkerNokkel = (v) => RADER.ulest.includes(slaget(v)) && AVTRYKK.test(v);
 // En nøkkel et steg kan følge: en rad etablert.mjs har, uten fingeravtrykk.
 export const folgerNokkel = (v) => [...RADER.malt, ...RADER.ulest].includes(slaget(v)) && !AVTRYKK.test(v);
 const VERIFISER = "Verifiser steget slik oppskriften sier";
@@ -386,9 +392,10 @@ export function checkBevis(bevis, status, { verifiser = VERIFISER } = {}) {
   if (!BEVIS_HVORDAN.includes(bevis.hvordan)) out.push({ text: `bevis.hvordan må være ${BEVIS_HVORDAN.join(", ")}` });
   if (!text(bevis.hva)) out.push({ text: "bevis.hva mangler: hva som ble sjekket, og svaret. Med hvordan: kan-ikke, hvorfor det ikke kan verifiseres" });
   if (bevis.verdier !== undefined && (!Array.isArray(bevis.verdier) || bevis.verdier.some((v) => !text(v)))) out.push({ text: "bevis.verdier er en liste over stiene i config-fila som ble lest tilbake fra systemet i dette steget, for eksempel [fiks.integrasjon]" });
+  if (bevis.org !== undefined && !(typeof bevis.org === "string" && /^[^\s/]+(\/[^\s/]+)?$/.test(bevis.org))) out.push({ text: "bevis.org er organisasjonen i Neo beviset ble ført i, slik etablert.mjs i pluginen forvaltning skriver den: id-en, og for en sandkasse kloningen den er laget av (<id>/<kloning>)" });
   if (bevis.dekker !== undefined) {
     const feil = !Array.isArray(bevis.dekker) || !bevis.dekker.length ? [null] : bevis.dekker.filter((v) => !dekkerNokkel(v));
-    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det maskinklienten ikke kan lese i Neo, skrevet nøyaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<navn>`).join(", ")}). ${RADER.avtrykk.join(" og ")} gjelder en fil, og har fingeravtrykket av fila til slutt (@ og tolv tegn), så beviset ikke gjelder etter at fila er endret${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
+    if (feil.length) out.push({ text: `bevis.dekker er en liste over nøklene beviset dekker: det som ikke kan måles, skrevet nøyaktig slik etablert.mjs i pluginen forvaltning viser dem (${RADER.ulest.map((n) => `${n}:<fil>@<fingeravtrykket>`).join(", ")}). Fingeravtrykket er tolv tegn, og gjør at beviset ikke gjelder etter at fila er endret. Det skriptet måler selv (${RADER.malt.join(", ")}), trenger ikke et bevis: ta det bort${feil[0] === null ? "" : `. Rett ${feil.map((v) => JSON.stringify(v)).join(", ")}`}` });
   }
   return out;
 }

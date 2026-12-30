@@ -279,21 +279,30 @@ hemmeligheten slik `hvelvet.md` sier:
 Skjemaet viser scopene med norske navn: én rad per ressurs, med en avkrysning per handling. Det tekniske navnet er
 `<ressurs>:<handling>`, og står i id-en til avkrysningen (`machine-client-scope-workflow:read`).
 
-| Raden i skjemaet | Scope | Det som står i konfig-fila |
-|---|---|---|
-| Saksoppsett og flyter | `workflow` | sakstypene, statusene og statussettene, oppgavemal-settene, flytene og innboks-taggene |
-| Saksfelt | `custom_field` | feltene |
-| Maler | `template` | malene |
-| Instruksjoner | `instruction` | behandlingsreglene |
-| Saksdatainstrukser | `case_run_instruction` | saksdatainstruksene og relasjonsinstruksene |
-| Saksdatamaler | `case_data_template` | saksdatamalene |
-| Veivisere | `case_wizard` | veiviserne |
-| Relasjonsvisninger | `relation_view` | relasjonsvisningene |
-| Hendelsestyper | `flow_event_type` | hendelsestypene |
+| Raden i skjemaet | Scope | Handlingene | Det klienten trenger det til |
+|---|---|---|---|
+| Saksoppsett og flyter | `workflow` | Se, Opprette, Endre | sakstypene, statusene og statussettene, oppgavemal-settene, flytene og innboks-taggene |
+| Saksfelt | `custom_field` | Se, Opprette, Endre | feltene |
+| Maler | `template` | Se, Opprette, Endre | malene |
+| Instruksjoner | `instruction` | Se, Opprette, Endre | behandlingsreglene |
+| Saksdatainstrukser | `case_run_instruction` | Se, Opprette, Endre | saksdatainstruksene og relasjonsinstruksene |
+| Saksdatamaler | `case_data_template` | Se, Opprette, Endre | saksdatamalene |
+| Veivisere | `case_wizard` | Se, Opprette, Endre | veiviserne, og om de er publisert |
+| Relasjonsvisninger | `relation_view` | Se, Opprette, Endre | relasjonsvisningene |
+| Hendelsestyper | `flow_event_type` | Se, Opprette, Endre | hendelsestypene |
+| Skjemaer | `form` | Se, Opprette, Endre | skjemaene |
+| Dataflyt | `stream` | Se, Forvalte | strømmene, og om de er på |
+| Varslingsoppsett | `notification_policy` | Se, Forvalte | varslingsoppsettet |
+| Saksnummer | `case_number_pattern` | Se, Forvalte | mønsteret for saksnummeret |
+| Felles visninger | `saved_view` | Se, Forvalte | de lagrede visningene som er felles |
+| Rapporter | `report` | Se, Opprette, Endre | rapportene i Innsikt |
+| Dashbord | `dashboard` | Se, Opprette, Endre | dashbordene i Innsikt |
+| Kartkilder | `geo_source` | Se | om kildene flytene slår opp i, er på |
 
-«Se» (`read`), «Opprette» (`create`) og «Endre» (`update`) på hver rad, og ikke mer: saker, kontakter, innboksen og
-kjøringene trenger den ikke. Avkrysningen «Konfigurasjon» øverst velger alle handlingene på alle konfig-radene, også
-«Slette»: bruk den ikke.
+Eksporten leser alle typene samlet: mangler «Se» på én av dem Neo skriver som fil, svarer hele snapshotet 403. «Forvalte»
+er `manage`, og `manage_global` for visningene. Ikke kryss av mer: saker, kontakter, innboksen og kjøringene trenger
+klienten ikke. Avkrysningen «Konfigurasjon» øverst velger alle handlingene på alle konfig-radene, også «Slette»: bruk
+den ikke.
 
 **Neo kjenner ikke klienten i config-fila** når trappa sier «Klienten finnes ikke i sandkasse». Det skjer når
 sandkassen er laget på nytt. Se i lista under «Klienter»: står klienten der med en annen klient-ID, rett ID-en i
@@ -407,21 +416,9 @@ uten filer i `oppsett/`. Veien personen valgte, starter så på sin egen grein f
 Si det rett ut: repoet har løsningen, sandkassen har den ikke, og den bygges opp igjen fra repoet. Ingen research og
 intet veivalg.
 
-**Først bevisene.** Et bevis sier hva som ble lest i sandkassen da steget ble verifisert. Er sandkassen laget på nytt,
-er det lest i en sandkasse som ikke finnes lenger, og steget ville stått som ferdig uten at noe er på plass. Skriptet
-viser stegene som har status eller bevis for sandkassen, i `hos-kunden.md` og på kravene:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/nullstill-bevis.mjs"
-```
-
-- **Lister det ingenting,** er det ingenting å gjøre.
-- **Er sandkassen laget på nytt,** nullstill bevisene før noe bygges, med `--skriv`. Hvert steg står da som
-  `ikke-startet` uten bevis, og verifiseres på nytt i den nye sandkassen. Det som er gjort i kundens egne systemer,
-  står der fortsatt: det gjøres ikke om igjen, det leses på nytt. Et steg med `gjelder-ikke` står. Ta endringen med i
-  PR-en.
-- **Er oppsettet aldri gjennomført i denne sandkassen,** er bevisene lest i den, og står. Tilstanden skiller ikke de
-  to. Vet du ikke hvilken som gjelder, spør personen om sandkassen er laget på nytt siden bevisene ble ført.
+**Bevisene fra den gamle sandkassen gjelder ikke lenger,** og ingen trenger å ta dem bort. Skriptene holder hvert bevis
+mot organisasjonen i Neo, og viser et steg med et gammelt bevis som ferdig, med «beviset gjelder ikke». Det som er gjort
+i kundens egne systemer, står der fortsatt: les det på nytt, og før et nytt bevis.
 
 Rekkefølgen videre er den `tilstand.mjs` skriver ut:
 
@@ -458,13 +455,11 @@ i «Etablert» i `oppsettet.md`. Skriptet regner ut hva sandkassen trenger av de
 det som mangler, med ett neste steg øverst. Bare lesing. Exit 0 bare når alt er grønt.
 
 1. **Ta neste steg,** og kjør skriptet igjen. Fortsett til det er grønt, uten å spørre om lov for det du kan gjøre
-   selv: integrasjonene (`/forvaltning:integrasjoner`), planen og gjennomføringen, strømmen i Neo-UI, flytene som slås
-   på, og veiviseren som publiseres.
+   selv: integrasjonene (`/forvaltning:integrasjoner`), planen og gjennomføringen, strømmene og flytene som slås på, og veiviseren som publiseres.
 2. **Stopp bare for det et menneske må gjøre:** en ekte identitet, en hemmelighet, eller et valg som er kundens. Gi
    steget ferdig forberedt, og fortsett imens med det som ikke venter på det.
-3. **◻️ kan ikke leses med maskinklienten:** les det i Neo-UI med personens innlogging, rett det som mangler, og før
-   beviset på steget det hører til, med `dekker`. Skriptet skriver ut verdien under raden: før den nøyaktig slik.
-   Formen står i «Etablert» i `oppsettet.md`.
+3. **◻️ sier hva som mangler:** et scope på maskinklienten, eller kartkilder flyten regner ut mens den kjører. Dem finner
+   du selv, og fører beviset med verdiene skriptet skriver ut under raden. Formen står i «Etablert» i `oppsettet.md`.
 4. **Et steg på et krav uten bevis er ikke ferdig.** Er steget det samme som en rad skriptet måler, følger det raden
    (`folger` på steget). Ellers: verifiser det, og før status og bevis under miljøet på steget. Et steg som ikke er et
    steg i sandkassen, får `gjelder-ikke` med `hvorfor`.

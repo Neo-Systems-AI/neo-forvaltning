@@ -153,11 +153,11 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
    secret fyller personen, da den lages hos utstederen.
 2. Med Entra ID som utsteder: velger «Bruk samme app-registrering» for innloggingen, og legger redirect-adressen inn på
    appen i Entra.
-3. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
+3. Trykker «Test tjenestekonto» på integrasjonen. Neo lagrer utfallet, og `etablert.mjs` i `forvaltning` leser det.
 
 ## Slik prøves det
 
-Ferdig når «Verifiser» i Neo henter token og leser arkivdelene, og en saksbehandler kan logge inn mot Documaster fra Neo.
+Ferdig når «Test tjenestekonto» i Neo henter token og leser arkivdelene, og en saksbehandler kan logge inn mot Documaster fra Neo.
 Svarer `/documaster:api arkivdeler` mens Neo er rød, er feilen i Neo: før den som et funn til forvalteren.
 
 ## Neste steg: løsningen som arkiverer

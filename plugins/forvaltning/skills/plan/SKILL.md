@@ -62,7 +62,9 @@ endringene, `unchanged`, eller `rejected` med grunnene. Rett fila til den ikke e
 - **Blir stående i Neo:** det fila har fjernet, men som Neo ikke fjerner (statuser, felt og koblinger på en
   sakstype). Det er alltid et spørsmål til kunden: skal det fjernes? Etter et ja fjerner agenten det i sandkassen
   med brukerens innlogging, og tar snapshot etterpå.
-- **Skrives etter sakstypene:** et nytt oppgavemal-sett med steg som venter på en sakstype som kobler det.
+- **Det planen sier i tillegg,** også for en uendret fil: funn i en mal eller en flyt, kartkilder som ikke finnes eller er
+  slått av, tilgangsgrupper som er andre i Neo eller lages tomme, en visning som overtar som standard, og en fil som
+  skrives på nytt etter sakstypene. Les det før gjennomføringen: en tilgangsgruppe som lages tom, kan være en skrivefeil.
 - **Ikke styrt fra repoet:** det som finnes i sandkassen uten en fil her. Gjennomføringen rører det ikke.
 
 En grønn plan sier at Neo kan skrive filene, ikke at alt er koblet. Neo kan merke et steg eller en mal som «trenger

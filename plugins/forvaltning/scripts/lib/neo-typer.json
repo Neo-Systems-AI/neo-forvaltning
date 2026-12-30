@@ -1,17 +1,18 @@
 {
   "om": "Det Neo har, kopiert fra Neo: typene per slag, rollene og autentiseringen en klient kan ha, og utstederne Neo fører klientene under. scripts/check.mjs holder manifestene (plugins/<plugin>/neo-plugin.json) mot lista: hver type og hver utsteder har en plugin, står som bevisst udekket med en grunn, eller er ikke en kobling til et system. Stegene: hvilken integrasjonstype et steg i en flyt kaller med, og hvilke steg som slår opp i en kartkilde. scripts/check.mjs holder stegene en evne i et manifest nevner, mot lista, og etablert.mjs i forvaltning leser kopien i plugins/forvaltning/scripts/lib/ (node scripts/sync-shared.mjs).",
   "kilde": "Neo, greina development. Typene: enumene AppName, EmailProvider og SsoProviderKind i packages/db/prisma/schema.prisma; provisjoneringen har ingen enum, Neo har én protokoll, SCIM 2.0. Klientene: IntegrationClientAuth i samme fil, og rollene service, user og supplementary i klientene en integrasjon lagrer (packages/api-core/src/integrations). Utstederne: første ledd i IntegrationClient.issuer, slik funksjonene som lager den skriver det (maskinportenIssuer, entraIssuer, documasterIssuer, ksFiksIssuer, svarInnIssuer og esigneringIssuer i packages/utils/src, og «google» i kommentaren på feltet i schema.prisma). Stegene: NODE_CONNECTOR i packages/db/src/services/node-connector.ts (stegtypen slik den står i data.type i fila, og typen integrasjon steget krever), og geoKildeFelter i packages/workflow-engine/src/node-inputs/kart.ts (feltet i inputs som bærer nøkkelen til kartkilden, sourceKey, for stegene som slår opp i én kilde).",
-  "lest": "2026-12-28",
+  "lest": "2026-12-30",
   "oppdateres": "Når Neo får en ny type, en ny utsteder eller en ny måte en klient logger inn på: legg den inn her, i samme rekkefølge som i Neo. scripts/check.mjs er rød til typen eller utstederen har en plugin eller står under udekket. Se «Et nytt system, en ny utsteder, en ny type» i README.md. Når Neo får et nytt steg som kaller med en integrasjon, eller som slår opp i en kartkilde: legg det inn under steg, og kjør node scripts/sync-shared.mjs.",
   "slag": {
     "integrasjoner": {
       "neo": "AppName",
-      "typer": ["SALESFORCE", "DOCUMASTER", "PUBLIC_360", "MICROSOFT", "GOOGLE", "ALTINN", "ALTINN_APPS", "KS_FIKS", "KRR", "SVARINN", "ESIGNERING"],
+      "typer": ["SALESFORCE", "DOCUMASTER", "PUBLIC_360", "MICROSOFT", "GOOGLE", "ALTINN", "ALTINN_APPS", "KS_FIKS", "KRR", "SVARINN", "ESIGNERING", "HTTP_CONNECTION"],
       "udekket": {
         "SALESFORCE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
         "PUBLIC_360": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
         "GOOGLE": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
-        "ALTINN": "Mock i Neo; dekkes når adapteren er bygget (neo R-INT-2)."
+        "ALTINN": "Mock i Neo; dekkes når adapteren er bygget (neo R-INT-2).",
+        "HTTP_CONNECTION": "Kundens egen adresse med innlogging for HTTP-steget, uten en fast ekstern part. Ingen kunde bruker den ennå; dekkes når en kunde trenger den."
       }
     },
     "postbokser": {
@@ -42,9 +43,10 @@
   },
   "utstedere": {
     "neo": "IntegrationClient.issuer, første ledd",
-    "typer": ["maskinporten", "entra", "documaster-idp", "google", "ks-fiks", "svarinn", "esignering"],
+    "typer": ["maskinporten", "entra", "documaster-idp", "google", "ks-fiks", "svarinn", "esignering", "http-connection"],
     "udekket": {
-      "google": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den."
+      "google": "Ingen kunde bruker den ennå; dekkes når en kunde trenger den.",
+      "http-connection": "Klienten hører til HTTP-tilkoblingen (HTTP_CONNECTION), som er udekket."
     },
     "utenfor": {
       "esignering": "Klienten er kundens virksomhetssertifikat. Neo fører den under esignering:<miljø>, men sertifikatet er utstedt av en utsteder av virksomhetssertifikater, som er utenfor modellen (utstederUtenfor i manifestet)."
@@ -84,7 +86,8 @@
       "DocumasterHentDokument": "DOCUMASTER",
       "DocumasterHentFilinnhold": "DOCUMASTER",
       "OppslagKrr": "KRR",
-      "OppslagFolkeregister": "KS_FIKS"
+      "OppslagFolkeregister": "KS_FIKS",
+      "HttpRequest": "HTTP_CONNECTION"
     },
     "kartkilde": {
       "GeoSokKartlag": "sourceId",

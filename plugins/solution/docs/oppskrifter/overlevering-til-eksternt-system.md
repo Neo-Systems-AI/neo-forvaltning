@@ -57,7 +57,7 @@ hvert eksternt system (webhook eller egen flyt) og Innsikt.
    strømmen.
    Regler: `../monstre/07-flyt.md#flyt-strom-sender-det-som-trengs`, `../monstre/07-flyt.md#flyt-hjemmel-ikke-pa-strommen`,
    `../monstre/07-flyt.md#strom-pause-er-tap`
-   Blir: steg i Neo: lag strømmen
+   Blir: `oppsett/streams/`: strømmen
 8. **Koble hvert eksterne system til hendelsen.** Det finnes to veier:
    - **Lytt på hendelsen (anbefalt).** Hvert system får sin egen abonnent på strømmen: en webhook når systemet tar imot
      hendelsen slik den er, eller en egen flyt bundet til strømmen som kaller systemets API med «HTTP-forespørsel».
@@ -76,7 +76,7 @@ hvert eksternt system (webhook eller egen flyt) og Innsikt.
     vedtakshendelsen og den egne hendelsen.
     Regler: `../monstre/12-visninger.md#kategori-foran-status`, `../monstre/12-visninger.md#ko-i-lista-sum-i-innsikt`,
     `../monstre/13-innsikt.md#andel-av-to-summer`, `../monstre/13-innsikt.md#en-strom-for-innsikt`
-    Blir: steg i Neo: lagre visningen og lag rapporten i Innsikt
+    Blir: `oppsett/saved-views/` og `oppsett/insight-reports/`
 
 ## Hvem gjør hva
 

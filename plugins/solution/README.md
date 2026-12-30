@@ -87,7 +87,7 @@ kunden tar dem i bruk fra katalogen.
   passord eller en nøkkel i hvelvet eller i et felt, og hvordan den håndteres, står i [Når et system viser en
   hemmelighet](../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet). Resten i sandkassen gjør agenten selv, med maskinklienten eller
   brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
-  veiviser, lager strømmer og andre objekter som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
+  veiviser, lager det som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
   endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet.
 - **Et menneskesteg er ferdig forberedt.** Agenten gjør først alt fram til det bare mennesket kan gjøre: åpner siden,
   fyller ut skjemaet, og starter kommandoen i en terminal brukeren ser, så den står og venter på verdien. Har agenten

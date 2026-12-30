@@ -9,31 +9,37 @@
 // (`<slag>:<navn>`), som et bevis kan dekke og et steg kan følge:
 //
 //   Integrasjonene   integrasjon:<plugin>   oversikten over integrasjonene (integrasjoner.mjs): hver part er grønn
-//   Strømmene        strom:<navn>           hver strøm en flyt peker på (`ref:stream:<navn>`), finnes i sandkassen.
-//                                           Neo skriver ikke strømmer som fil, men eksporten lister dem (`notExported`)
+//   Strømmene        strom:<navn>           hver strøm en flyt peker på (`ref:stream:<navn>`) og hver strøm i filene,
+//                                           finnes og er på (`GET /api/streams`, scopet stream:read)
 //   Filene                                  planen for alle filene samlet (`POST /api/config/plan-set`, som ikke
-//                                           lagrer) sier «uendret» for hver fil som ble sendt
+//                                           lagrer) sier «uendret» for hver fil som ble sendt, uten funn, og med de
+//                                           samme tilgangsgruppene på sakstypen
 //   Koblingene                              hvert steg med koblingen satt i organisasjonen (`integrationId: org`) er
 //                                           koblet til en integrasjon: planen sier det per fil (`orgBindings`, med
 //                                           `nodeId` og `binding`, som er null når steget står ukoblet)
 //   Kartkildene      kartkilde:<nøkkel>     hver kartkilde et kartsteg eller et kartlag på en sakstype peker på, er
-//                    kartkilder:<fil>       organisasjonens egen og slått på. Neo slår den opp blant organisasjonens
-//                                           egne kilder; en global kilde er ikke nok
+//                    kartkilder:<fil>       organisasjonens egen og slått på (`GET /api/geo-sources`, scopet
+//                                           geo_source:read). En global kilde, eller en annens, er ikke nok
 //   Evnene           evne:<TYPE>/<navn>/<id>  en integrasjon kan være klar for én bruk og ikke for en annen. Manifestet
-//                                           til systemet sier hvilke steg som bruker en evne (`evner`)
+//                                           til systemet sier hvilke steg som bruker en evne (`evner`), og Neo sier om
+//                                           evnen er klar, med den siste målingen (`capabilities` i miljøet)
 //   Flytene          flyt:<navn>            hver flyt i filene er slått på, kjører versjonen i fila, og får hendelsene
 //                                           sine (`GET /api/workflows`, scopet workflow:read)
-//   Veiviserne       veiviser:<sakstype>    hver veiviser i filene er publisert. Gjennomføringen skriver utkastet
+//   Veiviserne       veiviser:<sakstype>    hver veiviser i filene er publisert, uten endringer som ikke er publisert
+//                                           (`GET /api/case-wizards`, scopet case_wizard:read)
 //   Stegene                                 hvert steg på et krav (blir: steg) følger en rad over (`folger`), er gjort
 //                                           i miljøet med bevis, eller gjelder ikke der
 //
-// Det maskinklienten ikke kan lese i Neo (kartkildene, evnene og veiviserne: flatene er bare åpne for en innlogget
-// bruker), står som «kan ikke leses», verken rødt eller grønt. Agenten leser det i Neo-UI med personens innlogging og
-// fører beviset på steget det hører til, med nøkkelen raden viser, i `bevis.dekker`. Da er raden grønn, og sier at den
-// er ført med bevis, ikke målt. Ingen rad er grønn uten at den er målt, eller ført med et bevis som gjelder. Et steg
-// som er ført som ferdig med et bevis som sier at det ikke kan verifiseres (`hvordan: kan-ikke`), stopper ikke
-// tilstanden, men har sitt eget merke og telles i oppsummeringen. Et bevis som står inn for en fil (en veiviser, eller kartkildene en fil gir som
-// uttrykk), bærer fingeravtrykket av fila: er fila endret, gjelder beviset ikke lenger.
+// Ingen rad er grønn uten at den er målt, eller ført med et bevis som gjelder. Ett slag kan ikke måles: kartkildene en
+// flyt regner ut mens den kjører (`kartkilder:<fil>`). Den raden står som «kan ikke leses» til agenten har funnet
+// nøklene, sett at kildene er klare, og ført beviset på steget det hører til, med nøkkelen raden viser i
+// `bevis.dekker`. Nøkkelen bærer fingeravtrykket av fila: er fila endret, gjelder beviset ikke lenger. En rad står også
+// som «kan ikke leses» når maskinklienten mangler et scope; raden sier hvilket.
+//
+// Et bevis gjelder bare organisasjonen det ble ført i (`bevis.org`: id-en, og kloningen sandkassen er laget av). Er
+// sandkassen laget på nytt, er begge andre, og steget må verifiseres igjen. Et steg som er ført som ferdig med et bevis
+// som sier at det ikke kan verifiseres (`hvordan: kan-ikke`), stopper ikke tilstanden, men har sitt eget merke og telles
+// i oppsummeringen.
 //
 // Stegtypene som kaller med en integrasjon, og dem som slår opp i en kartkilde, er Neos, og står i kopien av Neos typer
 // (lib/neo-typer.json, fra neo-typer.json i roten av neo-forvaltning).
@@ -46,7 +52,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NeoApiError } from "./lib/neo-api.mjs";
-import { BEVIS, FORBEHOLD, groenn, INFO, MANGLER, OK, oversikt, STEG, tittel, UAVGJORT, UAVGJORT_NESTE, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
+import { BEVIS, FORBEHOLD, groenn, INFO, MANGLER, OK, orgen, oversikt, STEG, tittel, UAVGJORT, UAVGJORT_NESTE, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
 import { erklart, I_BRUK, oppforinger } from "./manifester.mjs";
 import { iMiljo, kravSteg, parseYaml, solutionStatus } from "./sjekk.mjs";
@@ -55,7 +61,7 @@ import { avvik, pluginen, repoet } from "./versjoner.mjs";
 
 export class Usage extends Error {}
 
-// Kan ikke leses med maskinklienten, og ingen bevis dekker det: verken rødt eller grønt.
+// Kan ikke leses, og ingen bevis dekker det: verken rødt eller grønt.
 export const ULEST = "ulest";
 
 // Stegene i en flyt, slik Neo har dem: `integrasjon` er typen integrasjon et steg kaller med, og `kartkilde` feltet i
@@ -65,6 +71,7 @@ export { STEG };
 // Fingeravtrykket av en fil: de tolv første tegnene i sha256 av innholdet.
 export const avtrykk = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
+const encode = (p) => p.replace(/%/g, "%25").replace(/\//g, "%2F");
 const decode = (p) => p.replace(/%2F/gi, "/").replace(/%25/g, "%");
 const liste = (x) => (Array.isArray(x) ? x : []);
 const kart = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -96,6 +103,7 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
   const flyter = [];
   const veivisere = [];
   const strom = new Map();
+  const sakstyper = new Map(docs.filter((d) => d.doc?.kind === "caseType").map((d) => [d.doc.spec?.slug, d.doc.spec?.name]));
   const kilder = new Map();
   const uttrykk = new Map();
   const evner = new Map();
@@ -124,7 +132,8 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
           ubundet.push(type);
           org.push({ id: n.id ?? null, stegtype: type, type: steg.integrasjon?.[type] ?? null });
         }
-        if (steg.integrasjon?.[type]) legg(typer, steg.integrasjon[type], path);
+        // Et HTTP-steg kan kalle uten en integrasjon: bare et steg som har valgt en, bruker typen.
+        if (steg.integrasjon?.[type] && n.data.integrationId) legg(typer, steg.integrasjon[type], path);
         const felt = steg.kartkilde?.[type];
         const kilde = felt ? n.data.inputs?.[felt] : undefined;
         if (typeof kilde === "string" && kilde.trim()) {
@@ -135,13 +144,18 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
         if (e) {
           const ref = /^ref:integration:[^/]+\/(.+)$/.exec(String(n.data.integrationId ?? ""));
           const integrasjon = ref ? decode(ref[1]) : null;
-          legg(evner, `evne:${e.type}/${integrasjon ?? "org"}/${e.evne.id}`, path, { type: e.type, plugin: e.plugin, integrasjon, evne: e.evne });
+          const nokkel = `evne:${e.type}/${integrasjon ?? "org"}/${e.evne.id}`;
+          legg(evner, nokkel, path, { type: e.type, plugin: e.plugin, integrasjon, evne: e.evne, noder: [] });
+          evner.get(nokkel).noder.push({ file: path, id: n.id ?? null });
         }
       }
       for (const s of strommer(doc)) legg(strom, s, path);
       flyter.push({ file: path, navn, ubundet: [...new Set(ubundet)].sort(), org });
     } else if (doc?.kind === "caseWizard") {
-      veivisere.push({ file: path, sakstype: typeof doc.spec?.caseType === "string" ? doc.spec.caseType : null, navn: typeof doc.spec?.name === "string" ? doc.spec.name : null, avtrykk: avtrykk(text) });
+      veivisere.push({ file: path, sakstype: typeof doc.spec?.caseType === "string" ? doc.spec.caseType : null, sakstypenavn: sakstyper.get(doc.spec?.caseType) ?? null, navn: typeof doc.spec?.name === "string" ? doc.spec.name : null });
+    } else if (doc?.kind === "stream" && typeof doc.spec?.name === "string") {
+      legg(strom, doc.spec.name, path);
+      Object.assign(strom.get(doc.spec.name), { fil: path, av: doc.spec.active === "INACTIVE" });
     } else if (doc?.kind === "caseType") for (const l of liste(doc.spec?.geoLayers)) if (typeof l?.sourceKey === "string" && l.sourceKey.trim()) legg(kilder, l.sourceKey.trim(), path);
   }
   const ut = (map, navn) => [...map].map(([k, v]) => ({ [navn]: k, ...v })).sort((a, b) => String(a[navn]).localeCompare(String(b[navn])));
@@ -152,14 +166,15 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
 }
 
 /**
- * Bevisene som dekker noe maskinklienten ikke kan lese: `bevis.dekker` på et steg som er ferdig i miljøet, på et krav
- * (blir: steg) eller hos kunden (hos-kunden.md). Et bevis som sier at steget ikke kan verifiseres, dekker ingenting.
+ * Bevisene som dekker noe som ikke kan måles: `bevis.dekker` på et steg som er ferdig i miljøet, på et krav (blir: steg)
+ * eller hos kunden (hos-kunden.md). Et bevis som sier at steget ikke kan verifiseres, dekker ingenting, og heller ikke
+ * et bevis fra en annen organisasjon enn `org`.
  * Gir { <nøkkel>: [{ avtrykk, dato, hvordan, hvor }] }: `avtrykk` er fingeravtrykket nøkkelen i beviset slutter med.
  */
-export function dekningen({ steg = [], tasks = [], miljo = "sandkasse" }) {
+export function dekningen({ steg = [], tasks = [], miljo = "sandkasse", org = null }) {
   const ut = new Map();
   const ta = (fields, hvor) => {
-    const m = iMiljo(fields, miljo);
+    const m = iMiljo(fields, miljo, org);
     if (m.status !== "ferdig" || !kart(m.bevis) || m.bevis.hvordan === "kan-ikke") return;
     for (const k of liste(m.bevis.dekker).map(String)) {
       const med = /^(.*)@([0-9a-f]{12})$/.exec(k);
@@ -196,12 +211,16 @@ const verst = (statuser) => VERST.find((s) => statuser.includes(s)) ?? OK;
  * - `plan`: filene i svaret fra `POST /api/config/plan-set`, eller `{ feil }`; `sendt`: antallet filer som ble sendt;
  * - `stier`: stiene til filene i oppsettet, under mappa. Filene sandkassen har utenom dem, er til informasjon;
  * - `erklart`: antallet typer kunderepoet sier at det bruker uten at en fil viser det (neo.iBruk);
- * - `flyter`: svaret fra `GET /api/workflows` (en liste), eller `{ feil, scope }`;
+ * - `flyter`, `strommer`, `kartkilder`, `veivisere`: svarene fra `GET /api/workflows`, `/api/streams`,
+ *   `/api/geo-sources` og `/api/case-wizards` (lister), eller `{ feil, scope }`, der `scope` er sant når klienten
+ *   mangler det;
+ * - `environment`: svaret fra `GET /api/config/environment`, eller `{ feil }`. Det sier hvilken organisasjon svarene
+ *   gjelder, og hva hver integrasjon er klar for;
  * - `steg`: stegene på kravene (kravSteg), uten løsningene som er avviklet;
  * - `bak`: { hva, repo, plugin } når repoet er på en eldre mal eller sjekk enn pluginen er laget for. Da godtar ikke
  *   sjekken i repoet formen bevisene føres i, så det første er å oppdatere repoet, og ingen rad ber om formen.
  */
-export function etablert({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett", sendt = null, erklart: sagt = 0, stier = null }) {
+export function etablert({ behov, dekning = new Map(), integrasjoner = null, eksport = null, plan = null, flyter = null, strommer: iStrommer = null, kartkilder: iKart = null, veivisere: iVeivisere = null, environment = null, steg = [], bak = null, miljo = "sandkasse", dir = "oppsett", sendt = null, erklart: sagt = 0, stier = null }) {
   const deler = [];
   const del = (navn) => {
     const rader = [];
@@ -210,21 +229,27 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     return (hva, status, neste, nokkel, forer) => rader.push({ hva, status, ...(neste ? { neste } : {}), ...(nokkel ? { nokkel } : {}), ...(forer ? { forer } : {}) });
   };
   const OPPDATER = "Oppdater repoet først (/forvaltning:oppdater)";
+  // Organisasjonen svarene gjelder. Et bevis fra en annen gjelder ikke: sandkassen er laget på nytt siden.
+  const org = orgen(environment);
+  const orgFelt = org ? `, org: ${org}` : "";
   // Hvor og hvordan et bevis føres. Er repoet bak pluginen, godtar ikke sjekken i repoet formen ennå.
-  const bevisFores = (nokkel) => (bak ? `${OPPDATER}: beviset føres i en form repoet får med oppdateringen.` : `Før beviset på steget det hører til (på kravet, eller i hos-kunden.md), under miljo.${miljo}, med ${fores("dekker", [nokkel])}`);
-  // En rad maskinklienten ikke kan lese: grønn når et bevis dekker nøkkelen, ellers «kan ikke leses». `fil` er
-  // fingeravtrykket av fila raden er utledet av: beviset gjelder bare fila slik den var da det ble ført.
-  const ulest = (add, hva, nokkel, hvorfor, gjor, { fil = null } = {}) => {
+  const bevisFores = (nokkel) => (bak ? `${OPPDATER}: beviset føres i en form repoet får med oppdateringen.` : `Før beviset på steget det hører til (på kravet, eller i hos-kunden.md), under miljo.${miljo}, med ${fores("dekker", [nokkel])}${orgFelt}`);
+  // En rad som ikke kan måles: grønn når et bevis dekker nøkkelen, ellers «kan ikke leses». `fil` er fingeravtrykket av
+  // fila raden er utledet av: beviset gjelder bare fila slik den var da det ble ført.
+  const ulest = (add, hva, nokkel, hvorfor, gjor, fil) => {
     const alle = dekning.get(nokkel) ?? [];
-    const full = fil ? `${nokkel}@${fil}` : nokkel;
-    const b = fil ? alle.find((x) => x.avtrykk === fil) : alle[0];
-    if (b) add(`${hva}: ført med bevis ${b.dato} (${b.hvordan})${fil ? ", for fila slik den er nå" : ""}, ikke målt av skriptet. ${b.hvor}`, OK, null, nokkel);
+    const full = `${nokkel}@${fil}`;
+    const b = alle.find((x) => x.avtrykk === fil);
+    if (b) add(`${hva}: ført med bevis ${b.dato} (${b.hvordan}), for fila slik den er nå, ikke målt av skriptet. ${b.hvor}`, OK, null, nokkel);
     else if (alle.length) {
       const g = alle[alle.length - 1];
       const grunn = g.avtrykk ? `beviset gjelder en annen versjon av fila (fingeravtrykket ${g.avtrykk}; fila har nå ${fil})` : "beviset har ikke fingeravtrykket av fila";
       add(`${hva}: ${grunn}, så det gjelder ikke. ${g.hvor}`, ULEST, `${gjor} ${bevisFores(full)}`, nokkel, bak ? null : full);
-    } else add(`${hva}: kan ikke leses med maskinklienten. ${hvorfor}`, ULEST, `${gjor} ${bevisFores(full)}`, nokkel, bak ? null : full);
+    } else add(`${hva}: kan ikke måles. ${hvorfor}`, ULEST, `${gjor} ${bevisFores(full)}`, nokkel, bak ? null : full);
   };
+  // Et svar fra Neo som ikke er lest: raden sier hvorfor, og hvilket scope klienten mangler.
+  const ikkeLest = (svar) => (svar?.feil ? ` (${svar.feil})` : "");
+  const gjorLest = (svar, scope, raden) => (svar?.scope ? `Gi maskinklienten scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
 
   // Repoet mot pluginen: er repoet bak, er oppdateringen det første.
   if (bak) {
@@ -234,6 +259,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
 
   // Integrasjonene: hver part i oversikten.
   let add = del("Integrasjonene");
+  if (environment && !environment.feil && !org) add("Neo svarte uten organisasjonen svarene gjelder, så bevisene kan ikke holdes mot den", ULEST, "Si det til forvalteren: svaret fra GET /api/config/environment har en annen form enn skriptet kjenner");
   if (!integrasjoner) add("Oversikten over integrasjonene er ikke lest", ULEST, "Kjør integrasjoner.mjs, og rett det den sier");
   else {
     for (const s of integrasjoner.systems) {
@@ -249,17 +275,20 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     if (!integrasjoner.systems.length && !(integrasjoner.ukjente ?? []).length) add(`Ingen fil i ${dir}/ bruker en integrasjon eller en postboks`, OK);
   }
 
-  // Strømmene flytene peker på. Planen avviser en flyt som peker på en strøm som ikke finnes.
+  // Strømmene: dem flytene peker på, og dem filene har. En strøm fila sier er av, skal være av.
   add = del("Strømmene");
-  const iNeo = eksport && !eksport.feil ? new Set(liste(eksport.notExported).filter((x) => x.rootType === "stream").map((x) => x.name)) : null;
   for (const s of behov.strommer) {
-    const hva = `Strømmen «${s.navn}» (${filene(s.files)} peker på den)`;
+    const hva = `Strømmen «${s.navn}» (${s.fil && s.files.length === 1 ? s.fil : `${filene(s.files.filter((f) => f !== s.fil))} peker på den`})`;
     const nokkel = `strom:${s.navn}`;
-    if (!iNeo) add(`${hva}: sandkassen er ikke lest${eksport?.feil ? ` (${eksport.feil})` : ""}`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt", nokkel);
-    else if (iNeo.has(s.navn)) add(hva, OK, null, nokkel);
-    else add(`${hva}: finnes ikke i ${miljo}`, MANGLER, `Lag strømmen i Neo-UI i ${miljo}, under integrasjonen den hører til, med navnet «${s.navn}» nøyaktig slik. Planen avviser flyten til strømmen finnes`, nokkel);
+    const w = Array.isArray(iStrommer) ? iStrommer.find((x) => x?.name === s.navn) : null;
+    if (!Array.isArray(iStrommer)) add(`${hva}: strømmene i ${miljo} er ikke lest${ikkeLest(iStrommer)}`, ULEST, gjorLest(iStrommer, "stream:read", "Dataflyt"), nokkel);
+    else if (!w) add(`${hva}: finnes ikke i ${miljo}`, MANGLER, s.fil ? "Gjennomfør planen (/forvaltning:gjennomfor)" : `Lag strømmen i Neo-UI i ${miljo}, under integrasjonen den hører til, med navnet «${s.navn}» nøyaktig slik, og ta den inn i ${dir}/ (konfig.mjs ta-inn). Planen avviser flyten til strømmen finnes`, nokkel);
+    else if (typeof w.active !== "boolean") add(`${hva}: Neo svarte uten active`, ULEST, "Si det til forvalteren: svaret fra GET /api/streams har en annen form enn skriptet kjenner", nokkel);
+    else if (w.active) add(`${hva} er på`, OK, null, nokkel);
+    else if (s.av) add(`${hva} er av, slik fila sier`, OK, null, nokkel);
+    else add(`${hva} er slått av`, MANGLER, `Slå på strømmen i Neo-UI i ${miljo}`, nokkel);
   }
-  if (!behov.strommer.length) add("Ingen flyt peker på en strøm", OK);
+  if (!behov.strommer.length) add(`Ingen flyt peker på en strøm, og ingen fil i ${dir}/ er en strøm`, OK);
 
   // Filene: planen sier om sandkassen har hver fil, med innholdet repoet har.
   add = del("Filene");
@@ -283,6 +312,14 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     for (const p of avvist) add(`${dir}/${p.path} er avvist i planen: ${liste(p.reasons).join("; ")}`, MANGLER, `Rett det planen sier om ${dir}/${p.path}, og lag planen på nytt (/forvaltning:plan)`);
     if (nye.length) add(`${antall(nye.length, "fil", "filer")} er ikke i ${miljo} (${stier(nye)})`, MANGLER, "Lag planen (/forvaltning:plan), og gjennomfør den (/forvaltning:gjennomfor)");
     if (endret.length) add(`${antall(endret.length, "fil", "filer")} er ulik i repoet og i ${miljo} (${stier(endret)})`, MANGLER, `Lag planen (/forvaltning:plan) og les forskjellen. Er endringen gjort i Neo, ta den inn i ${dir}/ med et snapshot; ellers gjennomfør planen (/forvaltning:gjennomfor)`);
+    // Det planen sier om objektet utover innholdet. Funnene i en flyt står under Flytene.
+    for (const p of plan.filter((x) => ["create", "update", "unchanged"].includes(x?.action))) {
+      const g = p.accessGroups;
+      const navn = (l) => liste(l).map((x) => `«${x}»`).join(", ") || "ingen";
+      if (g?.outcome === "differs") add(`Tilgangsgruppene på sakstypen i ${dir}/${p.path} er andre i ${miljo} (${navn(g.current)}) enn i fila (${navn(g.wanted)}), og en gjennomføring endrer dem ikke`, MANGLER, `Finn ut hvilke som gjelder. Er det dem i fila, sett dem på sakstypen i Neo-UI i ${miljo}; er det dem i Neo, ta fila inn på nytt (konfig.mjs ta-inn)`);
+      const funn = p.kind === "workflow" ? [] : liste(p.funn);
+      if (funn.length) add(`${dir}/${p.path} har ${antall(funn.length, "funn", "funn")}: ${funn.map((f) => f?.melding ?? f?.regel).join("; ")}`, MANGLER, `Rett det planen sier om ${dir}/${p.path}, og lag planen på nytt (/forvaltning:plan). En mal eller regel med funn blir stående som utkast`);
+    }
     for (const p of andre) add(`${dir}/${p?.path ?? "en fil uten sti"}: planen svarte «${p?.action ?? "uten action"}», som skriptet ikke kjenner`, MANGLER, UAVGJORT_NESTE);
   }
 
@@ -305,29 +342,48 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   }
   if (!behov.flyter.some((x) => x.org.length)) add("Ingen flyt har et steg med koblingen satt i organisasjonen", OK);
 
-  // Kartkildene: organisasjonens egen kilde med nøkkelen, slått på. Bare en innlogget bruker kan lese dem.
+  // Kartkildene: organisasjonens egen kilde med nøkkelen, slått på.
   add = del("Kartkildene");
-  const kartHvorfor = "Kartkildene er bare åpne for en innlogget bruker i Neo";
-  for (const k of behov.kartkilder) ulest(add, `Kartkilden «${k.nokkel}» (${filene(k.files)} peker på den)`, `kartkilde:${k.nokkel}`, kartHvorfor, `Åpne «Kartlag» i Neo-UI i ${miljo}, og se at organisasjonen har sin egen kopi av kilden med nøkkelen «${k.nokkel}», slått på. Har den bare den globale, velg «Kopier til min organisasjon», og se at kopien fikk samme nøkkel.`);
-  for (const u of behov.kartuttrykk) ulest(add, `Kartkildene i ${u.file}: ${antall(u.noder.length, "kartsteg", "kartsteg")} har kilden som et uttrykk (${filene(u.noder)}), så nøklene står ikke i fila`, `kartkilder:${u.file}`, kartHvorfor, `Finn nøklene uttrykket gir (tabellen eller steget det leser fra), og se i «Kartlag» i Neo-UI i ${miljo} at organisasjonen har sin egen kopi av hver, slått på.`, { fil: u.avtrykk });
+  for (const k of behov.kartkilder) {
+    const hva = `Kartkilden «${k.nokkel}» (${filene(k.files)} peker på den)`;
+    const nokkel = `kartkilde:${k.nokkel}`;
+    const med = Array.isArray(iKart) ? iKart.filter((x) => x?.sourceKey === k.nokkel) : [];
+    const egen = med.find((x) => x.own === true);
+    if (!Array.isArray(iKart)) add(`${hva}: kartkildene i ${miljo} er ikke lest${ikkeLest(iKart)}`, ULEST, gjorLest(iKart, "geo_source:read", "Kartkilder"), nokkel);
+    else if (egen?._isEnabled === true) add(`${hva} er organisasjonens egen, og er på`, OK, null, nokkel);
+    else if (egen) add(`${hva} er slått av`, MANGLER, `Slå på kilden under «Kartlag» i Neo-UI i ${miljo}`, nokkel);
+    else if (med.length) add(`${hva} finnes, men er ikke organisasjonens egen, og en flyt slår ikke opp i den`, MANGLER, `Åpne «Kartlag» i Neo-UI i ${miljo}, velg «Kopier til min organisasjon» på kilden, og se at kopien fikk nøkkelen «${k.nokkel}» og er slått på`, nokkel);
+    else add(`${hva} finnes ikke i ${miljo}`, MANGLER, `Legg inn kilden under «Kartlag» i Neo-UI i ${miljo}, med nøkkelen «${k.nokkel}» nøyaktig slik, og slå den på`, nokkel);
+  }
+  for (const u of behov.kartuttrykk) ulest(add, `Kartkildene i ${u.file}: ${antall(u.noder.length, "kartsteg", "kartsteg")} har kilden som et uttrykk (${filene(u.noder)}), så nøklene står ikke i fila`, `kartkilder:${u.file}`, "Bare kjøringen kjenner nøklene", `Finn nøklene uttrykket gir (tabellen eller steget det leser fra), og se at organisasjonen har sin egen kilde med hver av dem, slått på («Kartlag» i Neo-UI i ${miljo}).`, u.avtrykk);
   if (!behov.kartkilder.length && !behov.kartuttrykk.length) add(`Ingen fil i ${dir}/ peker på en kartkilde`, OK);
 
-  // Evnene: stegene i flytene som bruker en evne integrasjonen må være klar for.
+  // Evnene: stegene i flytene som bruker en evne integrasjonen må være klar for. Neo har målt den, og sier hva som
+  // mangler. For et steg med koblingen i organisasjonen sier planen hvilken integrasjon det er.
   add = del("Evnene");
   for (const u of behov.uavklart) {
     const hvem = u.plugin ? `pluginen ${u.plugin} sier ikke evnene sine` : "ingen plugin kjenner typen";
     add(`Evnene til ${u.type} (${filene(u.files)} kaller med den) kan ikke avgjøres: ${hvem}`, ULEST, u.plugin ? `Oppdater pluginen ${u.plugin} (/forvaltning:oppdater), og kjør på nytt` : "Kjør /forvaltning:oppdater. Kjenner ingen plugin typen etter det, har den ingen oppskrift ennå: si det til forvalteren");
   }
   for (const e of behov.evner) {
-    const hvor = e.integrasjon ? `${e.type} «${e.integrasjon}»` : `${e.type} (koblingen er satt i organisasjonen)`;
-    ulest(add, `${hvor}, evnen «${e.evne.navn}» (${filene(e.files)} bruker den)`, e.nokkel, "Integrasjonene er bare åpne for en innlogget bruker i Neo", `Åpne integrasjonen i Neo-UI i ${miljo}, og les det: ${e.evne.doc}.`);
+    const bruker = `evnen «${e.evne.navn}» (${filene(e.files)} bruker den)`;
+    const koblet = e.integrasjon
+      ? [`ref:integration:${encode(e.type)}/${encode(e.integrasjon)}`]
+      : [...new Set(e.noder.map((n) => liste(planFor.get(n.file)?.orgBindings).find((x) => x?.nodeId === n.id)?.binding ?? null))];
+    if (!environment || environment.feil) add(`${e.type}${e.integrasjon ? ` «${e.integrasjon}»` : ""}, ${bruker}: integrasjonene i ${miljo} er ikke lest${ikkeLest(environment)}`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt", e.nokkel);
+    else if (koblet.includes(null)) add(`${e.type} (koblingen er satt i organisasjonen), ${bruker}: et steg er ikke koblet, så evnen kan ikke leses`, ULEST, "Koble steget først, slik raden under Koblingene sier, og kjør på nytt", e.nokkel);
+    else {
+      const svar = koblet.map((ref) => evnen(environment, ref, e.evne));
+      const v = svar.find((x) => x.status === MANGLER) ?? svar.find((x) => x.status === ULEST) ?? svar[0];
+      add(`${v.navn}, ${bruker} ${v.tekst}`, v.status, v.neste ? v.neste.replaceAll("<miljø>", miljo) : null, e.nokkel);
+    }
   }
   if (!behov.evner.length && !behov.uavklart.length) add("Ingen flyt bruker en evne som må sjekkes for seg", OK);
 
   // Flytene: slått på, med versjonen i fila, og med hendelsene sine.
   add = del("Flytene");
   if (!flyter || flyter.feil) {
-    if (behov.flyter.length) add(`Flytene i ${miljo} er ikke lest${flyter?.feil ? `: ${flyter.feil}` : ""}`, ULEST, flyter?.scope ? "Gi maskinklienten scopet workflow:read («Se» på raden «Saksoppsett og flyter» under API-klienter i Neo), og kjør på nytt" : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
+    if (behov.flyter.length) add(`Flytene i ${miljo} er ikke lest${ikkeLest(flyter)}`, ULEST, gjorLest(flyter, "workflow:read", "Saksoppsett og flyter"));
   } else
     for (const f of behov.flyter) {
       const hva = `Flyten «${f.navn ?? f.file}» (${f.file})`;
@@ -348,11 +404,22 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     }
   if (!behov.flyter.length) add(`Ingen flyt i ${dir}/`, OK);
 
-  // Veiviserne: publisert, med versjonen i fila.
+  // Veiviserne: publisert, med versjonen i fila. Saken leser den publiserte, og gjennomføringen skriver utkastet. Neo
+  // har én veiviser per sakstype, og svaret har navnet på sakstypen.
   add = del("Veiviserne");
   for (const v of behov.veivisere) {
+    const hva = `Veiviseren for sakstypen ${v.sakstype} (${v.file})`;
+    const nokkel = `veiviser:${v.sakstype}`;
+    const w = Array.isArray(iVeivisere) ? iVeivisere.find((x) => x?.caseType?.name === v.sakstypenavn) : null;
+    const publiser = `Publiser veiviseren i Neo-UI i ${miljo}`;
     if (!v.sakstype) add(`Veiviseren i ${v.file} sier ikke sakstypen (spec.caseType)`, MANGLER, "Rett fila: en veiviser hører til en sakstype");
-    else ulest(add, `Veiviseren for sakstypen ${v.sakstype} (${v.file})`, `veiviser:${v.sakstype}`, "Veiviserne er bare åpne for en innlogget bruker i Neo", `Åpne veiviseren i Neo-UI i ${miljo}, og se at den er publisert uten endringer som ikke er publisert. Gjennomføringen skriver utkastet, og saken leser den publiserte: publiser den når den ikke er det.`, { fil: v.avtrykk });
+    else if (!Array.isArray(iVeivisere)) add(`${hva}: veiviserne i ${miljo} er ikke lest${ikkeLest(iVeivisere)}`, ULEST, gjorLest(iVeivisere, "case_wizard:read", "Veivisere"), nokkel);
+    else if (!v.sakstypenavn) add(`${hva}: verken ${dir}/ eller ${miljo} har en sakstype med nøkkelen ${v.sakstype}`, MANGLER, `Rett spec.caseType i ${v.file}, eller ta sakstypen inn i ${dir}/`, nokkel);
+    else if (!w) add(`${hva} finnes ikke i ${miljo}`, MANGLER, "Gjennomfør planen (/forvaltning:gjennomfor), og publiser veiviseren", nokkel);
+    else if (typeof w.isPublished !== "boolean" || typeof w.hasUnpublishedChanges !== "boolean") add(`${hva}: Neo svarte uten isPublished og hasUnpublishedChanges`, ULEST, "Si det til forvalteren: svaret fra GET /api/case-wizards har en annen form enn skriptet kjenner", nokkel);
+    else if (!w.isPublished) add(`${hva} er ikke publisert`, MANGLER, publiser, nokkel);
+    else if (w.hasUnpublishedChanges) add(`${hva} er publisert, men har endringer som ikke er publisert`, MANGLER, publiser, nokkel);
+    else add(`${hva} er publisert`, OK, null, nokkel);
   }
   if (!behov.veivisere.length) add(`Ingen veiviser i ${dir}/`, OK);
 
@@ -361,7 +428,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   add = del("Stegene på kravene");
   // Statusen til ett steg der det står: statusen, resten av raden, og neste steg.
   const ett = (s) => {
-    const m = iMiljo(s.fields, miljo);
+    const m = iMiljo(s.fields, miljo, org);
     if (m.status === "gjelder-ikke") return { status: INFO, tekst: `gjelder ikke i ${miljo}: ${m.hvorfor ?? "uten grunn"}` };
     const folger = liste(s.fields.folger).map(String);
     if (folger.length) {
@@ -374,10 +441,10 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     }
     if (m.status === "ferdig" && kart(m.bevis) && m.bevis.hvordan === "kan-ikke") return { status: FORBEHOLD, tekst: `er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${m.bevis.hva ?? "beviset sier ikke hvorfor"}` };
     if (m.status === "ferdig" && m.bevis) return { status: OK, tekst: "" };
-    if (m.status === "ferdig") return { status: BEVIS, tekst: `er ferdig i ${miljo} uten bevis`, neste: bak ? `${OPPDATER} før beviset føres på steget` : `Verifiser steget i Neo: les at det er gjort, og før beviset under miljo.${miljo} på steget: { dato, hvordan, hva }` };
+    if (m.status === "ferdig") return { status: BEVIS, tekst: m.utgatt ? `er ferdig i ${miljo}, men beviset gjelder ikke: ${m.utgatt}` : `er ferdig i ${miljo} uten bevis`, neste: bak ? `${OPPDATER} før beviset føres på steget` : `Verifiser steget i Neo: les at det er gjort, og før beviset under miljo.${miljo} på steget: { dato, hvordan, hva${orgFelt} }` };
     const nokler = bak ? [] : forslag(String(s.steg), behov).filter((k) => malt.has(k));
     const folg = nokler.length ? ` Teksten nevner ${nokler.join(" og ")}, som skriptet måler: er steget det samme som raden, før ${fores("folger", nokler)} på steget i stedet.` : "";
-    return { status: MANGLER, tekst: `er ikke ført som gjort i ${miljo}`, neste: bak ? `${OPPDATER} før status og bevis føres på steget` : `Gjør steget i ${miljo} og verifiser det, eller se at det alt er gjort. Før status og bevis under miljo.${miljo} på steget (status: ferdig, bevis: { dato, hvordan, hva }), eller status: gjelder-ikke med hvorfor.${folg}` };
+    return { status: MANGLER, tekst: `er ikke ført som gjort i ${miljo}`, neste: bak ? `${OPPDATER} før status og bevis føres på steget` : `Gjør steget i ${miljo} og verifiser det, eller se at det alt er gjort. Før status og bevis under miljo.${miljo} på steget (status: ferdig, bevis: { dato, hvordan, hva${orgFelt} }), eller status: gjelder-ikke med hvorfor.${folg}` };
   };
   // Det samme steget kan stå på flere krav. I én løsning er det ett steg, og et steg i felles/krav er det samme som
   // steget med samme tekst i en løsning. To løsninger slås aldri sammen: et bevis teller bare i gruppa det står i.
@@ -409,14 +476,42 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   const uleste = rader.filter((r) => r.status === ULEST);
   // Neste steg er den første raden som ikke er grønn, i rekkefølgen over: den er rekkefølgen ting må gjøres i.
   const neste = rader.find((r) => r.status === MANGLER || r.status === BEVIS || r.status === ULEST) ?? null;
-  // Det sandkassen har uten fil, som ingen flyt peker på: til informasjon. Typen står slik Neo skriver den.
-  const strom = new Set(behov.strommer.map((s) => s.navn));
+  // Det sandkassen har uten fil: til informasjon. Typen står slik Neo skriver den.
   // Filene sandkassen har som repoet ikke har: standardoppsettet, eller noe som er laget i Neo. De gjør ikke tilstanden
   // rød: repoet sier ikke at sandkassen skal ha dem.
   const bareINeo = stier && eksport && !eksport.feil ? liste(eksport.files).map((f) => f?.path).filter((x) => typeof x === "string" && !stier.includes(x)).sort() : [];
-  const utenFil = eksport && !eksport.feil ? liste(eksport.notExported).filter((x) => !(x.rootType === "stream" && strom.has(x.name))).map((x) => `\`${x.rootType}\` «${x.name}»`) : [];
+  const utenFil = eksport && !eksport.feil ? liste(eksport.notExported).map((x) => `\`${x.rootType}\` «${x.name}»`) : [];
   const forbehold = rader.filter((r) => r.status === FORBEHOLD);
-  return { miljo, etablert: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, forbehold: forbehold.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil, bareINeo };
+  return { miljo, org, etablert: !mangler.length && !uleste.length, mangler: mangler.length, uleste: uleste.length, forbehold: forbehold.length, neste: neste ? { del: neste.del, hva: neste.hva, gjor: neste.neste } : null, deler, utenFil, bareINeo };
+}
+
+// Integrasjonen en peker gir, og om den er klar for evnen, slik Neo målte den sist.
+function evnen(environment, ref, evne) {
+  const [type, navnet] = ref.replace(/^ref:integration:/, "").split("/").map(decode);
+  const navn = `${type} «${navnet}»`;
+  const i = liste(environment.integrations).find((x) => x?.appName === type && x?.name === navnet);
+  const c = liste(i?.capabilities).find((x) => x?.key === evne.id);
+  const mal = `Mål integrasjonen på nytt i Neo-UI i <miljø>: ${evne.doc}`;
+  if (!i) return { navn, status: MANGLER, tekst: "kan ikke brukes: integrasjonen finnes ikke", neste: "Sett opp integrasjonen (/forvaltning:integrasjoner)" };
+  if (!c) return { navn, status: ULEST, tekst: i.capabilities === null ? "har ingen måling i Neo" : "står ikke i svaret fra Neo", neste: "Oppdater pluginene (/forvaltning:oppdater), og kjør på nytt. Står det likt, si det til forvalteren: evnen i manifestet er ikke en evne Neo måler" };
+  if (c.state === "ready") return { navn, status: OK, tekst: `er klar${i.verifiedAt ? `, målt ${dato(i.verifiedAt)}` : ""}` };
+  const hvorfor = liste(c.reasons).map(ikkeKlar).join("; ");
+  if (c.state === "not_verified") return { navn, status: MANGLER, tekst: `er ikke målt${hvorfor ? `: ${hvorfor}` : ""}`, neste: mal };
+  return { navn, status: MANGLER, tekst: `er ikke klar: ${hvorfor || "Neo sier ikke hvorfor"}`, neste: `Rett det slik oppskriften for systemet sier (/forvaltning:integrasjoner). ${mal}` };
+}
+
+// Hvorfor en evne ikke er klar, slik Neo sier det (`reasons` på evnen).
+function ikkeKlar(r) {
+  const scopes = liste(r?.scopes).join(", ");
+  if (r?.code === "missing_scopes") return `klienten mangler ${scopes}`;
+  if (r?.code === "undecided_scopes") return `utstederen svarte ikke om ${scopes}`;
+  if (r?.code === "no_service") return "ingen meldingstjeneste er valgt";
+  if (r?.code === "no_roles") return "integrasjonen har ingen rolle";
+  if (r?.code === "no_accounts") return "ingen konto er oppgitt";
+  if (r?.code === "step_failed") return `steget ${r.step} i målingen feilet`;
+  if (r?.code === "client_rejected") return "utstederen avviste klienten";
+  if (r?.code === "setup_invalid") return "oppsettet kan ikke leses og må lagres på nytt";
+  return `Neo sier «${r?.code ?? JSON.stringify(r)}»`;
 }
 
 // Hvorfor en flyt som er på, ikke får hendelser, slik Neo sier det (`notReceiving` i `GET /api/workflows`).
@@ -443,16 +538,26 @@ export function render(k, { dir = "oppsett" } = {}) {
   }
   for (const d of k.deler) {
     out.push(`## ${d.navn}`, "");
-    for (const r of d.rader) out.push(`- ${MERKE[r.status]} ${r.hva}`, ...(r.forer ? [`  Beviset føres med ${fores("dekker", [r.forer])}`] : []));
+    for (const r of d.rader) out.push(`- ${MERKE[r.status]} ${r.hva}`, ...(r.forer ? [`  Beviset føres med ${fores("dekker", [r.forer])}${k.org ? `, org: ${k.org}` : ""}`] : []));
     out.push("");
   }
   if (k.bareINeo?.length) out.push(`ℹ️ Sandkassen har ${antall(k.bareINeo.length, "fil", "filer")} som ikke står i oppsettet: ${filene(k.bareINeo)}. Det er standardoppsettet, eller noe som er laget i Neo. «node konfig.mjs forskjell» lister dem, og «ta-inn» tar inn dem som hører til oppsettet.`, "");
-  if (k.utenFil.length) out.push(`ℹ️ Sandkassen har også dette uten fil, som ingen flyt peker på, med typen slik Neo skriver den: ${k.utenFil.join(", ")}. Det styres i Neo, og står i ikke-med.md i snapshotet.`, "");
-  out.push("✅ på plass · ❌ mangler · ⚠️ ferdig uten bevis · ◻️ kan ikke leses: les det i Neo-UI og før beviset, eller oppdater det raden sier · ❔ ført uten at det kan verifiseres · ℹ️ til informasjon");
+  if (k.utenFil.length) out.push(`ℹ️ Sandkassen har også dette uten fil, med typen slik Neo skriver den: ${k.utenFil.join(", ")}. Det styres i Neo, og står i ikke-med.md i snapshotet.`, "");
+  out.push("✅ på plass · ❌ mangler · ⚠️ ferdig uten bevis · ◻️ kan ikke leses: gjør det raden sier · ❔ ført uten at det kan verifiseres · ℹ️ til informasjon");
   return out.join("\n");
 }
 
 const grunn = (e) => String(e?.message ?? e).split("\n")[0];
+
+// Navnet på sakstypen med nøkkelen, lest av eksporten.
+function sakstypenavn(eksport, slug) {
+  for (const f of liste(eksport?.files)) {
+    if (!String(f?.path).startsWith("case-types/") || typeof f.text !== "string") continue;
+    const spec = parseYaml(f.text)?.spec;
+    if (spec?.slug === slug) return spec.name ?? null;
+  }
+  return null;
+}
 
 export async function main(argv, { log = console.log, probe = {} } = {}) {
   if (argv.some((a) => a !== "--json")) throw new Usage("Bruk: node etablert.mjs [--json]");
@@ -488,20 +593,30 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
     }
   } else plan = [];
   const behov = behovene({ docs, manifester: o.manifester });
-  let flyter = null;
-  if (behov.flyter.length) {
+  // Sakstypen en veiviser hører til, kan stå bare i sandkassen: navnet leses da av eksporten.
+  for (const v of behov.veivisere.filter((x) => x.sakstype && !x.sakstypenavn)) v.sakstypenavn = sakstypenavn(eksport, v.sakstype);
+  // Hver liste leses bare når oppsettet trenger den. Uten scopet svarer Neo 403.
+  const les = async (trengs, sti, rader = (x) => x) => {
+    if (!trengs) return null;
     try {
-      flyter = await api.get("/api/workflows");
-      if (!Array.isArray(flyter)) flyter = { feil: "Neo svarte ikke med en liste over flytene" };
+      const svar = rader(await api.get(sti));
+      return Array.isArray(svar) ? svar : { feil: `Neo svarte ikke med en liste på ${sti}` };
     } catch (e) {
-      flyter = { feil: grunn(e), scope: e instanceof NeoApiError && e.status === 403 };
+      return { feil: grunn(e), scope: e instanceof NeoApiError && e.status === 403 };
     }
-  }
+  };
+  const [flyter, strommer, kartkilder, veivisere] = await Promise.all([
+    les(behov.flyter.length, "/api/workflows"),
+    les(behov.strommer.length, "/api/streams"),
+    // Kildene som er slått av, er med, så de kan skilles fra dem som ikke finnes. En avkortet liste er ikke et svar.
+    les(behov.kartkilder.length, "/api/geo-sources?includeDisabled=true", (x) => (x?.hasMore ? null : x?.sources)),
+    les(behov.veivisere.length, "/api/case-wizards"),
+  ]);
   const steg = kravSteg(root).filter((s) => s.felles || solutionStatus(root, s.sted) !== "avviklet");
   // Repoet mot pluginen, slik trappa måler det («Repoet følger pluginen»).
   const a = avvik(repoet(root), (probe.malen ?? pluginen)());
   const bak = a?.retning === "repoet" ? { hva: a.hva, repo: a.repo, plugin: a.plugin } : null;
-  const k = etablert({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo }), integrasjoner: o.r, eksport, plan, flyter, steg, bak, miljo, dir, sendt: files.length, erklart: erklart(o.data).length, stier: files.map((f) => f.path) });
+  const k = etablert({ behov, dekning: dekningen({ steg, tasks: o.tasks, miljo, org: orgen(o.environment) }), integrasjoner: o.r, eksport, plan, flyter, strommer, kartkilder, veivisere, environment: o.environment, steg, bak, miljo, dir, sendt: files.length, erklart: erklart(o.data).length, stier: files.map((f) => f.path) });
   if (argv.includes("--json")) log(JSON.stringify({ ...k, integrasjonerGroenn: groenn(o.r), behov }, null, 2));
   else log(render(k, { dir }));
   return k.etablert ? 0 : 1;

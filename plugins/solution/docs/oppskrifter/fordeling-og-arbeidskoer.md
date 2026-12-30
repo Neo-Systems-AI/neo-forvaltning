@@ -45,7 +45,7 @@ gjøres derfor før visningene.
    `../monstre/12-visninger.md#sakstype-i-navnet`, `../monstre/12-visninger.md#en-standard-per-flate`,
    `../monstre/12-visninger.md#layout-etter-jobben`, `../monstre/12-visninger.md#utfall-er-et-filter`,
    `../monstre/12-visninger.md#fast-periode-i-navnet`, `../monstre/12-visninger.md#ko-i-lista-sum-i-innsikt`
-   Blir: steg i Neo: lagre visningene i sakslista
+   Blir: `oppsett/saved-views/`
 4. **Fordel uten faste personer i malene.** Tildel i saken, eller la en flyt tildele etter organisasjonens regel.
    Henvendelser tildeles én person.
    Regler: `../monstre/06-oppgaver.md#oppgave-ansvarlig-tom`, `../monstre/07-flyt.md#flyt-tildeling-fra-variabel`,

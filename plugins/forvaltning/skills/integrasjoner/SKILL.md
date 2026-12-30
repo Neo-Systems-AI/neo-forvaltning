@@ -139,7 +139,8 @@ Det finnes ikke noe eget format for integrasjonene. Det Neo skal ha, regnes ut a
   (`maskinporten.klienter.<navn>.organisasjon`) når den ikke er kundens egen.
 - **Hemmelighetene** står bare i hvelvet, med de faste navnene.
 
-Strømmene skriver Neo ikke som fil ennå. Til da er en strøm et steg i Neo-UI, på kravet den hører til.
+En strøm er en fil i `oppsett/streams/`. Strømmen en integrasjon lager i Neo-UI, tas inn med et snapshot og
+`konfig.mjs ta-inn`.
 
 ## Stegene, utstederen først, så systemet
 
@@ -195,9 +196,9 @@ Agenten gjør dem i Neo-UI i sandkassen:
    før den som et funn til forvalteren, og la steget stå med beviset fra systemet.
 4. Kjør skriptet igjen. Integrasjonen skal stå som funnet i sandkassen.
 5. **En integrasjon kan være klar for én bruk og ikke for en annen.** «Verifiser» kan vise «Klar til bruk» mens en evne
-   flytene bruker, ikke er klar. Manifestet til systemet sier hvilke steg i en flyt som bruker en evne (`evner`), og
-   `etablert.mjs` lister evnene flytene i `oppsett/` bruker, med hva som skal leses i Neo-UI. Les det, rett det som
-   mangler slik oppskriften sier, og før beviset på steget i `hos-kunden.md`, med nøkkelen raden viser i `dekker`.
+   flytene bruker, ikke er klar. Manifestet til systemet sier hvilke steg i en flyt som bruker en evne (`evner`), Neo
+   lagrer utfallet av den siste målingen per evne, og `etablert.mjs` viser det for evnene flytene i `oppsett/` bruker,
+   med det som mangler. Rett det slik oppskriften sier, og mål på nytt. Et bevis trengs ikke.
 
 ## Til integrasjonene er ferdige
 
@@ -228,13 +229,13 @@ miljo:
       hvordan: ui          # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
       hva: "Klienten åpnet på nytt i selvbetjeningen: klient-ID-en og scopet ks:fiks"
       verdier: [maskinporten.klienter.fiks.clientId]   # stiene i config-fila som ble lest tilbake i steget
-      dekker: ["evne:<TYPE>/<navnet>/<evnen>"]   # bare når steget dekker noe etablert.mjs ikke kan lese
+      org: <id>/<kloning>  # organisasjonen i Neo beviset ble ført i, slik skriptet skriver den ut
 ```
 
 - **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`. Uten den står
   verdien som ikke verifisert i miljøet.
-- **`dekker`** er nøklene `etablert.mjs` viser for det maskinklienten ikke kan lese i Neo: en evne på en integrasjon, en
-  kartkilde, en veiviser. Før verdien nøyaktig slik skriptet skriver den ut under raden. Beviset gjør raden grønn.
+- **`org`** er organisasjonen i Neo beviset ble ført i. Skriptet skriver ut verdien. Et bevis med en annen, eller uten,
+  gjelder ikke: sandkassen kan være laget på nytt siden.
 - **`hva`** sier hva som ble sjekket, og svaret, kort nok til at en annen kan sjekke det på nytt.
 - **`bruker`:** agenten sa nøyaktig hva brukeren skulle se på, og hvor, og fører svaret slik brukeren ga det.
 - **`kan-ikke`:** steget kan ikke verifiseres fra noen kanal. `hva` sier hvorfor, og hva som viser det senere.

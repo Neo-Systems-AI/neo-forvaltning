@@ -49,7 +49,7 @@ milepæl for foreløpig svar → handling på dokumentet → flyt: PDF, journalf
 5. **Sett varslingsoppsettet «Frister»** med hvor mange virkedager før fristen Neo skal varsle. Neo varsler den
    ansvarlige i appen og på e-post når milepælen nærmer seg og når den er passert; ingen flyt trengs.
    Regler: `../monstre/06-oppgaver.md#frist-varsles-av-neo`
-   Blir: steg i Neo: sett varslingsoppsettet «Frister» (én gang for organisasjonen)
+   Blir: `oppsett/notification-policy/` (én fil for organisasjonen)
 6. **Send brevet fra en handling** saksbehandleren trykker på. Flyten fryser brevet til PDF, journalfører det før
    sending og legger det i søknadens dialog.
    Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,

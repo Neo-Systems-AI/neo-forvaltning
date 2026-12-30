@@ -59,7 +59,7 @@ finn saken på instansen, legg svaret i saksdata, kvitter ut venteoppgaven, sett
    saken med «Finn sak» på instansfeltet, legger svaret i saksdata og journalfører det.
    Regler: `../monstre/11-integrasjoner.md#en-app-per-innsending`, `../monstre/11-integrasjoner.md#korrelasjon-paa-instans`,
    `../monstre/11-integrasjoner.md#altinn-journalfores-i-inntaket`, `../monstre/05-felt-og-saksdata.md#fakta-og-vurdering-hver-sin-mal`
-   Blir: `oppsett/workflows/`, og steg i Neo: legg hendelsestypen til strømmen.
+   Blir: `oppsett/workflows/`, og hendelsestypen i strømmen i `oppsett/streams/`.
 7. **La flyten oppdatere saken.** Den kvitterer ut venteoppgaven, kvitterer innsendingen i Altinn, og setter saken
    tilbake til behandling bare når ingen annen venteoppgave står åpen.
    Regler: `../monstre/07-flyt.md#flyt-ventestatus`, `../monstre/11-integrasjoner.md#kvitter-ved-avslutning`

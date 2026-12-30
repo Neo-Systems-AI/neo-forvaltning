@@ -101,8 +101,8 @@ med pluginen som må oppdateres, og er aldri grønn.
   av flere skrives som en liste i lista. Oversikten over integrasjonene sier før et steg starter om en persona med
   identiteten mangler, for organisasjonen klienten hører til.
 - **`evner`** (på en integrasjon) er det integrasjonen må være klar for utover «klar til bruk»: `id` slik Neo har den,
-  `navn`, `steg` (stegtypene i en flyt som bruker evnen) og `doc` (hva som leses i Neo). `etablert.mjs` lister evnene
-  flytene i `oppsett/` bruker. `scripts/check.mjs` holder stegene mot kopien av Neos steg i `neo-typer.json`, så en
+  `navn`, `steg` (stegtypene i en flyt som bruker evnen) og `doc` (hva som måler den i Neo, og hva den krever).
+  `etablert.mjs` viser det Neo sier om evnene flytene i `oppsett/` bruker. `scripts/check.mjs` holder stegene mot kopien av Neos steg i `neo-typer.json`, så en
   skrivefeil ikke gir en evne ingen flyt bruker.
 
 `format` er ikke økt for de to feltene. En eldre `forvaltning` leser manifestet som før og ser bort fra dem, så

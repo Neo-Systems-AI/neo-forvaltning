@@ -62,12 +62,35 @@
       ],
       "evner": [
         {
+          "id": "read_submissions",
+          "navn": "lese innsendinger",
+          "steg": [
+            "AltinnHentInnsending",
+            "AltinnHentArkivbytes",
+            "AltinnHentRevisjonsspor",
+            "AltinnHentSkjemadata",
+            "AltinnHentUbehandlede"
+          ],
+          "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/instances.read"
+        },
+        {
+          "id": "acknowledge",
+          "navn": "kvittere og forhåndsutfylle",
+          "steg": [
+            "AltinnSettSubstatus",
+            "AltinnKvitterMottatt",
+            "AltinnOpprettForhandsutfylt",
+            "AltinnEndreSkjemadata"
+          ],
+          "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/instances.write"
+        },
+        {
           "id": "send_correspondence",
           "navn": "sende vedtak og meldinger",
           "steg": [
             "AltinnSendMelding"
           ],
-          "doc": "Under «Meldingstjeneste» på integrasjonen står «Klar til å sende»: klienten har scopene altinn:serviceowner og altinn:correspondence.write, og en meldingstjeneste er valgt og lagret"
+          "doc": "«Verifiser» på integrasjonen. Klienten må ha scopene altinn:serviceowner og altinn:correspondence.write, og en meldingstjeneste må være valgt og lagret under «Meldingstjeneste»"
         }
       ],
       "oppskrift": "docs/altinn.md#altinn-som-tjenesteeier"
