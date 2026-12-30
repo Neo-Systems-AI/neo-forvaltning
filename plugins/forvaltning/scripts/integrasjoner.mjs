@@ -27,9 +27,11 @@
 //
 // Integrasjonene er per miljø i Neo. Skriptet måler ett miljø, det skriptene arbeider i (neo.defaultEnv, sandkassen):
 // statusen og beviset til hvert steg i det miljøet, og verdiene i config-fila slik de gjelder der. En verdi uten et
-// bevis som sier at den er lest tilbake fra systemet i miljøet (`bevis.verdier`), står som ikke verifisert.
+// bevis som sier at den er lest tilbake fra systemet i miljøet (`bevis.verdier`, stien med fingeravtrykket av verdien),
+// står som ikke verifisert. Endres verdien, gjelder beviset ikke lenger.
 //
 // Exit: 0 ingenting mangler · 1 noe mangler eller venter · 2 feil bruk eller config.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -190,6 +192,20 @@ function nesteOppgave(mine, status) {
   return { open, klar: open.find((t) => !venter(t).length), venter: open.map((t) => ({ t, paa: venter(t) })).filter((x) => x.paa.length) };
 }
 
+// Venter et steg på seg selv, gjennom stegene det venter på (`etter`)? Da kan ingen av dem starte.
+function iRing(t, alle) {
+  const sett = new Set();
+  const ko = [...t.etter];
+  while (ko.length) {
+    const ref = ko.pop();
+    if (ref === t.ref) return true;
+    if (sett.has(ref)) continue;
+    sett.add(ref);
+    ko.push(...(alle.find((x) => x.ref === ref && !x.error)?.etter ?? []));
+  }
+  return false;
+}
+
 const ROLLE = { service: "Tjenesteklienten", user: "Brukerklienten", supplementary: "Tilleggsklienten" };
 
 // Filene som peker på noe, kort: de tre første, og hvor mange til.
@@ -197,6 +213,14 @@ const ROLLE = { service: "Tjenesteklienten", user: "Brukerklienten", supplementa
 // Dekker et bevis en verdi? Stien i beviset er verdien selv, noe under den, eller noe over den
 // (`maskinporten.klienter.fiks.clientId` dekker klienten `maskinporten.klienter.fiks`).
 const dekker = (bevist, sti) => bevist === sti || bevist.startsWith(`${sti}.`) || sti.startsWith(`${bevist}.`);
+
+// Verdien i et bevis: stien, og fingeravtrykket av verdien slik den var da den ble lest tilbake (`<sti>@<avtrykk>`).
+const sortert = (v) => (Array.isArray(v) ? v.map(sortert) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortert(v[k])])) : v);
+export const verdiavtrykk = (v) => createHash("sha256").update(JSON.stringify(sortert(v)) ?? "").digest("hex").slice(0, 12);
+const lesVerdi = (x) => {
+  const m = /^(.*)@([0-9a-f]{12})$/.exec(String(x));
+  return m ? { sti: m[1], avtrykk: m[2] } : { sti: String(x), avtrykk: null };
+};
 
 // Personaene som handler for en organisasjon, med systemet og innloggingen: «oppsett (samarbeidsportalen, testid)».
 export function handlerFor(personaer, org) {
@@ -265,10 +289,13 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   // organisasjonen, er det ukjent om de gjelder.
   const orgUlest = environment !== null && !org;
   const tasks = alleSteg.map((t) => (t.error ? t : { ...t, m: iMiljo(t.fields, miljo, environment === null ? undefined : org) }));
-  const bevist = tasks.filter((t) => !t.error).flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map(String) : []));
-  const verifisert = (sti) => bevist.some((b) => dekker(b, sti));
+  // Et bevis dekker en verdi når steget er ferdig, og verdien er den samme som da den ble lest tilbake. Et bevis som sier
+  // at steget ikke kan verifiseres, dekker den bare med forbehold.
+  const bevist = tasks.filter((t) => !t.error && t.m.status === "ferdig").flatMap((t) => (Array.isArray(t.m.bevis?.verdier) ? t.m.bevis.verdier.map((x) => ({ ...lesVerdi(x), forbehold: t.m.bevis.hvordan === "kan-ikke" })) : []));
+  const gjelder = (b) => b.avtrykk === verdiavtrykk(get(data, b.sti));
+  const verifisert = (sti) => bevist.some((b) => dekker(b.sti, sti) && gjelder(b) && !b.forbehold);
   // Verdiene et bevis fører, når det er ukjent om beviset gjelder organisasjonen.
-  const kanskje = orgUlest ? alleSteg.filter((t) => !t.error).flatMap((t) => iMiljo(t.fields, miljo).bevis?.verdier ?? []).map(String) : [];
+  const kanskje = orgUlest ? alleSteg.filter((t) => !t.error).flatMap((t) => iMiljo(t.fields, miljo).bevis?.verdier ?? []).map((x) => lesVerdi(x).sti) : [];
   const lesOrg = environment?.feil ? `Kunne ikke lese sandkassen: ${environment.feil}. Kjør på nytt når Neo svarer` : "Si det til forvalteren: svaret fra GET /api/config/environment mangler organisasjonen";
   const part = (p) => manifester[p] && (erSystem(manifester[p]) || erUtsteder(manifester[p]));
   // Det kunden bruker: typene oppsettet peker på, typene stegene i flytene kaller med, eller det kunderepoet sier
@@ -329,7 +356,8 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       for (const t of mine.filter((x) => !x.error && x.m.status === "ferdig" && x.m.bevis?.hvordan === "kan-ikke")) add(`${t.ref} er ført som ferdig i ${miljo}, men kan ikke verifiseres: ${t.m.bevis.hva ?? "beviset sier ikke hvorfor"}`, FORBEHOLD);
       const n = nesteOppgave(mine.filter((x) => !x.error), status);
       if (n.klar) add(`${n.klar.ref} ${n.klar.title}`.trim(), MANGLER, `Gjør «${n.klar.title || n.klar.id}» i ${miljo} (${n.klar.fields.hvem ?? "hvem mangler"}), og verifiser det rett etterpå`);
-      for (const { t, paa } of n.venter) add(`${t.ref} ${t.title}`.trim(), VENTER, `Venter på ${paa.join(", ")}`);
+      for (const { t, paa } of n.venter) if (iRing(t, tasks)) add(`${t.ref} ${t.title}: steget venter på seg selv, gjennom ${paa.join(", ")}`, MANGLER, `Rett etter på stegene i ${t.file}: ingen av dem kan starte før ett av dem slutter å vente`);
+      else add(`${t.ref} ${t.title}`.trim(), VENTER, `Venter på ${paa.join(", ")}`);
       const gjelder = mine.filter((t) => !t.error && t.m.status !== "gjelder-ikke");
       const ferdig = gjelder.filter((t) => t.m.status === "ferdig").length;
       if (!n.open.length) add(`Oppgavene hos kunden i ${miljo} (${ferdig} av ${gjelder.length}${gjelder.length < mine.length ? `; ${mine.length - gjelder.length} gjelder ikke her` : ""})`, OK);
@@ -355,7 +383,13 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
     // kan komme fra et tidligere oppsett eller et annet miljø, og brukes ikke før den er lest tilbake. Kundens valg
     // (miljøet hos systemet, utstederen, navnet på klienten) leses ikke tilbake.
     const register = spec?.utsteder?.klienter ? `${system}.${spec.utsteder.klienter}` : null;
-    const ikkeVerifisert = (sti) => kanskje.some((b) => dekker(b, sti)) ? add(`${sti}: organisasjonen i Neo er ikke lest, så det er ukjent om beviset gjelder`, UKJENT, lesOrg) : add(`${sti}${iMiljoet(data, sti, miljo) ? "" : " (står uten miljø)"} er ikke verifisert i ${miljo}`, BEVIS, `Les ${sti} tilbake fra systemet slik oppskriften sier, rett den i .claude/neo.config.json om den ikke stemmer, og før stien i beviset på steget (bevis.verdier under miljo.${miljo}). Verdien brukes ikke før den er lest tilbake`);
+    const ikkeVerifisert = (sti) => {
+      if (kanskje.some((b) => dekker(b, sti))) return add(`${sti}: organisasjonen i Neo er ikke lest, så det er ukjent om beviset gjelder`, UKJENT, lesOrg);
+      const b = bevist.filter((x) => dekker(x.sti, sti));
+      if (b.some((x) => x.forbehold && gjelder(x))) return add(`${sti} er ført i ${miljo} uten at den kan verifiseres`, FORBEHOLD);
+      const grunn = !b.length ? "" : b.some((x) => x.avtrykk) ? ": den er endret etter at beviset ble ført" : ": beviset har ikke fingeravtrykket av verdien";
+      add(`${sti}${iMiljoet(data, sti, miljo) ? "" : " (står uten miljø)"} er ikke verifisert i ${miljo}${grunn}`, BEVIS, `Les ${sti} tilbake fra systemet slik oppskriften sier, rett den i .claude/neo.config.json om den ikke stemmer, og før den i beviset på steget, i bevis.verdier under miljo.${miljo}: ${sti}@${verdiavtrykk(get(data, sti))} (fingeravtrykket gjelder verdien slik den står nå; er den rettet, kjør på nytt). Verdien brukes ikke før den er lest tilbake`);
+    };
     for (const r of ikkeIBruk ? [] : alle.filter((x) => !x.nokkel && !x.path.startsWith("neo.") && !valg.has(x.path))) {
       if (r.scopes) add(r.path, MANGLER, r.doc);
       else if (!r.ok || plassholder(r.value)) add(r.path, MANGLER, `Les verdien av i systemet, og skriv den i .claude/neo.config.json${r.klientRad || r.path === register ? "" : `, under ${system}.byEnv.${miljo} når den er ulik i miljøene`}: ${r.doc}`);
@@ -445,6 +479,13 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       if (!envRefs) add(hva, UKJENT, lesSandkassen);
       else if (envRefs.has(r.ref)) add(hva, OK);
       else add(hva, MANGLER, r.kind === "integration" ? `Lag integrasjonen i sandkassen i Neo-UI, med typen ${r.app} og navnet «${r.name}» nøyaktig slik (${r.files.join(", ")} peker på den), og kjør «Verifiser»` : `Koble postboksen ${r.email} til sandkassen i Neo-UI, delt og med «Kan sende» (${r.files.join(", ")} sender fra den)`);
+    }
+    // Det kunderepoet sier at det bruker (neo.iBruk) uten at en fil viser det: typen skal finnes i sandkassen.
+    for (const x of sagt.filter((y) => finn(manifester, y.slag, y.type)?.plugin === system && !refs.some((r) => r.slag === y.slag && r.type === y.type))) {
+      const hva = `${x.slag === "postbokser" ? "En postboks" : "En integrasjon"} av typen ${x.type} i sandkassen (${I_BRUK}.${x.slag})`;
+      if (!envRefs) add(hva, UKJENT, lesSandkassen);
+      else if (finnes.some((y) => y.slag === x.slag && y.type === x.type)) add(hva, OK);
+      else add(hva, MANGLER, `${x.slag === "postbokser" ? "Koble postboksen til sandkassen" : "Lag integrasjonen i sandkassen"} i Neo-UI, med typen ${x.type}, og kjør «Verifiser». Brukes den ikke, ta den ut av ${I_BRUK}.${x.slag}`);
     }
     // Sandkassen sier hva som finnes, ikke hva som er i bruk: en type som finnes der uten å være i bruk, er til
     // informasjon.

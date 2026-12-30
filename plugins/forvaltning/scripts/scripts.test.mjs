@@ -72,7 +72,7 @@ test("rapporten viser det planen sier i tillegg, også for en uendret fil", () =
     { ...uendret, action: "create", kind: "caseType", path: "case-types/b.yaml", accessGroups: { ...g, outcome: "link", current: null } },
     { ...uendret, kind: "caseType", path: "case-types/c.yaml", accessGroups: { ...g, outcome: "same", current: ["Parkering"] } },
     { ...uendret, action: "create", kind: "savedView", path: "saved-views/a.yaml", takesDefaultFrom: "Alle saker" },
-    { ...uendret, action: "update", kind: "workflow", path: "workflows/b.yaml", advarsler: [{ nodeId: "n1", melding: "Steget har ikke feltet «mottaker»" }], sandboxBindings: [{ nodeId: "n2", wanted: "ref:integration:KS_FIKS:Fiks", binding: "ref:integration:KS_FIKS:Fiks test" }], removedSampleResponses: ["Hent saken", "Send"] },
+    { ...uendret, action: "update", kind: "workflow", path: "workflows/b.yaml", advarsler: [{ nodeId: "n1", melding: "Steget har ikke feltet «mottaker»" }], sandboxBindings: [{ nodeId: "n2", wanted: "ref:integration:KS_FIKS:Fiks", binding: "ref:integration:KS_FIKS:Fiks test" }], removedSampleResponses: ["Hent saken", "Send"], orgBindings: [{ nodeId: "n3", binding: null }, { nodeId: "n4", binding: "ref:integration:DOCUMASTER/Arkiv" }] },
     { ...uendret, action: "create", kind: "taskTemplateSet", path: "task-template-sets/a.yaml", deferredSteps: true },
   ], notInFiles: { objects: [], problems: [] } });
   assert.deepEqual(md.split("## Det planen sier i tillegg\n\n")[1].split("\n\n")[0].split("\n"), [
@@ -84,6 +84,7 @@ test("rapporten viser det planen sier i tillegg, også for en uendret fil", () =
     "- `saved-views/a.yaml`: Visningen blir standard for lista, i stedet for «Alle saker».",
     "- `workflows/b.yaml`: Advarsel, som ikke stopper noe: Steget har ikke feltet «mottaker»",
     "- `workflows/b.yaml`: Steget `n2` får sandkassens egen integrasjon `ref:integration:KS_FIKS:Fiks test`, fordi `ref:integration:KS_FIKS:Fiks` i fila ikke finnes der.",
+    "- `workflows/b.yaml`: Koblingen settes i organisasjonen, og disse stegene er ikke koblet der: «n3». De skrives ukoblet.",
     "- `workflows/b.yaml`: Prøvesvaret slettes på steg som er borte: «Hent saken», «Send».",
     "- `task-template-sets/a.yaml`: Fila skrives på nytt etter sakstypene: noe i den venter på en sakstype som kobler den.",
   ]);
@@ -105,6 +106,7 @@ test("sjekken mot den committede planen: det gjennomføringen gjør i tillegg, m
     [{}, { takesDefaultFrom: "Alle saker" }],
     [{ sandboxBindings: [{ nodeId: "n", wanted: "a", binding: "b" }] }, { sandboxBindings: [{ nodeId: "n", wanted: "a", binding: "c" }] }],
     [{}, { removedSampleResponses: ["Send"] }],
+    [{}, { deferredSteps: true }],
     [{ accessGroups: g }, { accessGroups: { ...g, missing: ["A"], organizationGroups: [] } }],
   ]) {
     const approved = summary([{ ...fil, ...for_ }]);

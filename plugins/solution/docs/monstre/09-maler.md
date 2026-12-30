@@ -6,7 +6,7 @@ saksbehandleren (eller agenten) skal skrive vurderingen. Dokumentet lages i sake
 av en flyt. Det sendte brevet er beviset for at plikten er oppfylt (`brevet-er-beviset`).
 
 Flettingen leser saksfeltene, partene og kontaktene, statusen, den ansvarlige, organisasjonen og dokumentets egne felt.
-Den leser ikke saksdata, relasjoner eller oppgaver.
+Relasjoner, oppgaver og andre lister flettes med en listeblokk (`mal-ingen-lister`). Saksdata leser den ikke.
 
 ## Kortversjonen
 
@@ -72,10 +72,12 @@ krever: [05-felt-og-saksdata.md#utfall-som-felt]
 opphav: praksis
 ```
 
-- **Gjør:** Lag én vedtaksmal. Merk seksjonene som bare gjelder ett utfall («Ved innvilgelse: …», «Ved avslag: …»), og
-  skriv i en kursiv linje under overskriften at seksjonen slettes ved det andre utfallet. Hold begrunnelsen og
-  klageadgangen felles. Flett utfallet fra utfallsfeltet.
-- **Ikke gjør:** Ikke lag én mal for innvilgelse og én for avslag.
+- **Gjør:** Lag én vedtaksmal. Legg det som bare gjelder ett utfall, i en «Vis når»-blokk (`mergeWhenBlock`) med
+  utfallsfeltet som betingelse, så Neo tar det med bare ved det utfallet. Hold begrunnelsen og klageadgangen felles. Flett
+  utfallet fra utfallsfeltet.
+- **Ikke gjør:** Ikke lag én mal for innvilgelse og én for avslag. Ikke be saksbehandleren slette seksjoner for hånd. Ikke
+  legg en «Vis når» inne i en annen, eller i en liste: betingelsen gjelder saken.
+- **Merk:** Er utfallsfeltet tomt, er blokken uavklart, og feltet meldes som manglende. Sett utfallet før vedtaket flettes.
 - **Hvorfor:** En mal med konklusjonen ferdigskrevet krever at utfallet er bestemt før dokumentet finnes, og to maler må
   holdes i takt for alt de har felles. Utfallet er et valgfelt, og det flettes som etiketten.
 
@@ -84,9 +86,8 @@ opphav: praksis
 
 Utfall: **{{case:utfall}}**
 
-## Ved innvilgelse: beløp og vilkår
-
-_Slett denne seksjonen ved avslag._
+[Vis når utfallet er «Innvilget»]
+## Beløp og vilkår
 ```
 
 Eksempel: utfallet kommer fra skjemaet i handlingen «Send vedtaket», og flyten setter både status og utfallsfeltet fra
@@ -106,8 +107,8 @@ opphav: praksis
   vurderingen skal stå: hva som skal skrives, og hvilken saksdata eller regel det bygger på.
 - **Ikke gjør:** Ikke lag flettefelt for begrunnelser og vurderinger. Ikke lag et saksfelt for en vurdering bare for å
   kunne flette den. Ikke skriv eksempeltekst som kan bli stående.
-- **Hvorfor:** Vurderingen står i saksdata, og flettingen leser ikke saksdata. Et flettefelt uten verdi står igjen som
-  `{{…}}` og meldes som manglende; en veiledning er synlig og må erstattes.
+- **Hvorfor:** Vurderingen står i saksdata, og flettingen leser ikke saksdata. Et flettefelt uten verdi meldes
+  som manglende, og kan stoppe PDF-en (`mal-navnerommet`); en veiledning er synlig og må erstattes.
 
 ## mal-navnerommet Bruk bare flettefeltene Neo kjenner
 
@@ -124,12 +125,12 @@ opphav: praksis
   - `case:number`, `case:title`, `case:status` (etiketten), `case:type` og `case:<feltnavn>` for saksfeltene
   - `party:`, `reporter:`, `representative:` og `cc:` med `name`, `email`, `phone`, `address` eller `orgName`
   - `assignee:name`, `assignee:email` og `org:name`
-  - `system:date` (eller `system:documentDate`, som gir det samme) og `system:time`
+  - `system:date` og `system:time`
   - `document:<feltnavn>` for dokumentets egne felt
-- **Ikke gjør:** Ikke finn opp nøkler som `{{vedtak:begrunnelse}}` eller `{{sak:nummer}}`. Ikke flett saksdata, oppgaver
-  eller relasjoner; det har flettingen ingen nøkkel for.
-- **Hvorfor:** En nøkkel flettingen ikke kjenner, blir stående som `{{…}}` og meldes som manglende. Mønsteret er
-  `{{ord:ord}}`, og alt annet er vanlig tekst.
+- **Ikke gjør:** Ikke finn opp nøkler som `{{vedtak:begrunnelse}}` eller `{{sak:nummer}}`. Ikke flett saksdata: det
+  har flettingen ingen nøkkel for. Oppgaver og relasjoner er lister, og flettes med en listeblokk (`mal-ingen-lister`).
+- **Hvorfor:** En nøkkel flettingen ikke kjenner, meldes som manglende, og stopper PDF-en når flyten krever at alle
+  felt er løst (standard). Er kravet slått av, er feltet usynlig i PDF-en.
 
 ## mal-organisasjonen-flettes Navnet på organisasjonen flettes; bare det som følger av loven skrives fast
 

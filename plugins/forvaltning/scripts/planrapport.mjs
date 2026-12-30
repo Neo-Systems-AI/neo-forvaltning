@@ -3,8 +3,8 @@
 // Neo sitt svar. Før gjennomføringen sammenlignes en ny plan med den committede: samme handling, samme endringer og
 // det samme i tillegg for hver fil.
 
-// Det som sammenlignes: per fil handlingen, endringene og det gjennomføringen gjør i tillegg. `planHash` er med, men sammenlignes ikke: den endres når
-// sandkassen endres, også når planen er den samme.
+// Det som sammenlignes: per fil handlingen, endringene og det gjennomføringen gjør i tillegg. `planHash` er med, men
+// sammenlignes ikke: den endres når sandkassen endres, også når planen er den samme.
 export const summary = (plans) =>
   plans.map((p) => ({
     path: p.path,
@@ -19,6 +19,7 @@ export const summary = (plans) =>
     takesDefaultFrom: p.takesDefaultFrom ?? null,
     sandboxBindings: (p.sandboxBindings ?? []).map(({ nodeId, wanted, binding }) => ({ nodeId, wanted, binding })),
     removedSampleResponses: p.removedSampleResponses ?? [],
+    ukoblet: (p.orgBindings ?? []).filter((b) => !b.binding).map((b) => b.nodeId),
     advarsler: (p.advarsler ?? []).map((a) => a.melding),
     planHash: p.planHash ?? null,
   }));
@@ -37,6 +38,7 @@ export function merknader(p) {
     ...(g?.outcome === "link" && g.missing?.length ? [`Tilgangsgruppene ${navn(g.missing)} finnes ikke, og lages tomme. Gruppene i sandkassen er ${navn(g.organizationGroups)}.`] : []),
     ...(p.takesDefaultFrom ? [`Visningen blir standard for lista, i stedet for «${p.takesDefaultFrom}».`] : []),
     ...p.sandboxBindings.map((b) => `Steget \`${b.nodeId}\` får sandkassens egen integrasjon \`${b.binding}\`, fordi \`${b.wanted}\` i fila ikke finnes der.`),
+    ...(p.ukoblet.length ? [`Koblingen settes i organisasjonen, og disse stegene er ikke koblet der: ${navn(p.ukoblet)}. De skrives ukoblet.`] : []),
     ...(p.removedSampleResponses.length ? [`Prøvesvaret slettes på steg som er borte: ${navn(p.removedSampleResponses)}.`] : []),
     ...(p.deferredSteps ? ["Fila skrives på nytt etter sakstypene: noe i den venter på en sakstype som kobler den."] : []),
   ];
@@ -100,6 +102,7 @@ const ogsaa = (p) =>
     p.accessGroups?.outcome === "link" ? (p.accessGroups.missing ?? []) : [],
     p.sandboxBindings ?? [],
     p.removedSampleResponses ?? [],
+    p.deferredSteps ?? false,
   ]);
 
 // Forskjellene mellom den committede planen og nye svar, per fil. Tom liste: planen er den samme. En fil som var ny eller

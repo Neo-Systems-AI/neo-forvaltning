@@ -228,11 +228,12 @@ miljo:
       dato: ÅÅÅÅ-MM-DD     # dagen steget ble verifisert
       hvordan: ui          # api: et kall eller en kommando · ui: agenten leste siden · bruker: brukeren så det og svarte · kan-ikke
       hva: "Klienten åpnet på nytt i selvbetjeningen: klient-ID-en og scopet ks:fiks"
-      verdier: [maskinporten.klienter.fiks.clientId]   # stiene i config-fila som ble lest tilbake i steget
+      verdier: ["maskinporten.klienter.fiks.clientId@3f2a9c41d07b"]   # verdiene som ble lest tilbake, slik skriptet skriver dem ut
       org: <id>/<kloning>  # organisasjonen i Neo beviset ble ført i, slik skriptet skriver den ut
 ```
 
-- **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`. Uten den står
+- **`verdier`** er stiene i config-fila som ble lest tilbake fra systemet i dette steget, uten `byEnv`, med
+  fingeravtrykket av verdien. Skriptet skriver ut hver av dem. Endres verdien etterpå, gjelder beviset ikke. Uten den står
   verdien som ikke verifisert i miljøet.
 - **`org`** er organisasjonen i Neo beviset ble ført i. Skriptet skriver ut verdien. Et bevis med en annen, eller uten,
   gjelder ikke: sandkassen kan være laget på nytt siden.

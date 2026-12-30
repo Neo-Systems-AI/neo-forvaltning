@@ -226,8 +226,8 @@ export function checkManifest(root, p, m) {
       if (slag === "integrasjoner" && o?.evner === undefined) feil(`${hvor}: evner mangler: evnene integrasjonen må være klar for utover «klar til bruk», eller [] når den ikke har noen. Feltet står uttrykkelig, så forvaltning ikke leser et manifest uten feltet som «ingen»`);
       if (o?.evner !== undefined) {
         const evner = Array.isArray(o.evner) ? o.evner : null;
-        const ok = (e) => e && typeof e === "object" && !Array.isArray(e) && !bare(e, ["id", "navn", "steg", "doc"]).length && /^[a-z][a-z0-9_]*$/.test(String(e.id ?? "")) && typeof e.navn === "string" && e.navn.trim() && strenger(e.steg) && e.steg.length && e.steg.every((s) => /^[A-Z][A-Za-z0-9]*$/.test(s)) && typeof e.doc === "string" && e.doc.trim();
-        if (!evner || !evner.every(ok)) feil(`${hvor}: evner er en liste med { id, navn, steg, doc }: id-en Neo har på evnen (for eksempel send_correspondence), navnet, stegtypene i en flyt som bruker den, slik Neo skriver dem i fila (data.type), og hva som leses i Neo for å se at den er klar`);
+        const ok = (e) => e && typeof e === "object" && !Array.isArray(e) && !bare(e, ["id", "navn", "steg", "doc", "strom"]).length && (e.strom === undefined || e.strom === true) && /^[a-z][a-z0-9_]*$/.test(String(e.id ?? "")) && typeof e.navn === "string" && e.navn.trim() && strenger(e.steg) && e.steg.length && e.steg.every((s) => /^[A-Z][A-Za-z0-9]*$/.test(s)) && typeof e.doc === "string" && e.doc.trim();
+        if (!evner || !evner.every(ok)) feil(`${hvor}: evner er en liste med { id, navn, steg, doc, strom }: id-en Neo har på evnen (for eksempel send_correspondence), navnet, stegtypene i en flyt som bruker den, slik Neo skriver dem i fila (data.type), hva som leses i Neo for å se at den er klar, og strom: true når den bare trengs i en flyt som starter på en strøm`);
         else if (new Set(evner.map((e) => e.id)).size !== evner.length) feil(`${hvor}: en evne står to ganger`);
       }
       if (!OPPSKRIFT.test(String(o?.oppskrift ?? ""))) feil(`${hvor}: oppskrift mangler: hvor stegene står, som docs/<fil>.md#<overskrift>`);

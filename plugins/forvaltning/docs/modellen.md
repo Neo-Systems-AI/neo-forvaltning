@@ -75,7 +75,8 @@ Integrasjonene og klientene er per miljø i Neo: sandkassen har sine, og produks
   `fiks.byEnv.sandkasse.integrasjon`. Det som står rett under `<plugin>`, gjelder alle miljøene. Skriptene leser fila
   slik den gjelder for miljøet de arbeider i, som er sandkassen (`neo.defaultEnv`).
 - **Stegene** hos kunden står én gang, med statusen og beviset per miljø (`miljo` på steget).
-- **En verdi er verifisert i et miljø** når et bevis i det miljøet lister stien (`bevis.verdier`).
+- **En verdi er verifisert i et miljø** når et bevis i det miljøet lister stien med fingeravtrykket av verdien
+  (`bevis.verdier`, `<sti>@<fingeravtrykk>`). Endres verdien, må den leses tilbake på nytt.
 
 ## Valg og verdier som leses tilbake
 

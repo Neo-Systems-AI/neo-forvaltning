@@ -164,7 +164,8 @@ oppdateres.
    `rolle`, `auth`, `utstedere` og scopene, verdiene og hemmelighetene den bærer), `verdier`, `hemmeligheter` og
    `oppskrift`. En integrasjon har også `evner`, uttrykkelig: det den må være klar for utover «klar til bruk», hver
    med `id` slik Neo har den, `navn`, `steg` (stegtypene i en flyt som bruker evnen, slik de står under `steg` i
-   `neo-typer.json`) og `doc` (knappen som måler den i Neo, og hva den krever). Har den ingen, står `evner: []`.
+   `neo-typer.json`), `doc` (knappen som måler den i Neo, og hva den krever), og `strom: true` når den bare trengs i en
+   flyt som starter på en strøm. Har den ingen, står `evner: []`.
    `etablert.mjs` i `forvaltning` lister evnene flytene bruker.
 3. Skriv stegene i oppskriften (`plugins/<system>/docs/`), under overskriften `oppskrift` viser til.
 4. Bump pluginen.
