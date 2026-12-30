@@ -323,7 +323,8 @@ opphav: skrevet
   administrativ enhet, skjerming), valgene i dokumentfeltet «Dokumenttype» og tabellen over dokumenttyper som arkiveres
   (journalposttype U, N eller X).
 - **Ikke gjør:** Ikke bygg egne flyter for saksmappen, dokumentene og henvendelsene. Ikke legg arkivverdiene i en
-  instruks.
+  instruks. Ikke regn med at tabellen for arkivverdier virker i et annet miljø: raden kan ha sakstypens id i Neo, og den
+  er en annen i produksjonen og i en ny sandkasse. Velg sakstypen på nytt der, som et eget steg på kravet om arkiv.
 - **Hvorfor:** Katalogløsningen oppretter saksmappen, journalfører dokumentene og henvendelsene som legges i saken, og avslutter
   saksmappen. En dokumenttype som ikke står i tabellen, arkiveres ikke. En instruks leses av agenten, ikke av flyten.
   Documaster er det eneste arkivet med en ferdig løsning.

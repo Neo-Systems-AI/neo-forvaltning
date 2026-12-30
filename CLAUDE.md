@@ -7,6 +7,8 @@ committes, kan leses av alle.
 
 - **Bare det en kunde eller partner skal bruke.** Det som er internt hos Neo Systems, hører ikke hjemme her.
 - **Ingenting om en enkelt kunde**, heller ikke som eksempel. Bruk oppdiktede eksempler.
+- **Det som står i en plugin, er klart for en kunde.** Pluginen sier ikke at noe er utestet; det føres i planen for arbeidet
+  hos Neo Systems.
 - **Ingen hemmeligheter.** Innloggingen er alltid personens egen; et token eller en verdi står aldri i en fil.
 - **Tynn mal, tykke plugins:** innhold og logikk hører hjemme her, i en versjonert plugin. Malen
   (`neo-forvaltning-mal`) har bare struktur og regler, og henter sjekken herfra.

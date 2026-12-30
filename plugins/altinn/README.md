@@ -101,7 +101,7 @@ Står i [`skills/publish-app/SKILL.md`](./skills/publish-app/SKILL.md), som er d
 | `hendelser --tjenesteeier` | `GET <plattform>/events/api/v1/app/{org}/{app}` | tt02 |
 | `appmeta` | `GET https://<org>.apps.<miljø>/<org>/<app>/api/v1/applicationmetadata` | tt02 |
 
-Plattform-verten er `platform.tt02.altinn.no` i tt02 og `platform.altinn.no` i produksjon. Produksjon er ikke prøvd.
+Plattform-verten er `platform.tt02.altinn.no` i tt02 og `platform.altinn.no` i produksjon.
 
 Hver kjøring skriver miljøet, `GET <adresse> → <status> (<ms>)` og svaret, med tokenene og hemmelighetene sladdet. **Fødselsnumre er skjult** (`personNumber`, `/person/…`) med mindre `--vis-person` er sagt, og innholdet i et data-element hentes bare med `--innhold`. Exit 0 ved 2xx, 1 ved feil eller ikke-2xx, 2 ved feil bruk.
 

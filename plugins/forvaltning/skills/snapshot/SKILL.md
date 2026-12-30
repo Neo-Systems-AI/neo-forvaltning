@@ -74,5 +74,9 @@ Snapshotet tas av sandkassen. Hva som skiller den fra produksjonen, viser forhå
 
 ## Det som ikke er med ennå
 
+Begynner grunnen i `ikke-med.md` med «Bryter reglene for konfig», kommer ikke objektet med av seg selv. Grunnen sier hvilken
+regel det er. Den som forvalter oppsettet, retter objektet i Neo, og så tas snapshotet på nytt. Resten gjelder det Neo ikke
+skriver som fil ennå:
+
 `ikke-med.md` sier hva, per objekt, for eksempel en flyt som tildeler til et bestemt medlem. Det styres i Neo, og står
 som et steg på kravet det gjelder (`blir: steg`). Når Neo tar det med, kommer det med i neste snapshot av seg selv.
