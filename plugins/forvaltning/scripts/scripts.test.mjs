@@ -114,6 +114,9 @@ test("sjekken mot den committede planen: det gjennomføringen gjør i tillegg, m
     assert.deepEqual(differences(approved, [{ ...fil, ...etter }]), ["x.yaml: det gjennomføringen gjør i tillegg, er ikke det samme som i den committede planen"]);
     assert.deepEqual(differences(approved, [{ ...fil, ...etter, action: "unchanged", changes: [] }]), [], "alt skrevet");
   }
+  const kobling = (binding) => ({ ...fil, orgBindings: [{ nodeId: "n", binding }] });
+  assert.match(differences(summary([kobling("ref:integration:X/Y")]), [kobling(null)])[0], /er ikke koblet lenger$/);
+  assert.deepEqual(differences(summary([kobling(null)]), [kobling("ref:integration:X/Y")]), []);
   // En ny gruppe i sandkassen som ikke angår fila, og en advarsel, endrer ikke det som skrives.
   assert.deepEqual(differences(summary([{ ...fil, accessGroups: g }]), [{ ...fil, accessGroups: { ...g, organizationGroups: ["A", "B"] }, advarsler: [{ melding: "x" }] }]), []);
 });

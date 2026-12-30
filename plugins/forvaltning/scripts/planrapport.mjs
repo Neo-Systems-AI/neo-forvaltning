@@ -119,6 +119,7 @@ export function differences(approved, plans) {
     } else if (n.action !== a.action) diffs.push(`${a.path}: var ${a.action}, er nå ${n.action}`);
     else if (JSON.stringify(n.changes) !== JSON.stringify(a.changes)) diffs.push(`${a.path}: endringene er ikke de samme som i den committede planen`);
     else if ((n.action === "create" || n.action === "update") && ogsaa(n) !== ogsaa(a)) diffs.push(`${a.path}: det gjennomføringen gjør i tillegg, er ikke det samme som i den committede planen`);
+    else if ((n.action === "create" || n.action === "update") && n.ukoblet.some((id) => !(a.ukoblet ?? []).includes(id))) diffs.push(`${a.path}: et steg som var koblet i den committede planen, er ikke koblet lenger`);
     now.delete(a.path);
   }
   for (const path of now.keys()) diffs.push(`${path}: var ikke med i den committede planen`);

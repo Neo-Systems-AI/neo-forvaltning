@@ -96,7 +96,9 @@
           "id": "manage_subscriptions",
           "navn": "styre abonnementet på hendelser",
           "steg": [
-            "AltinnHentInnsending"
+            "AltinnHentInnsending",
+            "AltinnHentSkjemadata",
+            "AltinnHentArkivbytes"
           ],
           "strom": true,
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/events"
@@ -105,7 +107,9 @@
           "id": "read_events",
           "navn": "lese hendelser",
           "steg": [
-            "AltinnHentInnsending"
+            "AltinnHentInnsending",
+            "AltinnHentSkjemadata",
+            "AltinnHentArkivbytes"
           ],
           "strom": true,
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:events.subscribe. Uten det kommer ingen innsendinger inn"

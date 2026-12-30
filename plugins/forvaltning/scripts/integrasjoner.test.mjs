@@ -502,6 +502,11 @@ test("et bevis for en verdi gjelder verdien slik den var: endres den, må den le
   const steg = (verdier, o = {}) => [task("fiks", "integrasjon", { hvem: "A", gjor: "agent", miljo: { sandkasse: { status: "ferdig", ...o, bevis: { ...bevis(verdier), ...o.bevis } } } })];
   const kjor = (tasks, integrasjon = "i-1") => rad(analyse({ data: { ...BRUK, fiks: { ...BRUK.fiks, integrasjon } }, refs: FIKS, environment: { organization: { id: "a" }, integrations: [{ ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks, kundeOrg: ORG, personaer: PERS }), "fiks", /^fiks\.integrasjon/);
   const V = fores("fiks.integrasjon");
+  // Beviset for et annet felt på klienten dekker ikke klient-ID-en.
+  const K = "maskinporten.klienter.fiks";
+  const klient = (clientId) => rad(analyse({ data: { ...BRUK, maskinporten: { ...BRUK.maskinporten, klienter: { fiks: { ...BRUK.maskinporten.klienter.fiks, clientId } } } }, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: [task("maskinporten", "klient", { hvem: "A", gjor: "agent", miljo: { sandkasse: { status: "ferdig", bevis: bevis([fores(`${K}.clientId`), fores(`${K}.scopes`)]) } } })], kundeOrg: ORG, personaer: PERS }), "maskinporten", /clientId/);
+  assert.equal(klient("abc"), undefined);
+  assert.match(klient("ny").hva, /den er endret etter at beviset ble ført$/);
   assert.equal(kjor(steg([V])), undefined);
   assert.match(kjor(steg([V]), "i-2").hva, /ikke verifisert i sandkasse: den er endret etter at beviset ble ført$/);
   assert.match(kjor(steg(["fiks.integrasjon"])).hva, /beviset har ikke fingeravtrykket av verdien$/);
@@ -514,6 +519,10 @@ test("det neo.iBruk sier, måles mot sandkassen, og steg som venter på hverandr
   const data = { ...BRUK, neo: { ...BRUK.neo, iBruk: { integrasjoner: ["KS_FIKS"] } } };
   const kjor = (integrations) => rad(analyse({ data, refs: [], environment: { organization: { id: "a" }, integrations, mailboxes: [] }, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: [], kundeOrg: ORG, personaer: PERS }), "fiks", /av typen KS_FIKS i sandkassen \(neo\.iBruk/).status;
   assert.deepEqual([kjor([]), kjor([{ appName: "KS_FIKS", name: "Fiks", ref: "ref:integration:KS_FIKS/Fiks" }])], ["mangler", "ok"]);
+  const sso = analyse({ data: { ...BRUK, neo: { ...BRUK.neo, iBruk: { innlogging: ["ENTRA_ID"] } } }, refs: [], environment: { organization: { id: "a" }, integrations: [], mailboxes: [] }, keyNames: new Set(), plugins: ["entra"], tasks: [], kundeOrg: ORG, personaer: PERS });
+  assert.equal(rad(sso, "entra", /neo\.iBruk/), undefined, "svaret fra Neo sier ikke innloggingen");
+  const gjort = [task("fiks", "a", { hvem: "A", gjor: "agent", etter: ["b", "c"] }), task("fiks", "b", { hvem: "A", gjor: "agent", etter: ["a"], miljo: { sandkasse: { status: "ferdig", bevis: bevis() } } }), task("fiks", "c", { hvem: "A", gjor: "agent" })];
+  assert.equal(rad(analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: gjort, kundeOrg: ORG, personaer: PERS }), "fiks", /^fiks\/a/).status, "venter", "et ferdig steg holder ingen tilbake");
   const ring = [task("fiks", "a", { hvem: "A", gjor: "agent", etter: ["b"] }, "Først"), task("fiks", "b", { hvem: "A", gjor: "agent", etter: ["a"] }, "Så")];
   const r = analyse({ data: BRUK, refs: FIKS, keyNames: new Set(), plugins: ["fiks", "maskinporten"], tasks: ring, kundeOrg: ORG, personaer: PERS });
   assert.deepEqual([rad(r, "fiks", /^fiks\/a/).status, rad(r, "fiks", /^fiks\/b/).status], ["mangler", "mangler"]);

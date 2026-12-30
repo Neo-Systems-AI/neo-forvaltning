@@ -131,9 +131,9 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
 2. Lager integrasjonen av typen `ALTINN_APPS` med navnet pekeren i `oppsett/` har, og velger klienten.
 3. Peker det som viste til appene i forvalterens organisasjon, om til appene i kundens organisasjon.
 4. Trykker «Verifiser» på integrasjonen, og fører svaret som bevis.
-5. Lager abonnementet på hver app under «Hendelses-abonnement» på integrasjonen. Uten det kommer ingen innsendinger
-   inn. Leser at det står som aktivt, og fører det som bevis på steget for abonnementet i `hos-kunden.md`: maskinklienten
-   kan ikke lese det, så `etablert.mjs` ser det bare der.
+5. Lager abonnementet på hver app under fanen «Abonnement» på integrasjonen. Uten det kommer ingen innsendinger
+   inn. Leser at det står som «Aktiv», og fører det som bevis på kravet for inntaket, som et steg i Neo (`blir: steg`):
+   maskinklienten kan ikke lese det, så `etablert.mjs` ser det bare der.
 6. Sender prosessene vedtak eller meldinger i Altinn: velger meldingstjenesten under «Meldingstjeneste» på
    integrasjonen, lagrer, og leser at det står «Klar til å sende» der. Integrasjonen kan stå som klar til bruk uten
    at den er klar til å sende. Trykk «Verifiser» igjen

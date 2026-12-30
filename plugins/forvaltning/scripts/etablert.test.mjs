@@ -194,7 +194,9 @@ test("en flyt som starter på en strøm og leser en innsending, trenger at integ
 
 test("et steg som følger en integrasjon som ikke er i bruk, er ikke gjort", () => {
   const s = steget({ steg: "Integrasjonen lages", fields: { folger: ["integrasjon:fiks"] } });
-  const ubrukt = { ...GRONN, systems: [...GRONN.systems, { system: "fiks", navn: "KS Fiks", rolle: "system", status: "ok", neste: "", hvorfor: [], rader: [] }] };
+  const ubrukt = { ...GRONN, systems: [...GRONN.systems, { system: "fiks", navn: "KS Fiks", rolle: "system", status: "ok", neste: "", hvorfor: [], ikkeIBruk: true, rader: [] }] };
+  const egen = { ...ubrukt, systems: ubrukt.systems.map((x) => ({ ...x, ikkeIBruk: false })) };
+  assert.equal(stegene(uendret({ integrasjoner: egen, steg: [STEGET, s] })).find((x) => /Integrasjonen lages/.test(x.hva)).status, "ok", "kundens eget system uten plugin");
   const r = stegene(uendret({ integrasjoner: ubrukt, steg: [STEGET, s] })).find((x) => /Integrasjonen lages/.test(x.hva));
   assert.deepEqual([r.status, /ikke er i bruk/.test(r.hva), /gjelder-ikke/.test(r.neste)], ["mangler", true, true]);
 });

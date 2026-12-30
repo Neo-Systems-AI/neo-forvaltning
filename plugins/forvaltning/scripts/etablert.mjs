@@ -128,7 +128,7 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
       const navn = typeof doc.spec?.name === "string" ? doc.spec.name : null;
       const ubundet = [];
       const org = [];
-      const paaStrom = strommer(doc).length > 0;
+      const paaStrom = nodene(doc).some((n) => n.data.type === "EventReceived" && strommer(n).length);
       for (const n of nodene(doc)) {
         const type = n.data.type;
         if (n.data.integrationId === "org") {
@@ -268,11 +268,11 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   if (!integrasjoner) add("Oversikten over integrasjonene er ikke lest", ULEST, "Kjør integrasjoner.mjs, og rett det den sier");
   else {
     for (const s of integrasjoner.systems) {
+      if (s.ikkeIBruk) ikkeIBruk.add(`integrasjon:${s.system}`);
       const n = s.rader.filter((r) => ![OK, INFO, FORBEHOLD].includes(r.status)).length;
       const forbehold = s.rader.filter((r) => r.status === FORBEHOLD).length;
       if (s.status === OK && forbehold) add(`${tittel(s)}: ${forbehold} steg er ført som ferdig uten at ${forbehold === 1 ? "det" : "de"} kan verifiseres`, FORBEHOLD, null, `integrasjon:${s.system}`);
       else if (s.status === OK) {
-        if (!s.hvorfor?.length) ikkeIBruk.add(`integrasjon:${s.system}`);
         add(`${tittel(s)}${s.hvorfor?.length ? "" : " (ikke i bruk)"}`, OK, null, `integrasjon:${s.system}`);
       }
       else add(`${tittel(s)}: ${n === 1 ? "1 rad er ikke grønn" : `${n} rader er ikke grønne`} i oversikten`, s.status === UKJENT ? ULEST : s.status === BEVIS ? BEVIS : MANGLER, s.neste, `integrasjon:${s.system}`);
