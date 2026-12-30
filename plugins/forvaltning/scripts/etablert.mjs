@@ -151,7 +151,7 @@ export function behovene({ docs = [], manifester = {}, steg = STEG }) {
           const integrasjon = ref ? decode(ref[1]) : null;
           const nokkel = `evne:${e.type}/${integrasjon ?? "org"}/${e.evne.id}`;
           legg(evner, nokkel, path, { type: e.type, plugin: e.plugin, integrasjon, evne: e.evne, noder: [] });
-          evner.get(nokkel).noder.push({ file: path, id: n.id ?? null });
+          evner.get(nokkel).noder.push({ file: path, id: n.id ?? null, ...(ref ? { peker: ref[0] } : {}) });
         }
       }
       for (const s of strommer(doc)) legg(strom, s, path);
@@ -381,10 +381,11 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
     const peker = `ref:integration:${encode(e.type)}/${encode(e.integrasjon ?? "")}`;
     // Har sandkassen sin egen integrasjon i stedet for den fila navngir, er det den steget kaller, og den som måles.
     const koblet = e.integrasjon
-      ? [...new Set(e.noder.map((n) => liste(planFor.get(n.file)?.sandboxBindings).find((x) => x?.nodeId === n.id && x.wanted === peker)?.binding ?? peker))]
+      ? [...new Set(e.noder.map((n) => liste(planFor.get(n.file)?.sandboxBindings).find((x) => x?.nodeId === n.id && x.wanted === n.peker)?.binding ?? peker))]
       : [...new Set(e.noder.map((n) => liste(planFor.get(n.file)?.orgBindings).find((x) => x?.nodeId === n.id)?.binding ?? null))];
     if (!environment || environment.feil) add(`${e.type}${e.integrasjon ? ` «${e.integrasjon}»` : ""}, ${bruker}: integrasjonene i ${miljo} er ikke lest${ikkeLest(environment)}`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt", e.nokkel);
     else if (e.integrasjon && plan?.feil && !liste(environment.integrations).some((x) => x?.ref === peker) && liknende({ kind: "integration", type: e.type }, environment).length) add(`${e.type} «${e.integrasjon}», ${bruker}: sandkassen har ikke integrasjonen med det navnet, og planen, som sier hvilken stegene bruker, er ikke lest`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt", e.nokkel);
+    else if (e.integrasjon && koblet.includes(peker) && !liste(environment.integrations).some((x) => x?.ref === peker) && e.noder.some((n) => planFor.get(n.file)?.action === "rejected") && liknende({ kind: "integration", type: e.type }, environment).length) add(`${e.type} «${e.integrasjon}», ${bruker}: en fil er avvist i planen, så det er ikke avgjort hvilken integrasjon steget får`, ULEST, "Rett det planen sier om fila først, slik raden under Filene sier, og kjør på nytt", e.nokkel);
     else if (koblet.includes(null)) add(`${e.type} (koblingen er satt i organisasjonen), ${bruker}: et steg er ikke koblet, så evnen kan ikke leses`, ULEST, "Koble steget først, slik raden under Koblingene sier, og kjør på nytt", e.nokkel);
     else {
       const svar = koblet.map((ref) => evnen(environment, ref, e.evne));

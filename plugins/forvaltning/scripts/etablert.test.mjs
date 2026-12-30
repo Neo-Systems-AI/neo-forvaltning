@@ -234,6 +234,12 @@ test("evnene måles med det Neo sier om integrasjonen, også når koblingen er s
   assert.deepEqual(hos(egen).map(([s, h]) => [s, h.split(",")[0]]), Array(4).fill(["ok", "ALTINN_APPS «Altinn tt02»"]));
   assert.deepEqual(hos(PLAN).map(([s]) => s), Array(4).fill("mangler"), "planen gir ikke stegene en annen");
   assert.deepEqual(hos({ feil: "403" }).map(([s]) => s), Array(4).fill(ULEST), "planen er ikke lest");
+  const avvist = hos(PLAN.map((p) => ({ ...p, action: "rejected" })));
+  assert.deepEqual([avvist.map(([s]) => s), avvist.every(([, h]) => /avvist i planen, så det er ikke avgjort/.test(h))], [Array(4).fill(ULEST), true]);
+  // Neo gir `wanted` ordrett fra fila, også med liten f i %2f.
+  const skrå = behovene({ docs: lest({ "oppsett/workflows/v.yaml": VEDTAK.replace("Altinn test", "A%2fB") }), manifester: ALLE });
+  const skråPlan = [{ path: "workflows/v.yaml", action: "unchanged", orgBindings: [], sandboxBindings: [{ nodeId: "send", wanted: "ref:integration:ALTINN_APPS/A%2fB", binding: EGEN }] }];
+  assert.match(rad(etablert({ ...ALT(), behov: skrå, plan: skråPlan, environment }), "Evnene", /sende vedtak/).hva, /^ALTINN_APPS «Altinn tt02», .* er klar/);
   const umaltEgen = { ...environment, integrations: environment.integrations.map((i) => ({ ...i, capabilities: i.capabilities.map((c) => ({ ...c, state: "not_verified" })) })) };
   assert.deepEqual(hos(egen, umaltEgen).map(([s]) => s), Array(4).fill("mangler"), "sandkassens egen må være målt");
 });

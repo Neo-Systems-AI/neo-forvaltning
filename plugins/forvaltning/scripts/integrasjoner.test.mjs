@@ -310,6 +310,13 @@ test("sandkassens integrasjon og postboks kan hete noe annet enn i produksjonen:
   // Aldri grønt når en av filene ikke får den, er avvist, eller får en som ikke finnes.
   for (const plan of [[fil(a, [[F, T]])], [fil(a, [[F, T]]), fil(b, [])], [fil(a, [[F, T]]), fil(b, [[F, T]], { action: "rejected" })], [fil(a, [[F, T]]), fil(b, [[F, "ref:integration:KS_FIKS/Borte"]])]]) assert.equal(med(plan)[0].status, "mangler");
   assert.match(med([])[0].neste, /velger kundens org-admin i promoteringen i Neo hvilken i produksjonen den svarer til\. Ellers lag integrasjonen/);
+  // En avvist fil avgjør ingenting: raden ber om å rette den, ikke om å lage en ny integrasjon.
+  const [nei] = med([fil(a, [[F, T]]), fil(b, [], { action: "rejected" })]);
+  assert.match(nei.hva, /oppsett\/workflows\/b\.yaml er avvist i planen/);
+  assert.doesNotMatch(nei.neste, /[Ll]ag integrasjonen/);
+  // Miljøet har bare postboksene som kan sende. Planen sier hvilken steget får.
+  const [, stum] = med([fil(a, [[F, T], [P, PT]]), fil(b, [[F, T]])], { ...environment, mailboxes: [] });
+  assert.deepEqual([stum.status, stum.neste], ["mangler", "Slå på «Kan sende» på postboksen i Neo-UI i sandkassen"]);
   // Planen er ikke lest: ikke kjent. Finnes ingen av typen, er det rødt uansett.
   assert.deepEqual(med({ feil: "403" }).map((x) => x.status), ["ukjent", "ukjent"]);
   assert.match(med({ feil: "403" })[0].hva, /er ikke lest: 403$/);

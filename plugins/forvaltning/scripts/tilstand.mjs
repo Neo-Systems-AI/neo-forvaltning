@@ -5,7 +5,8 @@
 // Skriptet holder filene i <oppsettDir> mot filene Neo selv skriver for sandkassen (`GET /api/config/export`, med
 // maskinklienten). En fil er det samme objektet når stien er den samme: Neo gir hver fil stien fra typen og nøkkelen.
 // Innholdet sammenlignes ikke her; det gjør planen. En sandkasse uten kundens oppsett har fortsatt filer:
-// standardoppsettet Neo gir hver org.
+// standardoppsettet Neo gir hver org. Planen (`POST /api/config/plan-set`, som ikke lagrer) leses bare når en integrasjon
+// ikke finnes med navnet i fila: den sier om stegene får sandkassens egen i stedet.
 //
 //   ny               repoet har ingen løsning og ingen filer i oppsettet. En ny kunde: forklar det sandkassen har, og
 //                    legg fram veivalget
@@ -77,7 +78,7 @@ export function tilstanden({ repo = [], neo = [], losninger = [], refs = [], env
   // Finnes ikke navnet, men en annen av typen, avgjør planen. Er den ikke lest, er svaret ikke kjent.
   const iSandkassen = (r) => (!lest ? null : refFinnes(r, environment, egne) || Array.isArray(plan) || !liknende(r, environment).length ? refFinnes(r, environment, egne) : null);
   const integrasjoner = refs.map((r) => ({ ref: r.ref, hva: refHva(r), hvorfor: refHvorfor(r), system: r.system, files: r.files, iSandkassen: iSandkassen(r), ...(r.kind === "steg-ukjent" ? { avgjores: false } : {}) }));
-  return { tilstand, ...(feil ? { feil } : {}), bak, repo: repo.length, neo: neo.length, losninger, mangler, bareINeo, integrasjoner, ...(environment?.feil ? { integrasjonerFeil: environment.feil } : plan?.feil ? { integrasjonerFeil: `planen: ${plan.feil}` } : {}) };
+  return { tilstand, ...(feil ? { feil } : {}), bak, repo: repo.length, neo: neo.length, losninger, mangler, bareINeo, integrasjoner, ...(environment?.feil ? { integrasjonerFeil: environment.feil } : plan?.feil ? { planFeil: plan.feil } : {}) };
 }
 
 export { origin };
@@ -149,7 +150,7 @@ function visTilstanden(t, { miljo, dir }) {
   out.push(`Sandkassen (${miljo}): ${t.neo} filer${t.repo ? (har ? `, ${har} av dem i ${dir}/` : `, ingen av dem i ${dir}/`) : ""}.`, "");
   const linjer = (alle) => {
     const ut = [];
-    for (const i of alle) ut.push(`   - ${i.hva}: ${i.avgjores === false ? "kan ikke avgjøres" : i.iSandkassen === null ? `sandkassen er ikke lest${t.integrasjonerFeil ? ` (${t.integrasjonerFeil})` : ""}` : i.iSandkassen ? "finnes i sandkassen" : "mangler i sandkassen"}. ${i.hvorfor}${i.avgjores === false ? ". Oppdater pluginen forvaltning (/forvaltning:oppdater)" : i.system ? "" : ". Ingen plugin kjenner typen"}`);
+    for (const i of alle) ut.push(`   - ${i.hva}: ${i.avgjores === false ? "kan ikke avgjøres" : i.iSandkassen === null ? (t.planFeil ? `ikke avgjort: planen er ikke lest (${t.planFeil})` : `sandkassen er ikke lest${t.integrasjonerFeil ? ` (${t.integrasjonerFeil})` : ""}`) : i.iSandkassen ? "finnes i sandkassen" : "mangler i sandkassen"}. ${i.hvorfor}${i.avgjores === false ? ". Oppdater pluginen forvaltning (/forvaltning:oppdater)" : i.system ? "" : ". Ingen plugin kjenner typen"}`);
     return ut;
   };
   if (t.tilstand === NY) {
@@ -169,7 +170,7 @@ function visTilstanden(t, { miljo, dir }) {
     out.push(`Tilstand: fortsett. Sandkassen er bak repoet: den har ${har} av ${t.repo} filer i ${dir}/, og mangler ${t.mangler.length} (${perMappe(t.mangler)}). Det er løkka etter bygg, ikke en gjenoppbygging.`, "");
     out.push("Neste: fortsett der arbeidet står: overleveringen i løsningens push/, og åpne PR-er. Planen (/forvaltning:plan) viser det som mangler, og gjennomføringen legger det inn.");
     const uten = t.integrasjoner.filter((i) => i.iSandkassen !== true);
-    if (uten.length) out.push("", "Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen:", ...linjer(uten), "   Hva hver trenger: oversikten over integrasjonene, integrasjoner.mjs (/forvaltning:integrasjoner).");
+    if (uten.length) out.push("", "Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen eller ikke er avgjort:", ...linjer(uten), "   Hva hver trenger: oversikten over integrasjonene, integrasjoner.mjs (/forvaltning:integrasjoner).");
   } else {
     out.push(t.repo ? `Tilstand: fortsett. Sandkassen har alle ${t.repo} filene i ${dir}/.` : `Tilstand: fortsett. ${t.losninger.length === 1 ? "Løsningen" : "Løsningene"} ${t.losninger.join(", ")} har ingen filer i ${dir}/ ennå.`, "");
     out.push(t.repo ? "Neste: fortsett der arbeidet står: overleveringen i løsningens push/, og åpne PR-er. Planen viser om innholdet er likt." : "Neste: fortsett løypa der løsningen står: overleveringen i løsningens push/, og åpne PR-er.");
