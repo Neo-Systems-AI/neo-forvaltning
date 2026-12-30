@@ -37,7 +37,7 @@ export function ikkeMed(notExported) {
   return [
     "# Ikke med i filene",
     "",
-    "Dette finnes i organisasjonen, men Neo skriver det ikke som fil ennå. Det styres i Neo, ikke fra repoet.",
+    "Dette finnes i organisasjonen, men er ikke med i filene. Det styres i Neo. Et objekt som bryter reglene for konfig, rettes i Neo og kommer med i neste snapshot.",
     "",
     "| Type | Navn | Hvorfor |",
     "|---|---|---|",

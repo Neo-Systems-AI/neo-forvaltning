@@ -128,12 +128,13 @@ opphav: praksis
 - **Gjør:** Skriv betingelsen («Klar når») over sakens felt og de innebygde (status, statusgruppe, statuskategori),
   relasjonene, kildene, dokumentene, oppgavene, kontaktene og forslagene om relasjoner og nye saker. Bruk kvantorene
   «minst én», «alle», «ingen» og antall, med et krav på objektenes egne felt. For oppgavene kan du velge malene de er
-  laget fra (`taskTemplateIds`), og kreve at de er åpne eller fullført (`status`).
-- **Ikke gjør:** Ikke lag en betingelse om at en handling har kjørt. Ikke krev noe om et dokuments innebygde egenskaper;
-  dokumentet har bare sine egne felt i betingelsen. Ikke vent på metadataforslagene eller på
+  laget fra (`taskTemplateIds`), og kreve at de er åpne eller fullført (`status: open` eller `status: completed`). For dokumentene
+  kan du velge malen de er laget fra (`templateId`).
+- **Ikke gjør:** Ikke lag en betingelse om at en handling har kjørt. Ikke krev noe om dokumentets status eller
+  andre innebygde egenskaper. Ikke vent på metadataforslagene eller på
   saksdata; de kan ikke leses i betingelsen. Ikke skill mellom arbeid gjort for hånd og av Neo.
 - **Hvorfor:** Betingelsen bruker filterets operatorer og betyr det samme som i sakslista. Den åpner bare «Neste»; et
-  menneske gjør steget ferdig. Et krav på et dokument må derfor stå i et felt på dokumentet.
+  menneske gjør steget ferdig. Et annet krav på et dokument må derfor stå i et felt på dokumentet.
 
 ```yaml
 # Eksempel, en tilskuddsrunde: alle søknadene er vurdert og har poengsum
@@ -153,7 +154,7 @@ gjelder: [caseType.wizard.steps.condition]
 opphav: praksis
 ```
 
-- **Gjør:** Kombiner «alle» med et krav (`where`) når steget skal vente på at hvert punkt er gjort. Legg kravet om at et
+- **Gjør:** Kombiner «alle» med et krav (`where`, eller `status` på oppgavene) når steget skal vente på at hvert punkt er gjort. Legg kravet om at et
   felt er utfylt, her.
 - **Ikke gjør:** Ikke regn med at «alle» er oppfylt når det ikke finnes noen.
 - **Hvorfor:** «Alle» krever minst ett objekt, så et steg om at feltet er utfylt på alle punktene, er ikke klart før det
@@ -174,9 +175,9 @@ opphav: forslag
   skiller brevet, «Dokumenttype» fra grunnoppsettet (`09-maler.md#brevet-er-beviset`), satt av flyten som lager eller
   sender det. Arbeidet er en oppgave. Bekreftelsen er beviset for at et menneske har sett det.
 - **Ikke gjør:** Ikke lag en saksdatamal eller en avkrysning for plikten. Ikke skriv betingelsen som «oppgaven er
-  ferdig».
+  ferdig»: en fullført oppgave viser ikke at brevet finnes.
 - **Hvorfor:** Dokumentet, oppgaven og bekreftelsen er det Neo registrerer selv, med tidspunkt og aktør. Betingelsen kan
-  ikke kjenne igjen et dokument på innholdet, bare på dokumentets egne felt.
+  ikke kjenne igjen et dokument på innholdet, bare på malen og dokumentets egne felt.
 
 ```yaml
 - name: Send forhåndsvarsel

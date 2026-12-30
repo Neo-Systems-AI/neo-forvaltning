@@ -89,7 +89,7 @@ Står i [`skills/publish-app/SKILL.md`](./skills/publish-app/SKILL.md), som er d
 
 **Tokenet.** Et Maskinporten-token for kundens klient (JWT-grant) veksles til et Altinn-token med `GET /authentication/api/v1/exchange/maskinporten` på plattform-verten. Altinn-tokenet brukes mot Storage, app-API-et og Events.
 
-| Kommando | Endepunkt | Prøvd |
+| Kommando | Endepunkt | Miljø |
 |---|---|---|
 | `token` | Maskinporten, så vekslingen | tt02 |
 | `instanser [--app \| --org] [--part] [--ko] [--antall]` | `GET <plattform>/storage/api/v1/instances?appId=…` | tt02 |
