@@ -1,9 +1,9 @@
 // Planen til PR-en, satt sammen av svarene fra Neo (`konfig.mjs plan`): planen per fil fra `plan-set` og det
 // sandkassen har uten fil fra `not-in-files`. Skriptet vurderer ingenting selv: hva som endres, og om det går, er
-// Neo sitt svar. Før gjennomføringen sammenlignes en ny plan med den committede: samme handling og samme endringer
-// for hver fil.
+// Neo sitt svar. Før gjennomføringen sammenlignes en ny plan med den committede: samme handling, samme endringer og
+// det samme i tillegg for hver fil.
 
-// Det som sammenlignes: per fil handlingen og endringene. `planHash` er med, men sammenlignes ikke: den endres når
+// Det som sammenlignes: per fil handlingen, endringene og det gjennomføringen gjør i tillegg. `planHash` er med, men sammenlignes ikke: den endres når
 // sandkassen endres, også når planen er den samme.
 export const summary = (plans) =>
   plans.map((p) => ({
@@ -17,6 +17,9 @@ export const summary = (plans) =>
     geoSources: (p.geoSources ?? []).filter((g) => g.status !== "available").map(({ sourceKey, status }) => ({ sourceKey, status })),
     accessGroups: p.accessGroups && p.accessGroups.outcome !== "same" ? p.accessGroups : null,
     takesDefaultFrom: p.takesDefaultFrom ?? null,
+    sandboxBindings: (p.sandboxBindings ?? []).map(({ nodeId, wanted, binding }) => ({ nodeId, wanted, binding })),
+    removedSampleResponses: p.removedSampleResponses ?? [],
+    advarsler: (p.advarsler ?? []).map((a) => a.melding),
     planHash: p.planHash ?? null,
   }));
 
@@ -28,10 +31,13 @@ export function merknader(p) {
   const g = p.accessGroups;
   return [
     ...p.funn.map((f) => `Funn: ${f}`),
+    ...p.advarsler.map((a) => `Advarsel, som ikke stopper noe: ${a}`),
     ...p.geoSources.map((k) => `Kartkilden \`${k.sourceKey}\` ${KILDE[k.status] ?? `har statusen ${k.status}`}.`),
     ...(g?.outcome === "differs" ? [`Tilgangsgruppene på sakstypen er ${navn(g.current)} i sandkassen og ${navn(g.wanted)} i fila. Gjennomføringen endrer dem ikke.`] : []),
     ...(g?.outcome === "link" && g.missing?.length ? [`Tilgangsgruppene ${navn(g.missing)} finnes ikke, og lages tomme. Gruppene i sandkassen er ${navn(g.organizationGroups)}.`] : []),
     ...(p.takesDefaultFrom ? [`Visningen blir standard for lista, i stedet for «${p.takesDefaultFrom}».`] : []),
+    ...p.sandboxBindings.map((b) => `Steget \`${b.nodeId}\` får sandkassens egen integrasjon \`${b.binding}\`, fordi \`${b.wanted}\` i fila ikke finnes der.`),
+    ...(p.removedSampleResponses.length ? [`Prøvesvaret slettes på steg som er borte: ${navn(p.removedSampleResponses)}.`] : []),
     ...(p.deferredSteps ? ["Fila skrives på nytt etter sakstypene: noe i den venter på en sakstype som kobler den."] : []),
   ];
 }
@@ -87,6 +93,15 @@ export function markdown({ plans, notInFiles }) {
   return out.join("\n");
 }
 
+// Det gjennomføringen gjør utover endringene i fila. Neo stopper også om det er et annet enn i planen den får hashen fra.
+const ogsaa = (p) =>
+  JSON.stringify([
+    p.takesDefaultFrom ?? null,
+    p.accessGroups?.outcome === "link" ? (p.accessGroups.missing ?? []) : [],
+    p.sandboxBindings ?? [],
+    p.removedSampleResponses ?? [],
+  ]);
+
 // Forskjellene mellom den committede planen og nye svar, per fil. Tom liste: planen er den samme. En fil som var ny eller
 // endret i den committede planen og nå er uendret, er alt skrevet: greina ble gjennomført under løkka, og main
 // gjennomføres etter merge. Den er ikke en forskjell, og hoppes over.
@@ -100,6 +115,7 @@ export function differences(approved, plans) {
       // alt skrevet
     } else if (n.action !== a.action) diffs.push(`${a.path}: var ${a.action}, er nå ${n.action}`);
     else if (JSON.stringify(n.changes) !== JSON.stringify(a.changes)) diffs.push(`${a.path}: endringene er ikke de samme som i den committede planen`);
+    else if ((n.action === "create" || n.action === "update") && ogsaa(n) !== ogsaa(a)) diffs.push(`${a.path}: det gjennomføringen gjør i tillegg, er ikke det samme som i den committede planen`);
     now.delete(a.path);
   }
   for (const path of now.keys()) diffs.push(`${path}: var ikke med i den committede planen`);

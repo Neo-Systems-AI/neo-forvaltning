@@ -72,6 +72,7 @@ test("rapporten viser det planen sier i tillegg, også for en uendret fil", () =
     { ...uendret, action: "create", kind: "caseType", path: "case-types/b.yaml", accessGroups: { ...g, outcome: "link", current: null } },
     { ...uendret, kind: "caseType", path: "case-types/c.yaml", accessGroups: { ...g, outcome: "same", current: ["Parkering"] } },
     { ...uendret, action: "create", kind: "savedView", path: "saved-views/a.yaml", takesDefaultFrom: "Alle saker" },
+    { ...uendret, action: "update", kind: "workflow", path: "workflows/b.yaml", advarsler: [{ nodeId: "n1", melding: "Steget har ikke feltet «mottaker»" }], sandboxBindings: [{ nodeId: "n2", wanted: "ref:integration:KS_FIKS:Fiks", binding: "ref:integration:KS_FIKS:Fiks test" }], removedSampleResponses: ["Hent saken", "Send"] },
     { ...uendret, action: "create", kind: "taskTemplateSet", path: "task-template-sets/a.yaml", deferredSteps: true },
   ], notInFiles: { objects: [], problems: [] } });
   assert.deepEqual(md.split("## Det planen sier i tillegg\n\n")[1].split("\n\n")[0].split("\n"), [
@@ -81,6 +82,9 @@ test("rapporten viser det planen sier i tillegg, også for en uendret fil", () =
     "- `case-types/a.yaml`: Tilgangsgruppene på sakstypen er ingen i sandkassen og «Parkering» i fila. Gjennomføringen endrer dem ikke.",
     "- `case-types/b.yaml`: Tilgangsgruppene «Parkering» finnes ikke, og lages tomme. Gruppene i sandkassen er «Byggesak».",
     "- `saved-views/a.yaml`: Visningen blir standard for lista, i stedet for «Alle saker».",
+    "- `workflows/b.yaml`: Advarsel, som ikke stopper noe: Steget har ikke feltet «mottaker»",
+    "- `workflows/b.yaml`: Steget `n2` får sandkassens egen integrasjon `ref:integration:KS_FIKS:Fiks test`, fordi `ref:integration:KS_FIKS:Fiks` i fila ikke finnes der.",
+    "- `workflows/b.yaml`: Prøvesvaret slettes på steg som er borte: «Hent saken», «Send».",
     "- `task-template-sets/a.yaml`: Fila skrives på nytt etter sakstypene: noe i den venter på en sakstype som kobler den.",
   ]);
 });
@@ -92,6 +96,24 @@ test("sjekken mot den committede planen: samme endringer går, ny planHash telle
   const changed = plans.map((p) => (p.path === "case-types/byggesak.yaml" ? { ...p, changes: [] } : p));
   assert.deepEqual(differences(approved, changed), ["case-types/byggesak.yaml: endringene er ikke de samme som i den committede planen"]);
   assert.deepEqual(differences(approved, [...plans, { action: "create", path: "workflows/ny.yaml", changes: [] }]), ["workflows/ny.yaml: var ikke med i den committede planen"]);
+});
+
+test("sjekken mot den committede planen: det gjennomføringen gjør i tillegg, må være det samme", () => {
+  const fil = { action: "update", path: "x.yaml", changes: [{ path: "name", before: "a", after: "b" }] };
+  const g = { wanted: ["A"], missing: [], organizationGroups: ["A"], current: null, outcome: "link" };
+  for (const [for_, etter] of [
+    [{}, { takesDefaultFrom: "Alle saker" }],
+    [{ sandboxBindings: [{ nodeId: "n", wanted: "a", binding: "b" }] }, { sandboxBindings: [{ nodeId: "n", wanted: "a", binding: "c" }] }],
+    [{}, { removedSampleResponses: ["Send"] }],
+    [{ accessGroups: g }, { accessGroups: { ...g, missing: ["A"], organizationGroups: [] } }],
+  ]) {
+    const approved = summary([{ ...fil, ...for_ }]);
+    assert.deepEqual(differences(approved, [{ ...fil, ...for_ }]), []);
+    assert.deepEqual(differences(approved, [{ ...fil, ...etter }]), ["x.yaml: det gjennomføringen gjør i tillegg, er ikke det samme som i den committede planen"]);
+    assert.deepEqual(differences(approved, [{ ...fil, ...etter, action: "unchanged", changes: [] }]), [], "alt skrevet");
+  }
+  // En ny gruppe i sandkassen som ikke angår fila, og en advarsel, endrer ikke det som skrives.
+  assert.deepEqual(differences(summary([{ ...fil, accessGroups: g }]), [{ ...fil, accessGroups: { ...g, organizationGroups: ["A", "B"] }, advarsler: [{ melding: "x" }] }]), []);
 });
 
 test("gjennomføringen fra main etter løkka: en fil som var ny eller endret og nå er uendret, er alt skrevet", () => {
