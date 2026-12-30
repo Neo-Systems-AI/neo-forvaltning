@@ -75,6 +75,10 @@ Integrasjonene og klientene er per miljø i Neo: sandkassen har sine, og produks
   `fiks.byEnv.sandkasse.integrasjon`. Det som står rett under `<plugin>`, gjelder alle miljøene. Skriptene leser fila
   slik den gjelder for miljøet de arbeider i, som er sandkassen (`neo.defaultEnv`).
 - **Stegene** hos kunden står én gang, med statusen og beviset per miljø (`miljo` på steget).
+- **Navnene** kan være ulike. En fil har navnene på integrasjonene og postboksene i produksjonen, og sandkassen kan ha
+  sine egne («Fiks» og «Fiks test»). Neo sier i planen hvilken steget får (`sandboxBindings`), og `integrasjoner.mjs`,
+  `tilstand.mjs` og `etablert.mjs` følger det. Vet ikke Neo hvilken som svarer til hvilken, avviser planen fila, og
+  kundens org-admin velger det i promoteringen i Neo.
 - **En verdi er verifisert i et miljø** når et bevis i det miljøet lister stien med fingeravtrykket av verdien
   (`bevis.verdier`, `<sti>@<fingeravtrykk>`). Endres verdien, må den leses tilbake på nytt.
 

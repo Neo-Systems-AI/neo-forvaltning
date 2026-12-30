@@ -218,10 +218,10 @@ test("en type med både en peker og et steg uten peker har én rad, med begge gr
   const filer = { "oppsett/workflows/a.yaml": flyt([["DocumasterOpprettJournalpost", "ref:integration:DOCUMASTER/Arkivet"], ["DocumasterOpprettDokument", "org"]]) };
   const refs = iRepo(filer);
   assert.deepEqual(refs.map((r) => r.ref), ["ref:integration:DOCUMASTER/Arkivet", "steg:DOCUMASTER"]);
-  const iSandkassen = (integrations) => part(kjor({ refs, environment: { integrations, mailboxes: [] }, plugins: ["documaster"] }), "documaster").rader.filter((x) => /sandkassen/.test(x.hva)).map((x) => [x.status, x.hva]);
+  const iSandkassen = (integrations) => part(kjor({ refs, environment: { integrations, mailboxes: [] }, plan: [], plugins: ["documaster"] }), "documaster").rader.filter((x) => /sandkassen/.test(x.hva)).map((x) => [x.status, x.hva]);
   // Pekeren sier navnet: det er den raden som gjelder, også når en annen integrasjon av typen finnes.
   assert.deepEqual(iSandkassen([]), [["mangler", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen"]]);
-  assert.deepEqual(iSandkassen([{ appName: "DOCUMASTER", name: "Annet", ref: "ref:integration:DOCUMASTER/Annet" }]), [["mangler", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen"]]);
+  assert.deepEqual(iSandkassen([{ appName: "DOCUMASTER", name: "Annet", ref: "ref:integration:DOCUMASTER/Annet" }]), [["mangler", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen: finnes ikke med det navnet, og planen fra Neo gir ikke hvert steg sandkassens egen («Annet» (DOCUMASTER))"]]);
   assert.deepEqual(iSandkassen([{ appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" }]), [["ok", "Integrasjonen «Arkivet» (DOCUMASTER) i sandkassen"]]);
   assert.deepEqual(part(kjor({ refs, plugins: ["documaster"] }), "documaster").hvorfor.map((h) => h.split(":")[0]), ["DOCUMASTER «Arkivet»", "DOCUMASTER, koblet i organisasjonen"]);
   // Ingen plugin kjenner typen: én linje, med filene.
@@ -290,9 +290,59 @@ test("et bevis gjelder bare organisasjonen i Neo det ble ført i", () => {
   assert.equal(rad(kjor({ systemDirs: ["krr"], plugins: ["krr"], tasks: [steg], environment: null }), "krr", /^krr\/avtale/), undefined, "uten Neo holdes beviset ikke mot noe");
 });
 
+test("sandkassens integrasjon og postboks kan hete noe annet enn i produksjonen: planen fra Neo avgjør, ikke navnet", async () => {
+  const F = "ref:integration:KS_FIKS/Fiks";
+  const T = "ref:integration:KS_FIKS/Fiks test";
+  const P = "ref:mailbox:MICROSOFT/post@k.example";
+  const PT = "ref:mailbox:MICROSOFT/test@k.example";
+  const a = "oppsett/workflows/a.yaml";
+  const b = "oppsett/workflows/b.yaml";
+  const refs = [{ ...ref(F), files: [a, b] }, { ...ref(P), files: [a] }];
+  const environment = { integrations: [{ appName: "KS_FIKS", name: "Fiks test", ref: T }], mailboxes: [{ provider: "MICROSOFT", email: "test@k.example", ref: PT }] };
+  const fil = (path, bindings, mer = {}) => ({ path: path.replace("oppsett/", ""), action: "unchanged", sandboxBindings: bindings.map(([wanted, binding], i) => ({ nodeId: `n${i}`, wanted, binding })), ...mer });
+  const med = (plan, env = environment) => {
+    const r = kjor({ refs, environment: env, plan, plugins: ["fiks", "maskinporten", "entra"] });
+    return [rad(r, "fiks", /^Integrasjonen «Fiks»/), rad(r, "entra", /^Postboksen post@/)];
+  };
+  const [i, p] = med([fil(a, [[F, T], [P, PT]]), fil(b, [[F, T]])]);
+  assert.deepEqual([i.status, i.hva], ["ok", "Integrasjonen «Fiks» (KS_FIKS) i sandkassen: Neo gir stegene sandkassens egen, «Fiks test» (KS_FIKS)"]);
+  assert.deepEqual([p.status, p.hva], ["ok", "Postboksen post@k.example (MICROSOFT) i sandkassen: Neo gir stegene sandkassens egen, test@k.example (MICROSOFT)"]);
+  // Aldri grønt når en av filene ikke får den, er avvist, eller får en som ikke finnes.
+  for (const plan of [[fil(a, [[F, T]])], [fil(a, [[F, T]]), fil(b, [])], [fil(a, [[F, T]]), fil(b, [[F, T]], { action: "rejected" })], [fil(a, [[F, T]]), fil(b, [[F, "ref:integration:KS_FIKS/Borte"]])]]) assert.equal(med(plan)[0].status, "mangler");
+  assert.match(med([])[0].neste, /velger kundens org-admin i promoteringen i Neo hvilken i produksjonen den svarer til\. Ellers lag integrasjonen/);
+  // Planen er ikke lest: ikke kjent. Finnes ingen av typen, er det rødt uansett.
+  assert.deepEqual(med({ feil: "403" }).map((x) => x.status), ["ukjent", "ukjent"]);
+  assert.match(med({ feil: "403" })[0].hva, /er ikke lest: 403$/);
+  assert.deepEqual(med(null, { integrations: [], mailboxes: [] }).map((x) => x.status), ["mangler", "mangler"]);
+
+  // Skriptet leser planen selv, og bare når navnet mangler og sandkassen har en annen av typen.
+  const root = mkdtempSync(join(tmpdir(), "integrasjoner-"));
+  write(root, ".claude/neo.config.json", JSON.stringify({ ...DATA, hvelv: "<hvelv>" }));
+  write(root, a, flyt([["FiksFolkeregisterOppslag", F]]));
+  execFileSync("git", ["init", "-q", root]);
+  const cwd = process.cwd();
+  process.chdir(root);
+  try {
+    const les = async (navn) => {
+      const kall = [];
+      const linjer = [];
+      const api = { get: async () => ({ integrations: [{ appName: "KS_FIKS", name: navn, ref: `ref:integration:KS_FIKS/${navn}` }], mailboxes: [] }), post: async (sti, body) => (kall.push([sti, body.files.map((f) => f.path)]), { files: [fil(a, [[F, T]])] }) };
+      await main([], { log: (l) => linjer.push(l), probe: { api, plugins: ["fiks"] } });
+      return [kall, linjer.join("\n")];
+    };
+    const [kall, ut] = await les("Fiks test");
+    assert.deepEqual(kall, [["/api/config/plan-set", ["workflows/a.yaml"]]]);
+    assert.match(ut, /✅ Integrasjonen «Fiks» \(KS_FIKS\) i sandkassen: Neo gir stegene sandkassens egen, «Fiks test»/);
+    assert.deepEqual((await les("Fiks"))[0], [], "navnet finnes: planen trengs ikke");
+  } finally {
+    process.chdir(cwd);
+    rmSync(root, { recursive: true });
+  }
+});
+
 test("en ny Fiks-integrasjon hos en kunde: bare kunderepoet endres, med en peker til", () => {
   const refs = [ref("ref:integration:KS_FIKS/Fiks"), ref("ref:integration:KS_FIKS/Fiks barnehage")];
-  const r = kjor({ refs, environment: { integrations: [{ appName: "KS_FIKS", name: "Fiks", ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, plugins: ["fiks", "maskinporten"] });
+  const r = kjor({ refs, environment: { integrations: [{ appName: "KS_FIKS", name: "Fiks", ref: "ref:integration:KS_FIKS/Fiks" }], mailboxes: [] }, plan: [], plugins: ["fiks", "maskinporten"] });
   assert.equal(rad(r, "fiks", /«Fiks» \(KS_FIKS\)/).status, "ok");
   assert.match(rad(r, "fiks", /«Fiks barnehage» \(KS_FIKS\)/).neste, /med typen KS_FIKS og navnet «Fiks barnehage» nøyaktig slik/);
 });

@@ -97,6 +97,12 @@ test("CLI: leser oppsettet i repoet og filene Neo skriver for sandkassen; et kal
     assert.match(tom.ut, /KS_FIKS «Fiks»: mangler i sandkassen\. oppsett\/workflows\/inntak\.yaml peker på den/);
     const json = await kjor(["--json"], api({ ok: true, files: [{ path: "workflows/inntak.yaml", text: FLYT }] }));
     assert.deepEqual([JSON.parse(json.ut).tilstand, JSON.parse(json.ut).miljo], [FORTSETT, "sandkasse"]);
+    // Sandkassen har en annen av typen: planen sier om den brukes i stedet. Svarer ikke planen, er det ikke kjent.
+    const annen = { integrations: [{ appName: "KS_FIKS", name: "Fiks test", ref: "ref:integration:KS_FIKS/Fiks test" }], mailboxes: [] };
+    const medPlan = async (post) => (await kjor([], { ...api({ ok: true, files: [] }, annen), post })).ut;
+    assert.match(await medPlan(async () => ({ files: [{ path: "workflows/inntak.yaml", action: "create", sandboxBindings: [{ nodeId: "n", wanted: "ref:integration:KS_FIKS/Fiks", binding: "ref:integration:KS_FIKS/Fiks test" }] }] })), /KS_FIKS «Fiks»: finnes i sandkassen/);
+    assert.match(await medPlan(async () => ({ files: [{ path: "workflows/inntak.yaml", action: "rejected" }] })), /KS_FIKS «Fiks»: mangler i sandkassen/);
+    assert.match(await medPlan(async () => { throw new Error("403 Forbidden"); }), /KS_FIKS «Fiks»: sandkassen er ikke lest \(planen: 403 Forbidden\)/);
     const utenMiljoet = await kjor([], api({ ok: true, files: [] }, new Error("GET /api/config/environment → 403 Forbidden")));
     assert.equal(utenMiljoet.kode, 0, "filene er lest, så tilstanden står");
     assert.match(utenMiljoet.ut, /Tilstand: gjenoppbygging/);

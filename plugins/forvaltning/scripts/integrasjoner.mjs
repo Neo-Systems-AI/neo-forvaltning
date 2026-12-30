@@ -115,8 +115,50 @@ export const orgen = (environment) => {
   return environment.clone?.runId ? `${id}/${environment.clone.runId}` : id;
 };
 export const avTypen = (type, environment) => (environment.integrations ?? []).filter((x) => x.appName === type);
-export const refFinnes = (r, environment) =>
-  r.kind === "steg-ukjent" ? null : r.kind === "steg" || r.kind === "steg-ugyldig" ? avTypen(r.type, environment).length > 0 : [...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].some((x) => x.ref === r.ref);
+
+// Integrasjonene og postboksene sandkassen har, og dem av samme slag og type som en peker.
+const alleIMiljoet = (environment) => [...(environment?.integrations ?? []), ...(environment?.mailboxes ?? [])];
+export const liknende = (r, environment) =>
+  r.kind === "integration" ? avTypen(r.type, environment) : r.kind === "mailbox" ? (environment?.mailboxes ?? []).filter((x) => x.provider === r.provider) : [];
+// «Fiks test» (KS_FIKS), av pekeren.
+export const pekernavn = (ref) => {
+  const r = parseRef(ref, {});
+  return !r ? ref : r.kind === "integration" ? `«${r.name}» (${r.app})` : `${r.email} (${r.provider})`;
+};
+const navngir = (r) => r.kind === "integration" || r.kind === "mailbox";
+
+// Fila har navnene på integrasjonene i produksjonen, og sandkassen kan ha sine egne («Fiks» og «Fiks test»). Hvilken
+// som svarer til hvilken, vet bare Neo: planen sier det per steg (`sandboxBindings`, med `wanted` og `binding`). Navnet
+// alene avgjør derfor ikke. Planen trengs når en peker ikke finnes med navnet, og sandkassen har en annen av typen.
+export const trengerPlanen = (refs, environment) =>
+  !!environment && !environment.feil && refs.some((r) => navngir(r) && !alleIMiljoet(environment).some((x) => x.ref === r.ref) && liknende(r, environment).length > 0);
+
+// Pekeren → pekerne til dem sandkassen har i stedet. Bare når planen sier det for hver fil som har pekeren, og det
+// den viser til, finnes i sandkassen. `plan` er filene i svaret fra Neo, med stien under `dir`.
+export function sandkassensEgne({ refs, plan, dir, environment }) {
+  const ut = new Map();
+  if (!Array.isArray(plan) || !environment || environment.feil) return ut;
+  const finnes = new Set(alleIMiljoet(environment).map((x) => x.ref));
+  for (const r of refs.filter((x) => navngir(x) && !finnes.has(x.ref))) {
+    const perFil = r.files.map((f) => (plan.find((p) => `${dir}/${p?.path}` === f && p.action !== "rejected")?.sandboxBindings ?? []).filter((b) => b?.wanted === r.ref).map((b) => b.binding));
+    if (perFil.length && perFil.every((b) => b.length && b.every((x) => finnes.has(x)))) ut.set(r.ref, [...new Set(perFil.flat())]);
+  }
+  return ut;
+}
+
+// Planen for alle filene, samlet. Bare lesing: Neo prøver dem uten å lagre. Feiler kallet, er svaret grunnen.
+export async function lesPlanen(api, files) {
+  try {
+    const svar = await api.post("/api/config/plan-set", { files });
+    return Array.isArray(svar?.files) ? svar.files : { feil: "Neo svarte ikke med en plan for filene" };
+  } catch (e) {
+    return { feil: String(e?.message ?? e).split("\n")[0] };
+  }
+}
+export const oppsettfilene = (root, dir) => yamlFiles(join(root, dir)).map((p) => ({ path: relative(join(root, dir), p).split(sep).join("/"), text: readFileSync(p, "utf8") }));
+
+export const refFinnes = (r, environment, egne = new Map()) =>
+  egne.has(r.ref) ? true : r.kind === "steg-ukjent" ? null : r.kind === "steg" || r.kind === "steg-ugyldig" ? avTypen(r.type, environment).length > 0 : [...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].some((x) => x.ref === r.ref);
 
 const yamlFiles = (dir) => {
   if (!existsSync(dir)) return [];
@@ -280,9 +322,10 @@ function klientOrg(manifester, data, k, kundeOrg) {
  * - `plugins`: pluginene som er på; `systemDirs`: mappene i integrasjoner/; `tasks`: oppgavene hos kunden;
  * - `manifester`: manifestene til pluginene (manifester.mjs);
  * - `miljo`: miljøet i Neo som måles (standard: neo.defaultEnv). `data` er config-fila slik den gjelder der;
- * - `kundeOrg`: kundens organisasjonsnummer (kunde.yaml); `personaer`: personaene (lesPersonaer).
+ * - `kundeOrg`: kundens organisasjonsnummer (kunde.yaml); `personaer`: personaene (lesPersonaer);
+ * - `plan`: filene i planen fra Neo, `{ feil }`, eller null når den ikke er lest; `dir`: mappa filene i den ligger i.
  */
-export function analyse({ data, refs = [], environment = null, keyNames = null, plugins = [], systemDirs = [], tasks: alleSteg = [], manifester = manifestene(), miljo = get(data, "neo.defaultEnv") ?? "sandkasse", kundeOrg = null, personaer = [] }) {
+export function analyse({ data, refs = [], environment = null, keyNames = null, plugins = [], systemDirs = [], tasks: alleSteg = [], manifester = manifestene(), miljo = get(data, "neo.defaultEnv") ?? "sandkasse", kundeOrg = null, personaer = [], plan = null, dir = "oppsett" }) {
   // Hvert steg med statusen og beviset i miljøet som måles. Et bevis fra en annen organisasjon i Neo gjelder ikke.
   const org = orgen(environment);
   const orgFelt = org ? `, org: ${org}` : "";
@@ -312,6 +355,7 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
   const status = new Map(tasks.filter((t) => !t.error).map((t) => [t.ref, t.m.status]));
   const envRefs = environment && !environment.feil ? new Set([...(environment.integrations ?? []), ...(environment.mailboxes ?? [])].map((x) => x.ref)) : null;
   const finnes = iSandkassen(environment);
+  const egne = sandkassensEgne({ refs, plan, dir, environment });
 
   const out = [];
   for (const system of systems) {
@@ -479,6 +523,9 @@ export function analyse({ data, refs = [], environment = null, keyNames = null, 
       const hva = r.kind === "integration" ? `Integrasjonen «${r.name}» (${r.app}) i sandkassen` : `Postboksen ${r.email} (${r.provider}) i sandkassen`;
       if (!envRefs) add(hva, UKJENT, lesSandkassen);
       else if (envRefs.has(r.ref)) add(hva, OK);
+      else if (egne.has(r.ref)) add(`${hva}: Neo gir stegene sandkassens egen, ${egne.get(r.ref).map(pekernavn).join(" og ")}`, OK);
+      else if (liknende(r, environment).length && !Array.isArray(plan)) add(`${hva}: finnes ikke med det navnet, men sandkassen har ${liknende(r, environment).map((x) => pekernavn(x.ref)).join(", ")}. Planen fra Neo sier om den brukes i stedet, og er ikke lest${plan?.feil ? `: ${plan.feil}` : ""}`, UKJENT, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
+      else if (liknende(r, environment).length) add(`${hva}: finnes ikke med det navnet, og planen fra Neo gir ikke hvert steg sandkassens egen (${liknende(r, environment).map((x) => pekernavn(x.ref)).join(", ")})`, MANGLER, `Les hva planen sier om ${filene(r.files)} (/forvaltning:plan). Er det en av dem som skal brukes i sandkassen, velger kundens org-admin i promoteringen i Neo hvilken i produksjonen den svarer til. Ellers ${r.kind === "integration" ? `lag integrasjonen i sandkassen i Neo-UI, med typen ${r.app} og navnet «${r.name}» nøyaktig slik, og kjør «Verifiser»` : `koble postboksen ${r.email} til sandkassen i Neo-UI, delt og med «Kan sende»`}`);
       else add(hva, MANGLER, r.kind === "integration" ? `Lag integrasjonen i sandkassen i Neo-UI, med typen ${r.app} og navnet «${r.name}» nøyaktig slik (${r.files.join(", ")} peker på den), og kjør «Verifiser»` : `Koble postboksen ${r.email} til sandkassen i Neo-UI, delt og med «Kan sende» (${r.files.join(", ")} sender fra den)`);
     }
     // Det kunderepoet sier at det bruker (neo.iBruk) uten at en fil viser det: typen skal finnes i sandkassen. Svaret
@@ -574,6 +621,8 @@ export async function oversikt({ probe = {}, utenNeo = false } = {}) {
       kilde = `Sandkassen kunne ikke leses: ${environment.feil}`;
     }
   }
+  const dir = oppsettDir(data);
+  const plan = probe.plan ?? (!utenNeo && trengerPlanen(refs, environment) ? await lesPlanen(probe.api ?? neoApi(apiSettings(data)), oppsettfilene(root, dir)) : null);
   let keyNames = null;
   if (data?.hvelv && !/</.test(String(data.hvelv))) {
     try {
@@ -590,7 +639,7 @@ export async function oversikt({ probe = {}, utenNeo = false } = {}) {
   }
   const kundeOrg = String(readKunde(root).data?.kunde?.organisasjonsnummer ?? "").replace(/\s/g, "") || null;
   const alleSteg = readTasks(root);
-  const r = { ...analyse({ data, refs, environment, keyNames, plugins: probe.plugins ?? enabled(root), systemDirs, tasks: alleSteg, manifester, miljo, kundeOrg, personaer: lesPersonaer(root) }), merknader: fra?.merknader ?? [] };
+  const r = { ...analyse({ data, refs, environment, keyNames, plugins: probe.plugins ?? enabled(root), systemDirs, tasks: alleSteg, manifester, miljo, kundeOrg, personaer: lesPersonaer(root), plan, dir }), merknader: fra?.merknader ?? [] };
   return { root, data, miljo, manifester, refs, environment, kilde, fra, tasks: alleSteg, r };
 }
 

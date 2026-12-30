@@ -225,6 +225,17 @@ test("evnene måles med det Neo sier om integrasjonen, også når koblingen er s
   assert.deepEqual(alle(uendret({ environment: { feil: "fetch failed" } })).map(([s]) => s), Array(5).fill(ULEST));
   const ukoblet = med(() => ({}), PLAN.map((p) => ({ ...p, orgBindings: [{ nodeId: "arkiver", binding: null }] })));
   assert.match(rad(ukoblet, "Evnene", /arkivere/).hva, /et steg er ikke koblet, så evnen kan ikke leses$/);
+  // Sandkassen har sin egen integrasjon i stedet for den fila navngir: planen sier hvilken, og den måles.
+  const EGEN = "ref:integration:ALTINN_APPS/Altinn tt02";
+  const environment = { ...MILJO, integrations: MILJO.integrations.map((i) => (i.appName === "ALTINN_APPS" ? { ...i, name: "Altinn tt02", ref: EGEN } : i)) };
+  const NODE = { "workflows/inntak.yaml": "hent", "workflows/vedtak.yaml": "send" };
+  const egen = PLAN.map((p) => ({ ...p, sandboxBindings: NODE[p.path] ? [{ nodeId: NODE[p.path], wanted: "ref:integration:ALTINN_APPS/Altinn test", binding: EGEN }] : [] }));
+  const hos = (plan, env = environment) => alle(uendret({ plan, environment: env })).slice(0, 4);
+  assert.deepEqual(hos(egen).map(([s, h]) => [s, h.split(",")[0]]), Array(4).fill(["ok", "ALTINN_APPS «Altinn tt02»"]));
+  assert.deepEqual(hos(PLAN).map(([s]) => s), Array(4).fill("mangler"), "planen gir ikke stegene en annen");
+  assert.deepEqual(hos({ feil: "403" }).map(([s]) => s), Array(4).fill(ULEST), "planen er ikke lest");
+  const umaltEgen = { ...environment, integrations: environment.integrations.map((i) => ({ ...i, capabilities: i.capabilities.map((c) => ({ ...c, state: "not_verified" })) })) };
+  assert.deepEqual(hos(egen, umaltEgen).map(([s]) => s), Array(4).fill("mangler"), "sandkassens egen må være målt");
 });
 
 test("planen: tilgangsgrupper som er andre i Neo, og funn i en fil, er ikke grønt selv om fila er uendret", () => {

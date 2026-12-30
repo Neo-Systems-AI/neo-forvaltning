@@ -22,7 +22,9 @@
 //                                           geo_source:read). En global kilde, eller en annens, er ikke nok
 //   Evnene           evne:<TYPE>/<navn>/<id>  en integrasjon kan være klar for én bruk og ikke for en annen. Manifestet
 //                                           til systemet sier hvilke steg som bruker en evne (`evner`), og Neo sier om
-//                                           evnen er klar, med den siste målingen (`capabilities` i miljøet)
+//                                           evnen er klar, med den siste målingen (`capabilities` i miljøet). Heter
+//                                           integrasjonen noe annet i sandkassen, sier planen hvilken steget får
+//                                           (`sandboxBindings`)
 //   Flytene          flyt:<navn>            hver flyt i filene er slått på, kjører versjonen i fila, og får hendelsene
 //                                           sine (`GET /api/workflows`, scopet workflow:read)
 //   Veiviserne       veiviser:<sakstype>    hver veiviser i filene er publisert, uten endringer som ikke er publisert
@@ -52,7 +54,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NeoApiError } from "./lib/neo-api.mjs";
-import { BEVIS, FORBEHOLD, groenn, INFO, MANGLER, OK, orgen, oversikt, STEG, tittel, UAVGJORT, UAVGJORT_NESTE, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
+import { BEVIS, FORBEHOLD, groenn, INFO, lesPlanen, liknende, MANGLER, OK, orgen, oversikt, STEG, tittel, UAVGJORT, UAVGJORT_NESTE, UKJENT, Usage as IntegrasjonerUsage } from "./integrasjoner.mjs";
 import { yamlFiles } from "./konfig.mjs";
 import { erklart, I_BRUK, oppforinger } from "./manifester.mjs";
 import { iMiljo, kravSteg, parseYaml, solutionStatus } from "./sjekk.mjs";
@@ -367,7 +369,8 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   if (!behov.kartkilder.length && !behov.kartuttrykk.length) add(`Ingen fil i ${dir}/ peker på en kartkilde`, OK);
 
   // Evnene: stegene i flytene som bruker en evne integrasjonen må være klar for. Neo har målt den, og sier hva som
-  // mangler. For et steg med koblingen i organisasjonen sier planen hvilken integrasjon det er.
+  // mangler. For et steg med koblingen i organisasjonen sier planen hvilken integrasjon det er, og det samme når
+  // sandkassen har sin egen integrasjon i stedet for den fila navngir.
   add = del("Evnene");
   for (const u of behov.uavklart) {
     const hvem = u.plugin ? `pluginen ${u.plugin} sier ikke evnene sine` : "ingen plugin kjenner typen";
@@ -375,10 +378,13 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   }
   for (const e of behov.evner) {
     const bruker = `evnen «${e.evne.navn}» (${filene(e.files)} bruker den)`;
+    const peker = `ref:integration:${encode(e.type)}/${encode(e.integrasjon ?? "")}`;
+    // Har sandkassen sin egen integrasjon i stedet for den fila navngir, er det den steget kaller, og den som måles.
     const koblet = e.integrasjon
-      ? [`ref:integration:${encode(e.type)}/${encode(e.integrasjon)}`]
+      ? [...new Set(e.noder.map((n) => liste(planFor.get(n.file)?.sandboxBindings).find((x) => x?.nodeId === n.id && x.wanted === peker)?.binding ?? peker))]
       : [...new Set(e.noder.map((n) => liste(planFor.get(n.file)?.orgBindings).find((x) => x?.nodeId === n.id)?.binding ?? null))];
     if (!environment || environment.feil) add(`${e.type}${e.integrasjon ? ` «${e.integrasjon}»` : ""}, ${bruker}: integrasjonene i ${miljo} er ikke lest${ikkeLest(environment)}`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt", e.nokkel);
+    else if (e.integrasjon && plan?.feil && !liste(environment.integrations).some((x) => x?.ref === peker) && liknende({ kind: "integration", type: e.type }, environment).length) add(`${e.type} «${e.integrasjon}», ${bruker}: sandkassen har ikke integrasjonen med det navnet, og planen, som sier hvilken stegene bruker, er ikke lest`, ULEST, "Se at trappa er grønn (check-setup.mjs), og kjør på nytt", e.nokkel);
     else if (koblet.includes(null)) add(`${e.type} (koblingen er satt i organisasjonen), ${bruker}: et steg er ikke koblet, så evnen kan ikke leses`, ULEST, "Koble steget først, slik raden under Koblingene sier, og kjør på nytt", e.nokkel);
     else {
       const svar = koblet.map((ref) => evnen(environment, ref, e.evne));
@@ -574,12 +580,11 @@ function sakstypenavn(eksport, slug) {
 
 export async function main(argv, { log = console.log, probe = {} } = {}) {
   if (argv.some((a) => a !== "--json")) throw new Usage("Bruk: node etablert.mjs [--json]");
-  let t, o;
+  let t;
   try {
     t = await lesTilstanden({ probe });
-    o = await oversikt({ probe: { ...probe, api: t.api, environment: t.environment ?? undefined } });
   } catch (e) {
-    if (e instanceof TilstandUsage || e instanceof IntegrasjonerUsage) throw new Usage(e.message);
+    if (e instanceof TilstandUsage) throw new Usage(e.message);
     throw e;
   }
   const { root, miljo, dir, api } = t;
@@ -595,16 +600,15 @@ export async function main(argv, { log = console.log, probe = {} } = {}) {
     }
   }
   const eksport = t.feil ? { feil: t.feil } : t.svar;
-  let plan = null;
-  if (t.feil) plan = { feil: t.feil };
-  else if (files.length) {
-    try {
-      const svar = await api.post("/api/config/plan-set", { files });
-      plan = Array.isArray(svar?.files) ? svar.files : { feil: "Neo svarte ikke med en plan for filene" };
-    } catch (e) {
-      plan = { feil: grunn(e) };
-    }
-  } else plan = [];
+  // Uten filer er det ingenting å planlegge. Planen leses én gang, og gjelder også oversikten over integrasjonene.
+  const plan = t.feil ? { feil: t.feil } : (t.plan ?? (files.length ? await lesPlanen(api, files) : []));
+  let o;
+  try {
+    o = await oversikt({ probe: { ...probe, api, environment: t.environment ?? undefined, plan } });
+  } catch (e) {
+    if (e instanceof IntegrasjonerUsage) throw new Usage(e.message);
+    throw e;
+  }
   const behov = behovene({ docs, manifester: o.manifester });
   // Sakstypen en veiviser hører til, kan stå bare i sandkassen: navnet leses da av eksporten.
   for (const v of behov.veivisere.filter((x) => x.sakstype && !x.sakstypenavn)) v.sakstypenavn = sakstypenavn(eksport, v.sakstype);
