@@ -2,10 +2,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { enabled, host, likeAdresser, render, report, rows, tokenFeil, trappa } from "./check-setup.mjs";
+import { TILGANGER } from "./tilganger.mjs";
 
 // Manifestene leses fra pluginene i dette repoet, ikke fra markedsplassen på maskinen.
 process.env.NEO_FORVALTNING_MANIFESTER = fileURLToPath(new URL("../..", import.meta.url));
@@ -70,7 +71,8 @@ test("hver nøkkel med kilden, MCP-serveren eller maskinklienten, klienten en pl
 });
 
 // Trappa med verden byttet ut: verktøyene, innloggingene, hvelvet og Neo svarer det testen sier.
-const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], origin = "git@ghe.eksempel.test:kunde/oppsett.git", token = true, installert = null, malen = { mal: "0.10.0", sjekk: "4.5.0" } } = {}) => {
+const ALLE_SCOPENE = TILGANGER.flatMap(([, ressurs, h]) => Object.values(h).map((x) => `${ressurs}:${x}`)).join(" ");
+const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], origin = "git@ghe.eksempel.test:kunde/oppsett.git", token = true, scope = ALLE_SCOPENE, installert = null, malen = { mal: "0.10.0", sjekk: "4.5.0" } } = {}) => {
   const kall = [];
   return {
     kall,
@@ -86,7 +88,7 @@ const verden = ({ mangler = [], ute = [], nokler = ["neo--sandkasse-klient"], or
       keyNames: () => new Set(nokler),
       token: async () => {
         if (!token) throw new Error("Neo avslo tokenet");
-        return { scope: "workflow:read" };
+        return { scope };
       },
       environment: async () => ({ integrations: [], mailboxes: [] }),
       node: () => "22.1.0",
@@ -260,6 +262,21 @@ test("maskinklienten og nøklene: det som mangler i hvelvet, og et token Neo avs
   assert.ok(!mk.rader.some((r) => r.hva === "Neo godtar maskinklienten"), "uten nøkkelen spørres ikke Neo");
   const avslatt = await trappa({ root: ferdig(), probe: verden({ token: false }).probe });
   assert.equal(avslatt.find((x) => x.id === "maskinklient").rader.at(-1).verdi, "Neo avslo tokenet");
+});
+
+test("en maskinklient uten alle tilgangene er rød, med radene i skjemaet og hva som gjøres", async () => {
+  const trinn4 = async (o) => (await trappa({ root: ferdig(), probe: verden(o).probe })).find((x) => x.id === "maskinklient");
+  const t = await trinn4({ scope: ALLE_SCOPENE.replace("form:read ", "").replace("saved_view:manage_global ", "") });
+  assert.equal(t.status, "rod");
+  assert.equal(t.rader.at(-1).verdi, "mangler Skjemaer (Se); Felles visninger (Forvalte)");
+  assert.match(t.neste, /^Lag en ny maskinklient i sandkasse/);
+  assert.deepEqual([(await trinn4({})).status, (await trinn4({ scope: "" })).status], ["ok", "ok"], "uten scopene i svaret er det ukjent, ikke rødt");
+});
+
+test("tabellen over tilganger i start er den trappa måler mot", () => {
+  const start = readFileSync(new URL("../skills/start/SKILL.md", import.meta.url), "utf8");
+  const rader = [...start.matchAll(/^\| ([^|]+) \| `([a-z_]+)` \| ([^|]+) \| [^|]+ \|$/gm)].map((m) => [m[1], m[2], m[3].split(", ")]);
+  assert.deepEqual(rader, TILGANGER.map(([rad, ressurs, h]) => [rad, ressurs, Object.keys(h)]));
 });
 
 test("integrasjonene er ikke et trinn: et system som mangler alt, gjør ikke trappa rød, og trinn 4 krever bare nøkkelen til maskinklienten", async () => {

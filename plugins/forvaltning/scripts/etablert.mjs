@@ -250,7 +250,7 @@ export function etablert({ behov, dekning = new Map(), integrasjoner = null, eks
   };
   // Et svar fra Neo som ikke er lest: raden sier hvorfor, og hvilket scope klienten mangler.
   const ikkeLest = (svar) => (svar?.feil ? ` (${svar.feil})` : "");
-  const gjorLest = (svar, scope, raden) => (svar?.funksjon ? "Organisasjonen mangler funksjonen Neo nevner: si det til forvalteren" : svar?.scope ? `Gi maskinklienten scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
+  const gjorLest = (svar, scope, raden) => (svar?.funksjon ? "Organisasjonen mangler funksjonen Neo nevner: si det til forvalteren" : svar?.scope ? `Maskinklienten mangler scopet ${scope} («Se» på raden «${raden}» under API-klienter i Neo). Gjør det trappa sier i trinn 4 (check-setup.mjs), og kjør på nytt` : "Se at trappa er grønn (check-setup.mjs), og kjør på nytt");
 
   // Repoet mot pluginen: er repoet bak, er oppdateringen det første.
   if (bak) {

@@ -311,7 +311,7 @@ test("flytene: på, med versjonen i fila og hendelsene sine; ellers sier raden h
   assert.match(rad(borte, "Flytene", /send vedtaket/).hva, /finnes ikke i sandkasse$/);
   assert.equal(rad(etablert({ ...ALT(), flyter: [...FLYTER, FLYTER[0]] }), "Flytene", /inntak/).status, "mangler", "to flyter med samme navn");
   const scope = etablert({ ...ALT(), flyter: { feil: "GET /api/workflows → 403: mangler scope", scope: true } });
-  assert.deepEqual([rad(scope, "Flytene", /ikke lest/).status, rad(scope, "Flytene", /ikke lest/).neste], [ULEST, "Gi maskinklienten scopet workflow:read («Se» på raden «Saksoppsett og flyter» under API-klienter i Neo), og kjør på nytt"]);
+  assert.deepEqual([rad(scope, "Flytene", /ikke lest/).status, rad(scope, "Flytene", /ikke lest/).neste], [ULEST, "Maskinklienten mangler scopet workflow:read («Se» på raden «Saksoppsett og flyter» under API-klienter i Neo). Gjør det trappa sier i trinn 4 (check-setup.mjs), og kjør på nytt"]);
 });
 
 test("integrasjonene, strømmene og filene: det første som ikke er grønt, er neste steg", () => {
@@ -587,7 +587,7 @@ test("skriptet leser repoet og sandkassen, og gir exit 0 bare når alt er grønt
     // Klienten mangler scopet: raden sier hvilket.
     const uten = await kjor({ api: api("ACTIVE", { veivisere: new NeoApiError("GET", "/api/case-wizards", 403, "mangler scope") }) });
     assert.equal(uten.kode, 1);
-    assert.match(uten.ut, /Gi maskinklienten scopet case_wizard:read \(«Se» på raden «Veivisere» under API-klienter i Neo\)/);
+    assert.match(uten.ut, /Maskinklienten mangler scopet case_wizard:read \(«Se» på raden «Veivisere» under API-klienter i Neo\)/);
 
     // Steget følger raden for veiviseren i stedet for å ha eget bevis.
     skriv("losninger/parkering/krav/forlop.md", krav('    folger: ["veiviser:parkering", "flyt:Varsel"]\n'));

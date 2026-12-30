@@ -10,7 +10,7 @@
     {
       "name": "forvaltning",
       "source": "./plugins/forvaltning",
-      "version": "0.18.0",
+      "version": "0.18.1",
       "category": "forvaltning"
     },
     {
