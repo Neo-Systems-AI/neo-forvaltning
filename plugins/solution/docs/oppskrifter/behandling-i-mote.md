@@ -87,4 +87,4 @@ møtet → protokoll fra en mal.
 - En avsluttet sak kan ikke få nye relasjoner (`../monstre/02-status.md#avsluttet-er-last`).
 - Relasjonsvisningen viser sakens felt slik de er nå. Det som skal stå som det var i møtet, skrives på relasjonen
   (`../monstre/04-relasjoner.md#frys-pa-kanten`).
-- Malen kan ikke gjenta en rad per agendapunkt (`../monstre/09-maler.md#mal-ingen-lister`).
+- Flettingen i malen kjenner relasjonene, men ikke saksdata: en agenda som skal ha tekst fra saksdata, skrives av agenten (`../monstre/09-maler.md#mal-ingen-lister`).
