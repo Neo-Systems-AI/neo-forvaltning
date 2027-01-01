@@ -101,8 +101,10 @@ er vanlig i en intern prøve, og agenten ber ikke personen tømme en verdi som f
 
 Det skriptet ikke kan se, står som «sjekkes av start», og sjekkes her:
 
-- **Innloggingen i Neo i nettleseren:** åpne sandkassen i nettleseren, på adressen i `neo.byEnv.sandkasse.webUrl`, og se
-  at personen er logget inn i riktig org.
+- **Innloggingen i Neo i nettleseren:** åpne sandkassen i nettleseren, på
+  `<neo.byEnv.sandkasse.webUrl>/organization/<id-en til sandkassen>/home`, og se at personen er logget inn der.
+  Innloggingen selv åpner produksjonsorganisasjonen («Innloggingen i et system» i
+  `${CLAUDE_PLUGIN_ROOT}/docs/oppsettet.md` sier hvor id-en står).
 - **Innloggingen med `/mcp`:** når `monitoring` eller `data` er på, svarer et lese-kall gjennom MCP-serveren.
 - **Koblingene til kildene:** hver kilde med en connector eller en MCP-server i registeret svarer på et lese-kall.
 
@@ -190,8 +192,8 @@ Sjekken er trappa på nytt.
 
 - **`gh`:** `gh auth login --hostname <verten>`, der verten er den repoet ligger på: `github.com`, eller kundens GitHub
   Enterprise. Uten repo ennå: verten der det skal ligge.
-- **Neo:** personen logger inn i sandkassen i nettleseren. Agenten åpner siden (`webUrl` for sandkassen i config-fila)
-  og ser at det er riktig org.
+- **Neo:** personen logger inn i sandkassen i nettleseren. Agenten åpner siden (`webUrl` for sandkassen i config-fila),
+  går til sandkassen etter innloggingen, og ser på id-en i adressen at det er riktig org.
 
 ### 3. Repoet og pluginene
 
@@ -249,9 +251,9 @@ Lagre slik «Etableringen» i `oppsettet.md` sier, uten å spørre. Til personen
 ikke referanser. Formen er fila malen har med plassholderne; agenten fyller ut plassholderne.
 
 - **Adressene:** hvert miljø har to. `url` er API-et i Neo (api-serveren): skriptene kaller den, og nettsiden svarer
-  ikke på `/api/config`. `webUrl` er Neo i nettleseren, der personen logger inn. Neo sier ikke den ene adressen fra
-  den andre, så mangler `webUrl` for sandkassen, spør én gang og skriv den. På siden «API-klienter» i Neo står
-  «API-adresse» under «Koble til»: den er `url` med `/api` bak.
+  ikke på `/api/config`. `webUrl` er Neo i nettleseren, der personen logger inn, uten `/organization/<id>` bak. Neo sier
+  ikke den ene adressen fra den andre, så mangler `webUrl` for sandkassen, spør én gang og skriv den. På siden
+  «API-klienter» i Neo står «API-adresse» under «Koble til»: den er `url` med `/api` bak.
 - **Produksjonen står tom** (`"url": ""`) i et nytt repo, til kunden har den. Agenten skriver aldri sandkassens adresse
   inn for produksjonen. Står to miljøer alt med samme adresse, viser trappa det som en opplysning, og verdien blir
   stående.

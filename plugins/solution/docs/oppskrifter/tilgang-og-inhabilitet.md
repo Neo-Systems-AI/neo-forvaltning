@@ -34,10 +34,10 @@ i saken → KI-reglene og skjermingen mot arkivet.
    `../monstre/14-tilgang.md#tilgang-skiller-sakstyper`, `../monstre/14-tilgang.md#maskinklienten-ser-bare-apne`
    Blir: `design/`, og sakstypene i `oppsett/case-types/`
 3. **Lag tilgangsgruppa** med alle som må lese, også lederen og godkjenneren. Gi den navn etter sakstypen og jobben, og
-   hent medlemmene fra Entra når det finnes. Koble den til sakstypen før de første sakene kommer.
+   hent medlemmene fra Entra når det finnes. Sett den i `accessGroups` på sakstypen før sakstypen lages.
    Regler: `../monstre/14-tilgang.md#gruppa-har-alle-som-ma-lese`, `../monstre/14-tilgang.md#entra-er-kilden`,
    `../monstre/14-tilgang.md#tilgangen-settes-i-org-en`
-   Blir: steg i Neo: opprette gruppa og begrense sakstypen
+   Blir: sakstypen i `oppsett/case-types/`, og steg i Neo: legg inn medlemmene i gruppa
 4. **Bruk ansvaret for én sak** når én person utenfor gruppa skal behandle den.
    Regler: `../monstre/14-tilgang.md#ansvarlig-ser-sin-sak`
    Blir: steg i Neo: gjøre personen ansvarlig i saken

@@ -71,7 +71,7 @@ opphav: forslag
 ```yaml
 id: konklusjonen-forst
 klasse: valg
-gjelder: [documentTemplate.content, documentTemplate.type]
+gjelder: [documentTemplate.content, documentTemplate.documentType]
 krever: [09-maler.md#mal-utfallsnoytral, 09-maler.md#mal-klageadgang]
 opphav: praksis
 ```
@@ -87,7 +87,7 @@ opphav: praksis
 ```yaml
 id: overskrift-sier-budskapet
 klasse: valg
-gjelder: [documentTemplate.content, documentTemplate.type]
+gjelder: [documentTemplate.content, documentTemplate.documentType]
 krever: [09-maler.md#mal-typen]
 opphav: praksis
 ```
@@ -137,7 +137,7 @@ Kilde: saksdataen «Vurdering mot tildelingskriteriene»._
 ```yaml
 id: regelen-skrives-ut
 klasse: felle
-gjelder: [documentTemplate.content, SlaOppITabell]
+gjelder: [documentTemplate.content, LookupInTable]
 krever: [01-sakstype.md#variant-som-felt, 09-maler.md#mal-valg-gir-etikett, 07-flyt.md#flyt-tabell-for-oppslag]
 opphav: forslag
 ```
@@ -187,14 +187,16 @@ opphav: forslag
 ```
 
 - **Gjør:** Skriv tiltalen, målformen, ordene som skal unngås og organisasjonens egne standardformuleringer i én
-  instruks. Koble den til alle sakstypene med `INSTANTIATE_ON_CREATE`.
-- **Ikke gjør:** Ikke gjenta skrivereglene i hver behandlingsregel. Ikke koble den som `AVAILABLE`.
+  instruks. Koble den til alle sakstypene med `INSTANTIATE_ON_CREATE`, og publiser den (`isPublished: true`).
+- **Ikke gjør:** Ikke gjenta skrivereglene i hver behandlingsregel. Ikke koble den som `AVAILABLE`. Ikke skriv hvem
+  organisasjonen er i instruksen; det står i beskrivelsen på kontoen (`18-org-niva.md`).
 - **Hvorfor:** Agenten får instruksene som ligger på saken, og blir bedt om å lese dem før den skriver. En instruks som
   bare er tilgjengelig, ser den ikke. Neo har ingen skriveregel på organisasjonsnivå, så den delte instruksen er stedet.
 
 ```yaml
 instruction:
   name: Skriveregler for brev og vedtak
+  isPublished: true
   content: |
     ## Tiltale
     Skriv til mottakeren som «du». Skriv «vi» om organisasjonen.

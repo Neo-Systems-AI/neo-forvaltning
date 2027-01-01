@@ -53,7 +53,7 @@ funnene i saksdata → saksbehandleren avgjør om saken er komplett.
    Blir: `oppsett/case-run-instructions/`
 6. **Publiser saksdatainstruksen.**
    Regler: `../monstre/08-instrukser.md#instruks-publiser-saksdatainstruksen`
-   Blir: steg i Neo: publiser saksdatainstruksen
+   Blir: `isPublished: true` i `oppsett/case-run-instructions/`
 7. **Gjør resultatet til et saksfelt** bare når en visning eller en betingelse i veiviseren skal lese det.
    Regler: `../monstre/12-visninger.md#kolonne-krever-saksfelt`, `../monstre/03-veiviser.md#betingelsen-leser-data`
    Blir: `oppsett/custom-fields/`

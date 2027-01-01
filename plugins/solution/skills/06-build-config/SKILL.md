@@ -30,7 +30,8 @@ i roten av repoet, og `blir` på hvert krav.
 - **Det flere løsninger bruker** (felt uten sakstype, statussett, innboks-tagger) er én fil i `oppsett/`, og kravene i
   `felles/krav/` peker på den. Ett objekt i Neo, én fil.
 - **Det formatet ikke har ennå,** og det som er miljø og ikke konfig (team, roller, tilgang), står i spesifikasjonen
-  som et steg i Neo utenfor filene, på kravet det oppfyller (`blir: { steg, hvorfor }`). Tilgang for personer (team,
+  som et steg i Neo utenfor filene, på kravet det oppfyller (`blir: { steg, hvorfor }`). Navnene på
+  tilgangsgruppene står i sakstype-fila og lages med sakstypen; medlemmene er et steg. Tilgang for personer (team,
   roller) setter agenten opp i sandkassen etter brukerens ja.
 - **Bygg etter oppskriftene spesifikasjonen valgte,** i rekkefølgen stegene står. Hvert steg sier hva det blir: en fil i
   `oppsett/`, et valg i spesifikasjonen, eller et steg i Neo. Reglene steget viser til, er de som gjelder for klossen.
@@ -87,6 +88,9 @@ i roten av repoet, og `blir` på hvert krav.
   skrevet (`ref:integration:<app>/<navn>` i `integrationId` på noden, `ref:mailbox:<leverandør>/<adresse>` i
   `sender.integrationId`). Finnes ikke den løsningen trenger, er det noe kunden må sette opp i Neo, og det står som et
   gap.
+- **Det som er ulikt i sandkassen og produksjonen,** som en arkivdel, en adresse eller en kode, er en miljøverdi.
+  Flyten bruker den ved navn (`{{miljo:<navn>}}`), også i en celle i en tabell. Verdien står ikke i fila: den settes i
+  hvert miljø, og er et steg på kravet.
 - **Ferdig konfigurert:** hver innstilling er Neos standard eller satt med en grunn.
 - **Navn og tekst** er norsk bokmål og klarspråk, etter skrivereglene i `felles/design/` og mønstrene for navn og
   skriving.

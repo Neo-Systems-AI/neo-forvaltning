@@ -58,9 +58,9 @@ test("utskriften sier tilstanden rett ut, og rekkefølgen ved gjenoppbygging: in
   assert.match(bak, /Sandkassen \(sandkasse\): 3 filer, 1 av dem i oppsett\/\.\n\nTilstand: fortsett\. Sandkassen er bak repoet: den har 1 av 3 filer i oppsett\/, og mangler 2 \(workflows 2\)\. Det er løkka etter bygg, ikke en gjenoppbygging\.\n\nNeste: fortsett der arbeidet står: overleveringen i løsningens push\/, og åpne PR-er\. Planen \(\/forvaltning:plan\) viser det som mangler/);
   assert.match(bak, /Før planen, integrasjonene filene bruker, som ikke finnes i sandkassen eller ikke er avgjort:\n   - KS_FIKS «Fiks»: mangler i sandkassen/);
   // En type som er i bruk gjennom stegene, uten en peker: samme liste, og en integrasjon av typen er nok.
-  const STEG = { kind: "steg", ref: "steg:DOCUMASTER", type: "DOCUMASTER", app: "DOCUMASTER", system: "documaster", stegtyper: ["DocumasterOpprettJournalpost"], org: true, files: ["oppsett/workflows/vedtak.yaml"] };
+  const STEG = { kind: "steg", ref: "steg:DOCUMASTER", type: "DOCUMASTER", app: "DOCUMASTER", system: "documaster", stegtyper: ["DocumasterCreateJournalEntry"], org: true, files: ["oppsett/workflows/vedtak.yaml"] };
   const medSteg = (integrations) => visTilstand(tilstanden({ repo: filer, neo: STANDARD, losninger: ["parkering"], refs: [STEG], environment: { integrations, mailboxes: [] } }));
-  assert.match(medSteg([]), /\n   - DOCUMASTER, koblet i organisasjonen: mangler i sandkassen\. oppsett\/workflows\/vedtak\.yaml har steget DocumasterOpprettJournalpost, som kaller med typen\. Ingen peker: koblingen til integrasjonen settes i organisasjonen \(integrationId: org\)\n/);
+  assert.match(medSteg([]), /\n   - DOCUMASTER, koblet i organisasjonen: mangler i sandkassen\. oppsett\/workflows\/vedtak\.yaml har steget DocumasterCreateJournalEntry, som kaller med typen\. Ingen peker: koblingen til integrasjonen settes i organisasjonen \(integrationId: org\)\n/);
   assert.match(medSteg([{ appName: "DOCUMASTER", name: "Arkivet", ref: "ref:integration:DOCUMASTER/Arkivet" }]), /DOCUMASTER, koblet i organisasjonen: finnes i sandkassen\./);
   const fortsett = visTilstand(tilstanden({ repo: filer, neo: [...filer, "inbox-tags/haster.yaml"], losninger: ["parkering"] }));
   assert.match(fortsett, /Tilstand: fortsett\. Sandkassen har alle 3 filene i oppsett\/\./);

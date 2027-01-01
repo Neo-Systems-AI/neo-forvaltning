@@ -89,10 +89,28 @@ test("en plan som ikke er den committede, stopper før noe skrives", async () =>
 test("en 409 fra Neo stopper, og sier at planen må lages på nytt", async () => {
   const dir = oppsett();
   const approved = summary((await planAll(fakeApi(changed), dir)).plans);
-  const api = fakeApi(changed, { applyError: new NeoApiError("POST", "/api/config/apply", 409, { message: "PLAN_STALE" }) });
+  const api = fakeApi(changed, { applyError: new NeoApiError("POST", "/api/config/apply", 409, { message: "Sandkassen er endret", details: { code: "PLAN_STALE" } }) });
   const result = await applyApproved(api, dir, approved, quiet);
   assert.equal(result.ok, false);
   assert.match(result.reason, /409[\s\S]*Lag planen på nytt/);
+});
+
+test("en 409 av en annen grunn sier grunnen, ikke at planen må lages på nytt", async () => {
+  const dir = oppsett();
+  const approved = summary((await planAll(fakeApi(changed), dir)).plans);
+  const api = fakeApi(changed, { applyError: new NeoApiError("POST", "/api/config/apply", 409, { message: "Flyten mangler en ansvarlig", details: { code: "WORKFLOW_RESPONSIBLE_REQUIRED" } }) });
+  const result = await applyApproved(api, dir, approved, quiet);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /409: Flyten mangler en ansvarlig$/);
+});
+
+test("et oppsett uten filer spør ikke Neo om en plan", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "konfig-tomt-"));
+  const kall = [];
+  const api = { post: async (path) => (kall.push(path), { objects: [] }) };
+  const { plans } = await planAll(api, dir);
+  assert.deepEqual(plans, []);
+  assert.deepEqual(kall, ["/api/config/not-in-files"]);
 });
 
 test("filene i oppsettet er .yaml-filene i alle undermappene", () => {

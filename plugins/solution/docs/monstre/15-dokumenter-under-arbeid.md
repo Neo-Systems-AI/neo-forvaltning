@@ -7,11 +7,15 @@ hvor det er i løpet: under arbeid, til behandling eller ferdig. Blokkstatusen (
 
 Standardsettene hver organisasjon får:
 
-| Dokumentstatus | Kategori (`groupType`) | Låst |
-|---|---|---|
-| Utkast, Klar | `IN_PROGRESS` | nei |
-| Til godkjenning | `IN_REVIEW` | ja |
-| Godkjent, Publisert, Arkivert | `DONE` | nei |
+| Dokumentstatus | Kategori (`groupType`) | Låst | Settes av |
+|---|---|---|---|
+| Utkast | `IN_PROGRESS` | nei | alle |
+| Gjennomgås, Godkjennes, Signeres | `IN_REVIEW` | ja | alle |
+| Godkjent, Signert, Ferdig | `DONE` | nei | alle |
+| Sendt | `DONE` | ja | bare flyter |
+
+En organisasjon som ble laget med et eldre standardsett, har det fortsatt. Les settet i snapshotet, og ta statusene som
+mangler, inn som filer i `oppsett/artifact-status-groups/`. Fila er hele gruppa: en status som ikke står der, slettes.
 
 | Blokkstatus | Mål (`isTarget`) | Låst | Sjekkpunkt |
 |---|---|---|---|
@@ -28,6 +32,7 @@ Farge og rekkefølge (`color`, `sortOrder`) på statusene er Neos standard og tr
 | Trenger dokumentet flere trinn enn standardsettet? | **Nye statuser** innenfor de tre kategoriene (`dokumentstatus-tre-kategorier`) |
 | Leser noen andre dokumentet i en status? | **Lås** den statusen (`las-mens-noen-vurderer`) |
 | Skal det som ble godkjent, kunne vises senere? | La flyten **fryse en versjon** ved godkjenningen (`godkjent-fryses-som-versjon`) |
+| Er dokumentet sendt? | Flyten som sendte det, setter **«Sendt»** (`sendt-settes-av-flyten`) |
 | Flytter en handling dokumentet videre? | **Handlingen setter statusen** (`dokumentstatus-settes-av-handlingen`) |
 | Sender en flyt dokumentet ut? | **Sjekk kategorien** `DONE` først (`send-bare-ferdig`) |
 | Skriver flere i samme dokument? | En **ansvarlig per blokk** (`ansvarlig-per-blokk`) |
@@ -64,15 +69,16 @@ opphav: praksis
   tilbake til «Utkast».
 - **Ikke gjør:** Ikke lås en status saksbehandleren skal skrive i. Ikke lag en egen «lås»-handling ved siden av statusen.
 - **Hvorfor:** Den som godkjenner, skal vurdere det som står der når hen leser. Mens statusen er låst, kan verken
-  mennesker, flyter eller KI endre innholdet, navnet, dokumentfeltene, blokkstatusene eller den ansvarlige, og heller
-  ikke en administrator. Kommentarer er lov, og statusen kan alltid endres.
+  mennesker, flyter eller KI endre innholdet, navnet, blokkstatusene eller den ansvarlige, og heller ikke en
+  administrator. Dokumentfeltene kan bare en flyt endre, så den kan føre arkivnummeret på et låst dokument. Kommentarer er
+  lov, og statusen kan alltid endres av den som kan sette den nye.
 
 ```yaml
 artifactStatusGroup:
   - label: "Til behandling"
     groupType: IN_REVIEW
     options:
-      - { label: "Til godkjenning",        locked: true }
+      - { label: "Godkjennes",             locked: true }
       - { label: "Til juridisk vurdering", locked: true }
 ```
 
@@ -114,7 +120,7 @@ opphav: skrevet
 ```yaml
 id: send-bare-ferdig
 klasse: felle
-gjelder: [HentDokument, Condition, Stopp]
+gjelder: [GetDocument, Condition, Stop]
 krever: [11-integrasjoner.md#vedtaket-fra-dokumentet, 07-flyt.md#flyt-stopp-med-melding]
 opphav: forslag
 ```
@@ -124,6 +130,23 @@ opphav: forslag
   blokkene er godkjent.
 - **Hvorfor:** Godkjenningen er dokumentstatusen. Blokkstatusene stopper ingenting: «X av Y verifisert» er et signal,
   ikke en sperre.
+
+## sendt-settes-av-flyten Flyten som sendte dokumentet, setter «Sendt»
+
+```yaml
+id: sendt-settes-av-flyten
+klasse: valg
+gjelder: [SetDocumentStatus, artifactStatusGroup.options.settableBy, artifactStatusGroup.options.locked]
+krever: [send-bare-ferdig, 02-status.md#status-bare-av-flyter]
+opphav: skrevet
+```
+
+- **Gjør:** Sett dokumentet til «Sendt» i steget rett etter sendingen. Statusen er låst og kan bare settes av flyter
+  (`settableBy: FLOWS`).
+- **Ikke gjør:** Ikke sett «Sendt» før sendingen har lykkes. Ikke legg et steg som skriver tekst eller navn på dokumentet,
+  etter det.
+- **Hvorfor:** Så lenge statusen står, er det som ligger i saken, det mottakeren fikk, og ingen kan velge «Sendt» uten at
+  noe er sendt. Må dokumentet rettes, setter saksbehandleren en annen status først, og det står i historikken.
 
 ## blokkstatus-standardsettet Bruk de tre blokkstatusene som de er
 
@@ -215,7 +238,7 @@ _Skriv vurderingen av dette kriteriet i ett avsnitt. Det får sin egen status._
 ```yaml
 id: blokkstatus-i-malen
 klasse: felle
-gjelder: [blockStatusGroup, documentTemplate, OpprettSaksdokument]
+gjelder: [blockStatusGroup, documentTemplate, CreateCaseDocument]
 opphav: forslag
 ```
 

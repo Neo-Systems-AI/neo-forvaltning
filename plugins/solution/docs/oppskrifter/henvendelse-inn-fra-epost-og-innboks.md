@@ -88,7 +88,7 @@ E-post, SvarInn eller ekstern løsning → henvendelse i innboksen med tagg → 
   (`../monstre/10-skjema-og-innboks.md#altinn-for-soknader`).
 - Felt på en henvendelse følger ikke med når den legges i sak
   (`../monstre/05-felt-og-saksdata.md#henvendelsesfelt-for-mottaket`).
-- En henvendelse kan ikke tildeles et team, og mottakeren får ikke varsel
+- En henvendelse kan ikke tildeles et team
   (`../monstre/10-skjema-og-innboks.md#tildel-en-person`).
 - Utløseren «E-post mottatt» starter ikke (`../monstre/07-flyt.md#flyt-epost-inn-er-en-hendelse`).
 - En flyt på en hendelse starter innen et minutt, ikke straks (`../monstre/07-flyt.md#flyt-hendelse-er-ikke-straks`).

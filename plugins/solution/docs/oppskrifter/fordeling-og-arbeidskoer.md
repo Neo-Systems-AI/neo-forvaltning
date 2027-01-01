@@ -24,9 +24,9 @@ tildeling i saken eller i en flyt → Nøkkeltall og søk.
 
 ## Slik bygges den
 
-Visningene og søkene lages i Neo. De virker bare når konfigen er forberedt for dem: statusene har kategori, og alt en
-kø viser, filtrerer, sorterer eller grupperer på, er et saksfelt. Saksdata kan ikke brukes i en visning. Steg 1 og 2
-gjøres derfor før visningene.
+Visningene er filer i `oppsett/saved-views/`, og søkene lages i Neo. De virker bare når konfigen er forberedt for dem:
+statusene har kategori, og alt en kø viser, filtrerer, sorterer eller grupperer på, er et saksfelt. Saksdata kan ikke
+brukes i en visning. Steg 1 og 2 gjøres derfor før visningene.
 
 1. **Sett kategorien på hver status** (`AKTIV`, `VENTER`, `AVSLUTTET`). Køene filtrerer på kategorien, ikke på
    enkeltstatusene.
@@ -39,7 +39,8 @@ gjøres derfor før visningene.
    `../monstre/12-visninger.md#felt-i-filteret-ma-finnes`
    Blir: `oppsett/custom-fields/`
 3. **Lag én visning per jobb**, i rekkefølgen arbeidet går: mitt arbeid, til fordeling, venter på andre, oversikten.
-   Filtrer utfallet på nøkkelen, og gi en visning over en periode faste datoer.
+   Filtrer utfallet på nøkkelen, og gi en visning over en bestemt periode faste datoer. «I dag», «Siste 7 dager» og
+   «Neste 7 dager» følger datoen.
    Regler: `../monstre/12-visninger.md#visning-er-en-jobb`, `../monstre/12-visninger.md#sorter-etter-jobben`,
    `../monstre/12-visninger.md#meg-ikke-navn`, `../monstre/12-visninger.md#beskrivelsen-er-definisjonen`,
    `../monstre/12-visninger.md#sakstype-i-navnet`, `../monstre/12-visninger.md#en-standard-per-flate`,
@@ -51,7 +52,7 @@ gjøres derfor før visningene.
    Regler: `../monstre/06-oppgaver.md#oppgave-ansvarlig-tom`, `../monstre/07-flyt.md#flyt-tildeling-fra-variabel`,
    `../monstre/10-skjema-og-innboks.md#tildel-en-person`, `../monstre/14-tilgang.md#ansvarlig-ser-sin-sak`
    Blir: `oppsett/workflows/` når en flyt tildeler, ellers steg i Neo: lederen tildeler i saken
-5. **La en flyt fordele etter et felt** når organisasjonen fordeler etter fagområde. «Slå opp i tabell» gjør fagområdet
+5. **La en flyt fordele etter et felt** når organisasjonen fordeler etter fagområde. «Oversett en verdi» gjør fagområdet
    om til et medlem, og «Tildel sak» tildeler saken til det medlemmet. Kunden fyller tabellen, og et fagområde uten rad
    stopper flyten.
    Regler: `../monstre/07-flyt.md#flyt-tabell-for-oppslag`, `../monstre/07-flyt.md#flyt-tildeling-fra-variabel`
@@ -89,12 +90,13 @@ gjøres derfor før visningene.
 
 ## Grensene
 
-- Visningene har ingen relativ periode og ingen sum per kolonne (`../monstre/12-visninger.md#fast-periode-i-navnet`,
-  `../monstre/12-visninger.md#ko-i-lista-sum-i-innsikt`).
+- Visningene har bare «I dag», «Siste 7 dager» og «Neste 7 dager» som perioder som følger datoen, og ingen sum per
+  kolonne (`../monstre/12-visninger.md#fast-periode-i-navnet`, `../monstre/12-visninger.md#ko-i-lista-sum-i-innsikt`).
 - Saksdata kan ikke vises som kolonne (`../monstre/12-visninger.md#kolonne-krever-saksfelt`).
 - Gruppering på flervalg og tekst avvises (`../monstre/12-visninger.md#grupper-pa-valgfelt`).
-- Et filter på et felt som ikke finnes, gir en tom liste uten feilmelding (`../monstre/12-visninger.md#felt-i-filteret-ma-finnes`).
-- En henvendelse kan ikke tildeles et team, og mottakeren får ikke varsel (`../monstre/10-skjema-og-innboks.md#tildel-en-person`).
+- Et filter på et felt som ikke finnes, avvises i fila. Slettes feltet senere, blir lista tom uten feilmelding
+  (`../monstre/12-visninger.md#felt-i-filteret-ma-finnes`).
+- En henvendelse kan ikke tildeles et team (`../monstre/10-skjema-og-innboks.md#tildel-en-person`).
 - En visning gir ingen tilgang (`../monstre/12-visninger.md#visning-gir-ikke-tilgang`).
 - «Tildel sak» tildeler bare en person, ikke et team eller en rolle (`../monstre/07-flyt.md#flyt-tildeling-fra-variabel`).
 - Ingen node fordeler etter belastning eller tur. Den fordelingen gjør lederen.

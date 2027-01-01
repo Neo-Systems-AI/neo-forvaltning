@@ -35,32 +35,33 @@ Relasjoner, oppgaver og andre lister flettes med en listeblokk (`mal-ingen-liste
 ```yaml
 id: brevet-er-beviset
 klasse: valg
-gjelder: [documentTemplate, LagPdfFraSaksdokument, LagSaksdokumentFraBytes, SetDocumentFieldValue]
+gjelder: [documentTemplate, CreatePdfFromCaseDocument, CreateCaseDocumentFromFile, SetDocumentFieldValue]
 krever: [mal-fryses-ved-utsending, 05-felt-og-saksdata.md#plikten-er-ikke-saksdata, 03-veiviser.md#plikten-bekreftes-med-dokumentet, 11-integrasjoner.md#utgaende-journalfores-for-sending]
 opphav: forslag
 ```
 
 - **Gjør:** La flyten som sender et brev som oppfyller en plikt (foreløpig svar, mangelbrev, forhåndsvarsel, vedtak),
-  legge PDF-en som gikk ut, i saken («Lagre fil i saken»), og sette dokumentfeltet «Dokumenttype» på fila
-  («Sett dokumentfelt»). Bruk det samme feltet i betingelsen i veiviseren (`03-veiviser.md#plikten-bekreftes-med-dokumentet`)
-  og i arkivet; lag ikke et eget «Brevtype».
+  legge PDF-en som gikk ut, i saken («Lagre fil i saken»). Skal veiviseren vite at brevet er sendt, la flyten også sette
+  et eget dokumentfelt, som datoen det ble sendt, på dokumentet («Sett dokumentfelt»), og bruk malen og feltet i
+  betingelsen (`03-veiviser.md#plikten-bekreftes-med-dokumentet`).
 - **Ikke gjør:** Ikke lag et saksfelt eller en saksdatamal for «foreløpig svar sendt», «dato for forhåndsvarsel» eller
-  «vedtak sendt». Ikke la saksbehandleren krysse av for at brevet er sendt.
-- **Hvorfor:** Plikten bevises der den skjer: i dokumentet som sendes. Neo registrerer selv når fila ble lagt i saken, og
-  arkivet har journalposten. En betingelse i veiviseren kan telle dokumentene på et dokumentfelt eller på malen de er
-  laget fra, men ikke på dokumentstatusen. Fila som ble sendt, er en egen fil, så dokumenttypen er det som gjør brevet lesbart
-  for veiviseren. «Dokumenttype» finnes i
-  grunnoppsettet og i Documaster-løsningen, så det er samme felt som avgjør hva som arkiveres.
+  «vedtak sendt». Ikke lag et dokumentfelt for dokumenttypen; den kommer fra malen (`mal-typen`). Ikke la
+  saksbehandleren krysse av for at brevet er sendt.
+- **Hvorfor:** Plikten bevises der den skjer: i dokumentet som sendes. Neo registrerer selv når fila ble lagt i saken,
+  og arkivet har journalposten. En betingelse i veiviseren kan telle dokumentene på et dokumentfelt eller på malen de er
+  laget fra, men ikke på dokumentstatusen. Fila som ble sendt, er en egen fil uten mal og uten dokumenttype, så
+  betingelsen leser dokumentet den ble laget fra. Arkivet leser dokumenttypen på det samme dokumentet.
 
 ```yaml
 # Flyten «Send foreløpig svar», etter at PDF-en er sendt
-LagSaksdokumentFraBytes: { filKilde: referanse, referanse: "{{pdf:referanse}}", filnavn: "Foreløpig svar.pdf" }
-SetDocumentFieldValue:   { documentKind: item, documentId: "{{lagre:id}}", customFields: { dokumenttype: forelopig_svar } }
+CreateCaseDocumentFromFile: { filKilde: referanse, referanse: "{{pdf:referanse}}", filnavn: "Foreløpig svar.pdf" }
+SetDocumentFieldValue:   { documentKind: document, documentId: "{{utloser:trigger.document.id}}", customFields: { sendt_dato: "{{kjoring:dato}}" } }
 # Veiviseren: steget «Foreløpig svar» er ferdig når
 condition:
-  type: items
+  type: documents
   quantifier: { kind: some }
-  where: { type: field, fieldId: <id-en til «Dokumenttype»>, operator: eq, value: forelopig_svar }
+  templateId: <malen «Foreløpig svar»>
+  where: { type: field, fieldId: <id-en til «Sendt»>, operator: isNotEmpty }
 ```
 
 ## mal-utfallsnoytral Vedtaket har én mal for alle utfall
@@ -78,7 +79,9 @@ opphav: praksis
   utfallet fra utfallsfeltet.
 - **Ikke gjør:** Ikke lag én mal for innvilgelse og én for avslag. Ikke be saksbehandleren slette seksjoner for hånd. Ikke
   legg en «Vis når» inne i en annen, eller i en liste: betingelsen gjelder saken.
-- **Merk:** Er utfallsfeltet tomt, er blokken uavklart, og feltet meldes som manglende. Sett utfallet før vedtaket flettes.
+- **Merk:** Er et felt i betingelsen tomt, er blokken uavklart: feltet meldes som manglende, og PDF-en stopper. Sett utfallet
+  før vedtaket flettes. Gjelder en del bare noen av sakene med samme utfall (skyss, vilkår), trenger den et eget felt å
+  spørre om.
 - **Hvorfor:** En mal med konklusjonen ferdigskrevet krever at utfallet er bestemt før dokumentet finnes, og to maler må
   holdes i takt for alt de har felles. Utfallet er et valgfelt, og det flettes som etiketten.
 
@@ -89,6 +92,25 @@ Utfall: **{{case:utfall}}**
 
 [Vis når utfallet er «Innvilget»]
 ## Beløp og vilkår
+```
+
+Slik står blokken i fila. `where` er betingelsesspråket fra veiviseren, med felt på saken (`role: self`). Flere ledd samles
+med `type: group`, `join: and` eller `or`, og `conditions`. Id-en er unik i malen.
+
+```yaml
+- type: mergeWhenBlock
+  attrs:
+    id: <en unik id i malen>
+    where:
+      type: field
+      role: self
+      fieldId: ref:customField:case//utfall
+      operator: eq
+      value: innvilget
+  content:
+    - type: heading
+      attrs: { level: 2 }
+      content: [{ type: text, text: Beløp og vilkår }]
 ```
 
 Eksempel: utfallet kommer fra skjemaet i handlingen «Send vedtaket», og flyten setter både status og utfallsfeltet fra
@@ -127,7 +149,7 @@ opphav: praksis
   - `party:`, `reporter:`, `representative:` og `cc:` med `name`, `email`, `phone`, `address` eller `orgName`
   - `assignee:name`, `assignee:email` og `org:name`
   - `system:date` og `system:time`
-  - `document:<feltnavn>` for dokumentets egne felt
+  - `document:<feltnavn>` for dokumentets egne felt, og `document:type` for dokumenttypen
 - **Ikke gjør:** Ikke finn opp nøkler som `{{vedtak:begrunnelse}}` eller `{{sak:nummer}}`. Ikke flett saksdata: det
   har flettingen ingen nøkkel for. Oppgaver og relasjoner er lister, og flettes med en listeblokk (`mal-ingen-lister`).
 - **Hvorfor:** En nøkkel flettingen ikke kjenner, meldes som manglende, og stopper PDF-en når flyten krever at alle
@@ -161,7 +183,18 @@ opphav: praksis
   rollen `PARTY`. Har parten ikke adresse for utsending, la adressen stå som en markør.
 - **Ikke gjør:** Ikke flett mottakeren fra et tekstfelt på saken.
 - **Hvorfor:** Søkeren skal stå ett sted. Har saken flere parter med rollen, flettes alle verdiene med «, » imellom.
-  Skal det stå noe annet mellom dem, som « og », brukes listeblokken på én linje, der skilletegnet settes.
+  Skal det stå noe annet mellom dem, som « og », brukes listeblokken på én linje, der skilletegnet settes. Skal hver part ha
+  navnet og adressen sin samlet, brukes listeblokken som en seksjon.
+
+```yaml
+- type: mergeListInline
+  attrs:
+    id: <en unik id i malen>
+    source: { kind: contacts, role: REPRESENTATIVE }
+    form: line
+    fields: ["self:name"]
+    separator: " og "
+```
 
 ## mal-valg-gir-etikett Et valgfelt flettes som etiketten, ikke som nøkkelen
 
@@ -182,7 +215,7 @@ opphav: praksis
 ```yaml
 id: mal-flettefeltene-lost
 klasse: felle
-gjelder: [LagPdfFraSaksdokument.krevAlleFeltLost, documentTemplate.content]
+gjelder: [CreatePdfFromCaseDocument.krevAlleFeltLost, documentTemplate.content]
 krever: [07-flyt.md#flyt-forvaltningshandling]
 opphav: skrevet
 ```
@@ -198,7 +231,7 @@ opphav: skrevet
 ```yaml
 id: mal-klageadgang
 klasse: valg
-gjelder: [documentTemplate.content, documentTemplate.type]
+gjelder: [documentTemplate.content, documentTemplate.documentType]
 opphav: praksis
 ```
 
@@ -260,20 +293,21 @@ opphav: skrevet
 - **Hvorfor:** En mal uten kobling er tilgjengelig i alle saker i organisasjonen, også for en flyt som lager dokumentet.
   Da får saksbehandleren vedtaksmaler fra andre ordninger i velgeren.
 
-## mal-typen Velg typen etter hva dokumentet er
+## mal-typen Velg dokumenttypen etter hva dokumentet er
 
 ```yaml
 id: mal-typen
 klasse: valg
-gjelder: [documentTemplate.type]
-opphav: forslag
+gjelder: [documentTemplate.documentType]
+opphav: skrevet
 ```
 
-- **Gjør:** Bruk `DECISION` for vedtak, `LETTER` for brev, `EMAIL` for e-post, `NOTIFICATION` for varsler og `INTERNAL`
-  for interne notater.
-- **Ikke gjør:** Ikke la alt stå som standardtypen `LETTER`. Ikke regn med at typen styrer noe annet enn menyen.
-- **Hvorfor:** Typen ordner og grupperer menyen «Lag dokument», med vedtakene først. Agenten, flytene, PDF-en og
-  veiviseren leser den ikke.
+- **Gjør:** Sett `documentType: { key, name }` til en av organisasjonens dokumenttyper. Bruk de samme nøklene i alle
+  malene, og i tabellen over dokumenttyper i arkivflyten.
+- **Ikke gjør:** Ikke lag en ny type for hver mal. Ikke lag et dokumentfelt for det samme.
+- **Hvorfor:** Dokumentet får typen fra malen. Typen ordner «Lag dokument», avgjør hvilke dokumentfelt dokumentet har,
+  om og hvordan det arkiveres, og hvilke handlinger det får når de er avgrenset til en type. En type organisasjonen
+  mangler, lages når fila skrives.
 
 ## mal-ingen-lister En liste fra saksdata kan ikke flettes; den skrives av saksbehandleren eller agenten
 
@@ -298,7 +332,7 @@ opphav: forslag
 ```yaml
 id: mal-dokumentfelt
 klasse: valg
-gjelder: [SetDocumentFieldValue, FinnDokument]
+gjelder: [SetDocumentFieldValue, FindDocument]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser]
 opphav: skrevet
 ```
@@ -316,7 +350,7 @@ opphav: skrevet
 ```yaml
 id: mal-dokument-fra-flyt
 klasse: felle
-gjelder: [OpprettSaksdokument, OpprettSaksdokument.templateId, LagPdfFraSaksdokument]
+gjelder: [CreateCaseDocument, CreateCaseDocument.templateId, CreatePdfFromCaseDocument]
 krever: [mal-fryses-ved-utsending]
 opphav: skrevet
 ```
@@ -347,7 +381,7 @@ opphav: praksis
 ```yaml
 id: mal-fryses-ved-utsending
 klasse: felle
-gjelder: [LagPdfFraSaksdokument, LagPdfFraSaksdokument.versjon, CreateDocumentVersion]
+gjelder: [CreatePdfFromCaseDocument, CreatePdfFromCaseDocument.versjon, CreateDocumentVersion]
 krever: [07-flyt.md#flyt-forvaltningshandling]
 opphav: skrevet
 ```
@@ -367,7 +401,7 @@ er det som går ut, også om noen redigerer etterpå. Dokumentstatusene og låsi
 ```yaml
 id: mal-brev-etter-vedtaket
 klasse: valg
-gjelder: [documentTemplate, documentTemplate.type]
+gjelder: [documentTemplate, documentTemplate.documentType]
 krever: [02-status.md#venting-etter-vedtaket, mal-dokumentfelt]
 opphav: forslag
 ```
@@ -404,7 +438,7 @@ opphav: forslag
 ```yaml
 documentTemplate:
   name: Vedtak om tilskudd
-  type: DECISION
+  documentType: { key: vedtak, name: Vedtak }
   description: >
     Enkeltvedtak om tilskudd etter forskriften for ordningen, for både innvilgelse og avslag.
     Brukes i steget «Vedtak». Tilsagnsbrevet etter vedtaket er en egen mal.
@@ -422,7 +456,7 @@ opphav: praksis
 
 - **Gjør:** Tomme tagger holder. Vil kunden finne malene lettere i biblioteket, gi to til fire tagger med små bokstaver:
   dokumentets art, saksområdet og hjemmelen.
-- **Ikke gjør:** Ikke bruk en tagg i stedet for `type` eller beskrivelsen.
+- **Ikke gjør:** Ikke bruk en tagg i stedet for `documentType` eller beskrivelsen.
 - **Hvorfor:** Bare malbiblioteket leser taggene. Agenten ser dem ikke når den velger mal.
 
 ## mal-eksempler-i-samtalen Eksempeldokumentene er grunnlag for malagenten, ikke en del av malen

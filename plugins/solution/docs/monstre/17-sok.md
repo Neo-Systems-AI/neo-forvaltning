@@ -55,7 +55,7 @@ opphav: forslag
 ```yaml
 id: sok-finner-pa-saksfelt
 klasse: felle
-gjelder: [SokSaker]
+gjelder: [SearchCases]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser]
 opphav: skrevet
 ```
@@ -116,7 +116,7 @@ opphav: skrevet
 ```yaml
 id: sok-ser-som-medlemmet
 klasse: standard
-gjelder: [SokSaker]
+gjelder: [SearchCases]
 krever: [14-tilgang.md#flyter-ser-som-den-som-starter]
 opphav: skrevet
 ```
@@ -153,7 +153,7 @@ fritekstMinLengde: 2
 ```yaml
 id: sok-en-bane-per-sporsmal
 klasse: felle
-gjelder: [SearchRequested, DocumasterSok, ReturnSearchHits]
+gjelder: [SearchRequested, DocumasterSearch, ReturnSearchHits]
 krever: [07-flyt.md#flyt-en-node-en-effekt]
 opphav: praksis
 ```
@@ -184,7 +184,7 @@ opphav: skrevet
 ```yaml
 id: sok-ingen-skjulte-tak
 klasse: felle
-gjelder: [SokSaker.limit, SokSaker.sprak, SokSaker.tekst, ReturnSearchHits.flere]
+gjelder: [SearchCases.limit, SearchCases.sprak, SearchCases.tekst, ReturnSearchHits.flere]
 opphav: skrevet
 ```
 
@@ -199,7 +199,7 @@ opphav: skrevet
 ```yaml
 id: sok-en-sakstype
 klasse: valg
-gjelder: [SokSaker.caseTypeId]
+gjelder: [SearchCases.caseTypeId]
 krever: [07-flyt.md#flyt-identitet-er-id]
 opphav: skrevet
 ```

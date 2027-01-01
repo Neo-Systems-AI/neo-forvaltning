@@ -74,15 +74,18 @@ opphav: skrevet
 ```yaml
 id: instruks-folger-med-saken
 klasse: felle
-gjelder: [caseType.caseTypeInstructions, caseType.caseTypeInstructions.mode]
+gjelder: [caseType.caseTypeInstructions, caseType.caseTypeInstructions.mode, instruction.isPublished]
 krever: [instruks-en-behandlingsregel]
 opphav: skrevet
 ```
 
-- **Gjør:** Sett `mode: INSTANTIATE_ON_CREATE` på koblingen mellom sakstypen og behandlingsregelen.
-- **Ikke gjør:** Ikke la standarden `AVAILABLE` stå for behandlingsregelen.
-- **Hvorfor:** Bare en instruks med `INSTANTIATE_ON_CREATE` legges i saken når den opprettes. Med standarden ligger den i
-  biblioteket, og agenten arbeider uten regelen.
+- **Gjør:** Sett `mode: INSTANTIATE_ON_CREATE` på koblingen mellom sakstypen og behandlingsregelen, og
+  `isPublished: true` på instruksen.
+- **Ikke gjør:** Ikke la standarden `AVAILABLE` stå for behandlingsregelen. Ikke la instruksen være upublisert når
+  sakene kommer.
+- **Hvorfor:** Bare en instruks med `INSTANTIATE_ON_CREATE` legges i saken når den opprettes. Med standarden ligger den
+  i biblioteket, og agenten arbeider uten regelen. En upublisert instruks hoppes over når saken opprettes, uten
+  feilmelding.
 
 ## instruks-en-behandlingsregel Hver sakstype har én behandlingsregel med faste seksjoner
 
@@ -104,6 +107,7 @@ opphav: praksis
 ```yaml
 instruction:
   name: "Behandlingsregel: tilskudd til <ordningen>"
+  isPublished: true
   content: |
     # Behandlingsregel: tilskudd til <ordningen>
     ## 1. Formål og hjemmel
@@ -225,8 +229,8 @@ krever: [05-felt-og-saksdata.md#modus-etter-hvem-som-fyller]
 opphav: forslag
 ```
 
-- **Gjør:** Lag saksdatamalen med feltene først, og bind den til sakstypen. Gi instruksen og malen samme navn, og skriv
-  feltene instruksen skal fylle, med navnene i malen.
+- **Gjør:** Lag saksdatamalen med feltene først, publiser den, og bind den til sakstypen. Gi instruksen og malen samme
+  navn, og skriv feltene instruksen skal fylle, med navnene i malen.
 - **Ikke gjør:** Ikke la instruksen bestemme formen selv.
 - **Hvorfor:** Med malen blir to kjøringer sammenlignbare, og saksbehandleren ser feltene før kjøringen. Neo kan koble
   instruksen til malen, men filene bærer ikke koblingen. Navnet og feltene i instruksen er det som binder dem.
@@ -255,8 +259,9 @@ gjelder: [instruction.content]
 opphav: praksis
 ```
 
-- **Gjør:** Skriv paragrafen eller punktnummeret i retningslinjen etter hver regel, slik saksbehandleren kan slå det opp. Be
-  agenten vise til kilden for hvert punkt i utkastet.
+- **Gjør:** Skriv paragrafen eller punktnummeret i retningslinjen etter hver regel, slik saksbehandleren kan slå det
+  opp. Be agenten vise til kilden for hvert punkt i utkastet. Skriv loven og paragrafen presist: lovverktøyet slår opp
+  ordlyden i lover og sentrale forskrifter.
 - **Ikke gjør:** Ikke skriv regler uten kilde.
 - **Hvorfor:** Saksbehandleren skal kunne kontrollere utkastet. Uten kilde er det ingenting å kontrollere mot.
 
@@ -339,7 +344,7 @@ opphav: skrevet
   sjekk etter promoteringen at den står som publisert i produksjonen.
 - **Ikke gjør:** Ikke regn med at en saksdatainstruks syns fordi den er koblet til sakstypen.
 - **Hvorfor:** Velgeren på saken viser bare publiserte, og den leser den publiserte utgaven. En upublisert instruks er
-  usynlig, uten feilmelding. Behandlingsregelen virker uansett, fordi den ikke filtreres på publisering.
+  usynlig, uten feilmelding. Det samme gjelder behandlingsregelen (`instruks-folger-med-saken`).
 
 ## instruks-ki-tre-former Hver KI-funksjon har en av tre former for menneskelig kontroll
 
@@ -380,7 +385,9 @@ aiCapabilityRules:
     disabledCapabilities: []
     disabledToolIds: [web_subagent]
     conditions:
-      - { id: <feltet «Skjerming»>, variant: select, operator: eq, value: "<nøkkelen for «Unntatt offentlighet»>" }
+      - kind: customField
+        fieldName: <feltet «Skjerming»>
+        condition: { variant: select, operator: eq, value: "<nøkkelen for «Unntatt offentlighet»>", filterId: skjerming }
 ```
 
 ## instruks-kriterier-per-sak Vurdering etter kriterier skrives per sak; sammenligningen på tvers gjør et menneske

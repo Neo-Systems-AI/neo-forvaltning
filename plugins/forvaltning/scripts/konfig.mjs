@@ -58,7 +58,8 @@ const readFiles = (oppsettDir) =>
  */
 export async function planAll(api, oppsettDir) {
   const files = readFiles(oppsettDir);
-  const { files: plans } = await api.post("/api/config/plan-set", { files });
+  // Neo tar ikke imot et tomt sett: et nytt repo har ingen filer å planlegge ennå.
+  const { files: plans } = files.length ? await api.post("/api/config/plan-set", { files }) : { files: [] };
   const paths = plans.map((p) => p.path);
   const notInFiles = await api.post("/api/config/not-in-files", { paths });
   return { paths, plans, notInFiles, files };
@@ -244,7 +245,7 @@ export async function applyApproved(api, oppsettDir, approved, { log = console.l
       await applyWith(path, plan.planHash);
     }
   } catch (e) {
-    const why = e instanceof NeoApiError && e.status === 409 ? `${e.message}\nNoe er endret i sandkassen siden planen. Lag planen på nytt.` : e.message;
+    const why = e instanceof NeoApiError && e.status === 409 && /PLAN_STALE/.test(JSON.stringify(e.body)) ? `${e.message}\nNoe er endret i sandkassen siden planen. Lag planen på nytt.` : e.message;
     return { ok: false, applied, reason: why };
   }
   return { ok: true, applied };
@@ -335,7 +336,8 @@ export async function main(argv, { log = console.log, err = console.error, probe
   const planJson = join(reports, `plan-${s.miljo}.json`);
   if (command === "plan" && fil) {
     // Hele settet, så fila kan peke på det de andre filene lager; svaret er bare denne fila sitt.
-    const { files: plans } = await api.post("/api/config/plan-set", { files: readFiles(oppsettDir) });
+    const files = readFiles(oppsettDir);
+    const { files: plans } = files.length ? await api.post("/api/config/plan-set", { files }) : { files: [] };
     const plan = plans.find((p) => p.path === fil);
     if (!plan) throw new Usage(`Fant ikke ${fil} under ${oppsettDir}.`);
     log(JSON.stringify(plan, null, 2));

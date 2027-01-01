@@ -78,7 +78,7 @@
           "id": "folkeregister",
           "navn": "slå opp i Folkeregisteret",
           "steg": [
-            "OppslagFolkeregister"
+            "FolkeregisterLookup"
           ],
           "doc": "«Verifiser» på integrasjonen. Integrasjonen må ha en rolle for Folkeregisteret i Fiks forvaltning"
         },
@@ -87,7 +87,7 @@
           "navn": "sende med SvarUt",
           "steg": [
             "SvarUtSend",
-            "SvarUtHentStatus"
+            "SvarUtGetStatus"
           ],
           "doc": "«Verifiser» på integrasjonen. En SvarUt-konto må være oppgitt på integrasjonen, med rettighetene i Fiks forvaltning"
         }

@@ -40,7 +40,7 @@ PR i repoet.
      betingelse foran;
    - et navn på et felt eller et utdata som ikke finnes i kilden (laget, appens datamodell, noden), eller som har
      andre store og små bokstaver;
-   - et punkt fra en adresse slått opp med «Søk adresse», ikke med Kartverkets adresser og kommunenummeret;
+   - et punkt fra en adresse slått opp uten kommunenummeret;
    - et kartlagsøk som kan gi flere enn 20 treff, uten at resten hentes;
    - en node som peker på en integrasjon med noe annet enn typen og navnet.
 4. **Svar** med rødt først, så gult, så info, med regel-id-en, objektet og ett tiltak per funn. Et tiltak er en endring

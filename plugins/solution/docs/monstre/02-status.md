@@ -17,6 +17,7 @@ av seg selv.
 | Gjentar det seg et ukjent antall ganger (utbetalinger, rapporter)? | **Ingen status.** Rader i saksdata, oppgaver og hendelser | `venting-etter-vedtaket` |
 | Er det en klage på vedtaket? | **Ingen status.** En egen klagesak; vedtakssaken venter på klagefristen | `venter-pa-klagefrist` |
 | Er det at et brev er sendt? | **Ingen status.** Brevet står i saken | `status-har-en-leser` |
+| Betyr statusen at en flyt har gjort noe (vedtaket er sendt)? | **Statusen settes bare av flyter** | `status-bare-av-flyter` |
 | Beskriver det noe utenfor saken (utlysningen, runden)? | **Ingen status.** Eventuelt en egen sakstype | `status-om-saken` |
 
 ## status-er-tilstand En status er en tilstand saken har nådd, ikke arbeid som skal gjøres
@@ -209,7 +210,7 @@ opphav: praksis
 ```yaml
 id: stabile-statusnavn
 klasse: felle
-gjelder: [caseType.statusGroups.options.label, SetCaseStatus, FinnSteg, caseType.wizard.steps.condition, savedView]
+gjelder: [caseType.statusGroups.options.label, SetCaseStatus, FindCaseStep, caseType.wizard.steps.condition, savedView]
 krever: [07-flyt.md#flyt-identitet-er-id]
 opphav: skrevet
 ```
@@ -228,7 +229,7 @@ opphav: skrevet
 ```yaml
 id: venter-pa-klagefrist
 klasse: valg
-gjelder: [caseType.statusGroups.options, caseType.statusGroups.options.category, Vent, Vent.varighet, Vent.enhet]
+gjelder: [caseType.statusGroups.options, caseType.statusGroups.options.category, Wait, Wait.varighet, Wait.enhet]
 krever: [01-sakstype.md#klage-som-egen-sakstype, en-vedtaksstatus]
 opphav: praksis
 ```
@@ -250,6 +251,31 @@ statusOptions:
   - { groupLabel: Vedtak,    label: Vedtak fattet,          sequence: 7, category: AKTIV }
   - { groupLabel: Vedtak,    label: Venter på klagefrist,   sequence: 8, category: VENTER }
   - { groupLabel: Avsluttet, label: Avsluttet,              sequence: 9, category: AVSLUTTET }
+```
+
+## status-bare-av-flyter En status som sier at en flyt har gjort noe, kan bare settes av flyter
+
+```yaml
+id: status-bare-av-flyter
+klasse: valg
+gjelder: [caseType.statusGroups.options.settableBy, artifactStatusGroup.options.settableBy, SetCaseStatus, SetDocumentStatus]
+krever: [status-er-tilstand]
+opphav: skrevet
+```
+
+- **Gjør:** Sett `settableBy: FLOWS` på statusen når den er sann bare fordi en flyt eller en handling har kjørt: vedtaket
+  er sendt, klagen er oversendt, dokumentet er arkivert. Sett `USERS` når bare et menneske skal kunne ta valget. La feltet
+  stå tomt (`null`) når begge kan sette den.
+- **Ikke gjør:** Ikke bruk `FLOWS` på en status saksbehandleren må kunne rette til for hånd. Ikke la en flyt sette en
+  status med `USERS`; da avvises skrivingen, og flyten stopper.
+- **Hvorfor:** Uten innstillingen kan noen velge «Vedtak fattet» i menyen uten at vedtaket er sendt. Menyene viser ikke en
+  status brukeren ikke kan sette, og Neo avviser skrivingen også utenom menyen (`STATUS_NOT_SETTABLE`). Startstatusen en ny
+  sak får, sjekkes ikke.
+
+```yaml
+options:
+  - { label: Under behandling, category: AKTIV, settableBy: null }
+  - { label: Vedtak fattet,    category: AKTIV, settableBy: FLOWS }
 ```
 
 ## fire-farger Fire farger med fire betydninger

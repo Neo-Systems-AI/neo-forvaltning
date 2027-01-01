@@ -5,7 +5,7 @@ det Neo leverer tas inn, hvordan en endring kommer fra sandkassen til produksjon
 er i bruk. Les denne før de andre filene: navnet er det vanskeligste å endre etterpå.
 
 Filene peker på hverandre med navn (`ref:<type>:<navn>`). De gjennomføres i kundens sandkasse etter en godkjent PR, og
-kundens org-admin promoterer fra sandkassen til produksjonen i Neo. Oppsettet kan like gjerne endres i Neo; reglene
+kunden promoterer fra sandkassen til produksjonen i Neo. Oppsettet kan like gjerne endres i Neo; reglene
 gjelder likt, og det som er endret i Neo, tas inn i repoet før neste plan (`endringer-i-neo-tas-inn`).
 
 ## Kortversjonen
@@ -16,7 +16,7 @@ gjelder likt, og det som er endret i Neo, tas inn i repoet før neste plan (`end
 | Bruker flere løsninger det (et felt uten sakstype, et statussett, en innboks-tagg)? | Én felles fil i `oppsett/` | `felles-er-en-fil` |
 | Peker en flyt på det? | Det finnes som fil i `oppsett/`, eller er satt opp i Neo før gjennomføringen | `oppsettet-har-det-flyten-peker-pa` |
 | Er noe endret i Neo (i UI, en katalogløsning, en ny versjon)? | Tas inn i `oppsett/` før neste plan | `endringer-i-neo-tas-inn` |
-| Er det noe Neo ikke skriver som fil (søk, integrasjon, postboks, tilgang)? | Et steg i Neo, i sandkassen, og promoteres | `endre-i-sandboxen` |
+| Er det noe Neo ikke skriver som fil (søk, integrasjon, postboks, medlemmer i tilgangsgruppene)? | Et steg i Neo, i sandkassen, og promoteres | `endre-i-sandboxen` |
 | Er organisasjonen i bruk? | Endringen gjennomføres og prøves i sandkassen, og promoteres | `endre-i-sandboxen`, `test-i-sandboxen` |
 | Er en ny flyt gjennomført eller promotert? | Les gapene og aktiver | `flyter-lander-som-utkast` |
 | Skal en publisert hendelsestype endres? | Legg til felt, eller lag en ny type | `hendelsestypen-brytes-ikke` |
@@ -215,7 +215,7 @@ opphav: skrevet
 ```
 
 - **Gjør:** Gjennomfør filene i sandkassen etter en godkjent PR, og gjør stegene i Neo der. Prøv endringen, og la
-  kundens org-admin promotere de objektene som er klare.
+  kunden promotere de objektene som er klare.
 - **Ikke gjør:** Ikke endre en aktiv flyt eller en sakstype med saker direkte i produksjon for å se hva som skjer.
 - **Hvorfor:** Promoteringen lagrer versjonen før og etter, og en endring som bryter en aktiv flyt eller fjerner en
   status som er i bruk, avvises uten at noe endres. Sandkassen krever at organisasjonen har den låst opp.
@@ -230,9 +230,10 @@ krever: [07-flyt.md#flyt-aktivering]
 opphav: skrevet
 ```
 
-- **Gjør:** Etter gjennomføringen, «Ta i bruk» eller promoteringen av noe nytt: les gapene og aktiver flytene.
+- **Gjør:** Etter gjennomføringen, «Ta i bruk» eller promoteringen av noe nytt: les gapene, velg en ansvarlig for hver
+  flyt og aktiver flytene.
 - **Ikke gjør:** Ikke meld at oppsettet er på plass før flytene er aktive.
-- **Hvorfor:** Nye flyter lander som utkast, og hjemmelen til å skrive i sakene følger ikke med. En oppdatert flyt
+- **Hvorfor:** Nye flyter lander som utkast, og den ansvarlige følger ikke med fila. En oppdatert flyt
   beholder statusen sin.
 
 Eksempel: slik kommer et oppsett i drift hos en kunde.
@@ -240,10 +241,10 @@ Eksempel: slik kommer et oppsett i drift hos en kunde.
 1. Bestem navnene (`navn-er-nokkelen`).
 2. Ta i bruk katalogløsningene kunden trenger, i sandkassen, og ta filene inn i repoet (`endringer-i-neo-tas-inn`).
 3. Bygg filene i `oppsett/`, det felles én gang (`felles-er-en-fil`), og få planen godkjent i PR-en.
-4. Gjennomfør i sandkassen. Gjør stegene i Neo der: skjemaene, strømmene, visningene, søkene, Innsikt og tilgangen.
-   Les gapene, aktiver flytene, og publiser veiviseren og saksdatainstruksene.
+4. Gjennomfør i sandkassen. Gjør stegene i Neo der: søkene, integrasjonene, postboksene og
+   medlemmene i tilgangsgruppene. Les gapene, aktiver flytene, og publiser veiviseren og saksdatainstruksene.
 5. Prøv med testsaker for hver gren (`test-i-sandboxen`, `en-testsak-per-gren`).
-6. Kundens org-admin promoterer til produksjonen. Les gapene der, og aktiver.
+6. Kunden promoterer til produksjonen. Les gapene der, og aktiver.
 7. Endre senere i repoet eller i Neo. Det som endres i Neo, tas inn i repoet før neste plan.
 
 ## hendelsestypen-brytes-ikke En publisert hendelsestype endres ved å legge til, ikke ved å bytte ut
@@ -275,11 +276,13 @@ opphav: skrevet
 
 - **Gjør:** Kjør flytene i sandkassen, og les «Sperret utgående» for å se hva som ville blitt sendt, og til hvem. Lag
   testsakene der, etter at konfigen er klonet. La sending stå sperret; slå den på bare for en avtalt demo mot mottakere
-  dere selv eier, og av igjen etterpå.
+  dere selv eier, og av igjen etterpå. Gi et steg som er sperret, et prøvesvar med oppdiktede opplysninger, så resten av
+  flyten prøves i samme kjøring.
 - **Ikke gjør:** Ikke prøv en flyt som sender brev, arkiverer eller skriver til Altinn i produksjon. Ikke lag testsaker i
   kundens produksjon, og ikke bruk kundens ekte saker. Ikke legg testsaker i `oppsett/`.
 - **Hvorfor:** Sandkassen sender ingen e-post, webhook, HTTP-kall eller skriving til arkiv, Altinn eller SvarUt, og
-  kjøringen stopper etter steget som ble sperret, så stegene etter må prøves for seg. Kloningen tar med konfigen, ikke
+  kjøringen stopper etter steget som ble sperret, hvis det ikke har et prøvesvar. Prøvesvaret ligger bare i sandkassen.
+  Kloningen tar med konfigen, ikke
   saker. En testsak i produksjon kommer med i køene, Innsikt og arkivet.
 
 ## en-testsak-per-gren Testsakene dekker hver vei saken kan ta

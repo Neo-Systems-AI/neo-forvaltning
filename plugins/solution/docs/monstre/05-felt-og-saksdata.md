@@ -72,7 +72,7 @@ customFields:
 ```yaml
 id: felt-fodes-fra-saksdata
 klasse: valg
-gjelder: [HentSaksdata, SetCaseFieldValue, RegnUt]
+gjelder: [GetCaseData, SetCaseFieldValue, Calculate]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser]
 opphav: skrevet
 ```
@@ -95,7 +95,7 @@ opphav: skrevet
 ```yaml
 # Eksempel, tilskudd: beløpet står i saksdataen «Tilsagnet», feltet settes av flyten som sender tilsagnsbrevet
 workflow: "Send tilsagnet — tilskudd"
-  # HentSaksdata (Tilsagnet) → SetCaseFieldValue { tsk_innvilget_belop: "{{saksdata.belop}}" }
+  # GetCaseData (Tilsagnet) → SetCaseFieldValue { tsk_innvilget_belop: "{{saksdata.belop}}" }
 caseDataTemplate: "Tilsagn — tilskudd"
   # fields: belop, regelen beløpet er satt etter, vilkårene for utbetaling
 ```
@@ -145,7 +145,7 @@ opphav: skrevet
 ```yaml
 id: parten-er-sakspart
 klasse: felle
-gjelder: [FinnKontakt, OpprettKontakt, LeggTilPart]
+gjelder: [FindContact, CreateContact, AddParty]
 opphav: skrevet
 ```
 
@@ -196,7 +196,7 @@ caseDataTemplates:
 ```yaml
 id: flere-rader-er-saksdata
 klasse: valg
-gjelder: [caseDataTemplate.blocks, OppdaterSaksdata, HentSaksdata]
+gjelder: [caseDataTemplate.blocks, UpdateCaseData, GetCaseData]
 krever: [13-innsikt.md#tall-krever-hendelse]
 opphav: praksis
 ```
@@ -224,7 +224,7 @@ opphav: praksis
 ```yaml
 id: losningens-data-i-saksdata
 klasse: valg
-gjelder: [caseDataTemplate, HentSaksdata, solution]
+gjelder: [caseDataTemplate, GetCaseData, solution]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser, 11-integrasjoner.md#korrelasjon-paa-instans]
 opphav: skrevet
 ```
@@ -276,7 +276,7 @@ opphav: skrevet
 ```yaml
 id: fakta-og-vurdering-hver-sin-mal
 klasse: valg
-gjelder: [caseDataTemplate, caseType.caseDataTemplates, CreateCaseData, OppdaterSaksdata, caseRunInstruction]
+gjelder: [caseDataTemplate, caseType.caseDataTemplates, CreateCaseData, UpdateCaseData, caseRunInstruction]
 krever: [07-flyt.md#flyt-saksdata-adresse]
 opphav: praksis
 ```
@@ -310,7 +310,7 @@ opphav: praksis
 ```yaml
 id: ikke-en-logg
 klasse: felle
-gjelder: [CreateCaseData, OppdaterSaksdata]
+gjelder: [CreateCaseData, UpdateCaseData]
 krever: [05-felt-og-saksdata.md#tidspunkt-er-historikk]
 opphav: skrevet
 ```
@@ -385,9 +385,9 @@ krever: [01-sakstype.md#kartlag-med-et-sporsmal, 07-flyt.md#flyt-handling-pa-obj
 opphav: forslag
 ```
 
-- **Gjør:** Bygg malen med `fields`, `section`, `table`, `text`, `divider`, `file`, `list`, `context` og `alert`. Vis kart
+- **Gjør:** Bygg malen med `fields`, `section`, `table`, `text`, `divider`, `list`, `context` og `alert`. Vis kart
   med kartlagene på sakstypen, tall i Innsikt, og en handling som en flyt på saken.
-- **Ikke gjør:** Ikke bruk `image`, `actions`, `input`, `map` eller `chart` i en mal.
+- **Ikke gjør:** Ikke bruk `file`, `image`, `actions`, `input`, `map` eller `chart` i en mal.
 - **Hvorfor:** De er plassholdere i visningen: de lagres, men vises som «kommer snart» eller som en enkel erstatning. En
   knapp eller et inndatafelt i saksdata gjør ingenting i saken.
 
@@ -454,7 +454,7 @@ opphav: praksis
 ```yaml
 id: nokkel-og-etikett
 klasse: felle
-gjelder: [customFieldDefinition.optionsJson, caseType.taskTemplateRules.conditionValues, SlaOppITabell]
+gjelder: [customFieldDefinition.optionsJson, caseType.taskTemplateRules.conditionValues, LookupInTable]
 krever: [07-flyt.md#flyt-tabell-for-oppslag]
 opphav: skrevet
 ```
@@ -500,11 +500,11 @@ gjelder: [customFieldDefinition.filterable, caseType.customFields.filterable]
 opphav: skrevet
 ```
 
-- **Gjør:** La standarden (`true`) stå på felt noen filtrerer på i sakslista. Sett `filterable: false` på `long_text`, og
+- **Gjør:** Sett `filterable: true` på felt noen filtrerer på i sakslista. Sett `filterable: false` på `long_text`, og
   alltid på `links`.
-- **Ikke gjør:** Ikke la et `links`-felt stå uten `filterable: false`.
-- **Hvorfor:** Oppsettet setter `true` når verdien mangler, også på `links`, og da tilbyr tabellen et filter som alltid
-  feiler. Grensesnittet avviser det samme; oppsettet gjør det ikke.
+- **Ikke gjør:** Ikke utelat `filterable`.
+- **Hvorfor:** Verdien må stå i fila. Et `links`-felt med `filterable: true` avvises. På lange tekster gir filteret
+  lite, og fyller lista over filtre.
 
 ## prefiks-per-sakstype Feltnavnet har et prefiks for sakstypen
 
@@ -551,9 +551,9 @@ sjekkes: maskinelt
   negative eksempler. Skriv `helpText` (høyst 300 tegn) for mennesket.
 - **Ikke gjør:** Ikke slå på KI-forslag på felt en flyt setter, eller på felt saksbehandleren avgjør i en handling
   (utfallet). Ikke bruk hjelpeteksten som kriterium. Ikke skriv et kriterium uten å slå på forslagene.
-- **Hvorfor:** Uten kriteriet har modellen bare etiketten, og forslaget merkes med at kriteriet mangler. Et kriterium
-  uten `aiSuggestions: true`, eller på et felt som ikke er på saken, avvises når oppsettet skrives. Forslagene gjelder
-  ikke `person`, `status` og `links`.
+- **Hvorfor:** Uten kriteriet har modellen bare etiketten, og forslaget merkes med at kriteriet mangler. Et kriterium på
+  et felt som ikke er på saken, avvises når oppsettet skrives. Et kriterium uten `aiSuggestions: true` tas imot i fila,
+  men brukes ikke. Forslagene gjelder ikke `person`, `status` og `links`.
 
 ```yaml
 - name: tsk_prosjektnavn
@@ -571,7 +571,7 @@ sjekkes: maskinelt
 ```yaml
 id: pakrevd-er-en-betingelse
 klasse: felle
-gjelder: [customFieldDefinition, caseType.wizard.steps.condition, LagPdfFraSaksdokument]
+gjelder: [customFieldDefinition, caseType.wizard.steps.condition, CreatePdfFromCaseDocument]
 krever: [03-veiviser.md#alle-krever-et-krav, 09-maler.md#mal-flettefeltene-lost]
 opphav: praksis
 ```
@@ -602,7 +602,7 @@ opphav: forslag
 ```yaml
 id: poeng-som-felt-begrunnelse-som-saksdata
 klasse: valg
-gjelder: [customFieldDefinition, caseDataTemplate.blocks, SetCaseFieldValue, RegnUt]
+gjelder: [customFieldDefinition, caseDataTemplate.blocks, SetCaseFieldValue, Calculate]
 krever: [05-felt-og-saksdata.md#felt-fodes-fra-saksdata, 04-relasjoner.md#relasjonsfelt-for-krysset, 07-flyt.md#flyt-regn-ut]
 opphav: forslag
 ```
@@ -662,7 +662,7 @@ opphav: forslag
 ```yaml
 id: kontaktfelt-for-det-som-gjelder-parten
 klasse: valg
-gjelder: [OppdaterKontakt]
+gjelder: [UpdateContact]
 krever: [11-integrasjoner.md#registre-skriver-pa-kontakten]
 opphav: skrevet
 ```
@@ -679,7 +679,7 @@ opphav: skrevet
 ```yaml
 id: kontaktfelt-gjelder-typene
 klasse: felle
-gjelder: [customFieldDefinition.contactTypes, OppdaterKontakt]
+gjelder: [customFieldDefinition.contactTypes, UpdateContact]
 krever: [05-felt-og-saksdata.md#kontaktfelt-for-det-som-gjelder-parten]
 opphav: skrevet
 ```
@@ -705,7 +705,7 @@ customFieldDefinition:
 ```yaml
 id: adressetype-fast-forst
 klasse: felle
-gjelder: [OppdaterKontakt]
+gjelder: [UpdateContact]
 krever: [11-integrasjoner.md#registre-skriver-pa-kontakten]
 opphav: forslag
 ```

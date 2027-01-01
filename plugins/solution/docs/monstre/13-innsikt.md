@@ -36,7 +36,7 @@ finnes som typer, men regnes ikke. Det finnes ingen varsler på en terskel, og i
 ```yaml
 id: tall-krever-hendelse
 klasse: valg
-gjelder: [SkrivHendelse]
+gjelder: [WriteEvent]
 krever: [07-flyt.md#flyt-egen-hendelse]
 opphav: skrevet
 ```
@@ -56,7 +56,7 @@ opphav: skrevet
 ```yaml
 id: caseid-kobler-hendelsen
 klasse: felle
-gjelder: [flowEventType.fields.name, SkrivHendelse.verdier]
+gjelder: [flowEventType.fields.name, WriteEvent.verdier]
 opphav: skrevet
 ```
 
@@ -65,7 +65,8 @@ opphav: skrevet
 - **Ikke gjør:** Ikke kall feltet `sakId`, `saksId` eller noe annet.
 - **Hvorfor:** Innsikt finner saken bare på `caseId` i hendelsen. Uten den er alle `sak.*` «(ikke satt)», og tallet
   kan ikke brytes ned på sakstype, ordning eller utfall. Hendelsestypen `utsending.sendt` i Neos grunnoppsett har feltet
-  `sakId`, og kobles derfor ikke til saken.
+  `sakId`, og kobles derfor ikke til saken. Hendelsen kan også vises i historikken på saken, med `caseId` som
+  `caseHistoryField` (`07-flyt.md#flyt-egen-hendelse`).
 
 ## strommen-er-en-del-av-kjeden Innsikt ser bare det en aktiv strøm med en aktiv abonnent har levert
 
