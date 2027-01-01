@@ -59,7 +59,7 @@ start (intervjuet, veivalget) → 01 → (landskapet → en kandidat velges) →
 aldri ut på forhånd: det scenarioet venter, står i testcasen og er det testen prøver.
 
 01 tas én gang per repo, og landskapet holdes ved like for hele repoet; resten per løsning. Hvordan prioriteringen og
-gevinsten vurderes, står i README-en i `felles/landskapet/`. Promoteringen fra sandkassen til produksjonen gjør kundens org-admin i
+gevinsten vurderes, står i README-en i `felles/landskapet/`. Promoteringen fra sandkassen til produksjonen gjør kunden i
 Neo. Å pakke løsningen som en Løsning i Neo er ikke en del av løypa: i dag lager bare Neo og partnere Løsninger, og
 kunden tar dem i bruk fra katalogen.
 
@@ -81,12 +81,12 @@ kunden tar dem i bruk fra katalogen.
   alene i en kodeblokk i samtalen.
 - **Menneskestegene:** Et menneske gjør det som krever en ekte identitet eller en hemmelighet. Krever steget et ja fra
   brukeren (tilgang for personer, sletting), gjør agenten det etter ja-et i chatten. Promoteringen til produksjonen
-  gjør bare kundens org-admin. En ekte identitet er en ekte persons innlogging: BankID, MinID, Ansattporten i
+  gjør bare kunden. En ekte identitet er en ekte persons innlogging: BankID, MinID, Ansattporten i
   produksjon, eller en konto i Entra. En syntetisk identitet i et testmiljø er ikke det, og hvem som logger inn i et
   system, står i [Innloggingen i et system](../forvaltning/docs/oppsettet.md#innloggingen-i-et-system); en hemmelighet er et
   passord eller en nøkkel i hvelvet eller i et felt, og hvordan den håndteres, står i [Når et system viser en
   hemmelighet](../forvaltning/docs/hvelvet.md#når-et-system-viser-en-hemmelighet). Resten i sandkassen gjør agenten selv, med maskinklienten eller
-  brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter, ikke i editoren), publiserer en
+  brukerens innlogging: slår en flyt av og på (med bryteren i lista over flyter), publiserer en
   veiviser, lager det som ikke er filer ennå, og setter organisasjonsinnstillinger. Etter en
   endring i UI tas et snapshot, og det som er endret, tas inn i `oppsett/` eller står som et steg på kravet.
 - **Et menneskesteg er ferdig forberedt.** Agenten gjør først alt fram til det bare mennesket kan gjøre: åpner siden,

@@ -17,7 +17,7 @@ punktet. Resultatene er en logg: en seksjon som er skrevet, endres ikke.
 
 - **Inngangen:** det agenten sendte inn, og kanalens eget svar (kvitteringen, instansen).
 - **Kjøringen:** hver kjøring punktet starter, lest steg for steg i historikken: tiden, inndataene og utdataene der et
-  steg avgjør punktet, og feilen. Saken viser ikke at en kjøring har feilet, så kjøringen leses alltid.
+  steg avgjør punktet, og feilen. Saken viser ikke kjøringen som laget den, så kjøringen leses alltid.
 - **Saken:** feltene, saksdataene, partene, oppgavene og statushistorikken, holdt mot fasiten i datacasen.
 - **Skjermen:** et skjermbilde ved hvert bevis, det saksbehandleren må lese før første handling, om noe må rulles eller
   letes etter, og tilbakemeldingene mens de vises. En påstand om at noe mangler, sjekkes mot skjermen før den føres.

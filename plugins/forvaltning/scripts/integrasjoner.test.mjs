@@ -309,7 +309,7 @@ test("sandkassens integrasjon og postboks kan hete noe annet enn i produksjonen:
   assert.deepEqual([p.status, p.hva], ["ok", "Postboksen post@k.example (MICROSOFT) i sandkassen: Neo gir stegene sandkassens egen, test@k.example (MICROSOFT)"]);
   // Aldri grønt når en av filene ikke får den, er avvist, eller får en som ikke finnes.
   for (const plan of [[fil(a, [[F, T]])], [fil(a, [[F, T]]), fil(b, [])], [fil(a, [[F, T]]), fil(b, [[F, T]], { action: "rejected" })], [fil(a, [[F, T]]), fil(b, [[F, "ref:integration:KS_FIKS/Borte"]])]]) assert.equal(med(plan)[0].status, "mangler");
-  assert.match(med([])[0].neste, /velger kundens org-admin i promoteringen i Neo hvilken i produksjonen den svarer til\. Ellers lag integrasjonen/);
+  assert.match(med([])[0].neste, /velger kunden i promoteringen i Neo hvilken i produksjonen den svarer til\. Ellers lag integrasjonen/);
   // En avvist fil avgjør ingenting: raden ber om å rette den, ikke om å lage en ny integrasjon.
   const [nei] = med([fil(a, [[F, T]]), fil(b, [], { action: "rejected" })]);
   assert.match(nei.hva, /oppsett\/workflows\/b\.yaml er avvist i planen/);

@@ -188,8 +188,8 @@ regelen sier.
 
 ## Til slutt i Neo
 
-Integrasjonene, klientregistreringene og strømmene i Neo godtar bare brukerens innlogging, ikke maskinklienten.
-Agenten gjør dem i Neo-UI i sandkassen:
+Integrasjonene og klientregistreringene i Neo godtar bare brukerens innlogging, ikke maskinklienten. Agenten gjør dem i
+Neo-UI i sandkassen. En strøm lages i Neo-UI og tas inn som fil (`streams/`), eller skrives som fil fra starten:
 
 1. Registrer hver klient fra Maskinporten så snart den finnes, og trykk «Hent status». Det er sjekken av tilgangen.
 2. Lag integrasjonen med typen og navnet pekeren har, velg klienten, og fyll inn verdiene fra config-fila. Feltet for en hemmelighet

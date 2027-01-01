@@ -30,7 +30,8 @@ i roten av repoet, og `blir` på hvert krav.
 - **Det flere løsninger bruker** (felt uten sakstype, statussett, innboks-tagger) er én fil i `oppsett/`, og kravene i
   `felles/krav/` peker på den. Ett objekt i Neo, én fil.
 - **Det formatet ikke har ennå,** og det som er miljø og ikke konfig (team, roller, tilgang), står i spesifikasjonen
-  som et steg i Neo utenfor filene, på kravet det oppfyller (`blir: { steg, hvorfor }`). Tilgang for personer (team,
+  som et steg i Neo utenfor filene, på kravet det oppfyller (`blir: { steg, hvorfor }`). Navnene på
+  tilgangsgruppene står i sakstype-fila og lages med sakstypen; medlemmene er et steg. Tilgang for personer (team,
   roller) setter agenten opp i sandkassen etter brukerens ja.
 - **Bygg etter oppskriftene spesifikasjonen valgte,** i rekkefølgen stegene står. Hvert steg sier hva det blir: en fil i
   `oppsett/`, et valg i spesifikasjonen, eller et steg i Neo. Reglene steget viser til, er de som gjelder for klossen.

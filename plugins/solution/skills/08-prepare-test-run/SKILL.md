@@ -21,14 +21,14 @@ under «Løkka», og det sies før runden.
 Det som testes, er en konfigversjon: commiten som er gjennomført i sandkassen. Sandkassen er kundens testrigg.
 
 - **I løkka** gjennomfører agenten konfigen fra endringens gren til sandkassen, og merger først når en runde er ren.
-  `main` er det som er godkjent, og bare kundens org-admin promoterer fra sandkassen til produksjonen.
+  `main` er det som er godkjent, og bare kunden promoterer fra sandkassen til produksjonen.
 - **Ta et snapshot før planen,** og ta det som er endret i Neo siden sist, inn i endringen. Planen sender alle filene og
   ville ellers satt det tilbake.
-- **Ikke åpne en flyt i editoren mellom planen og gjennomføringen.** Editoren lagrer flyten når et steg eller en
-  nedtrekksliste åpnes, og gjennomføringen stopper da fordi planen ikke er den som ble laget.
+- **Ikke endre en flyt i Neo mellom planen og gjennomføringen.** Gjennomføringen stopper da fordi planen ikke er den som
+  ble laget. Å åpne flyten og lese stegene endrer ikke planen.
 - **En aktiv flyt som skriver i saker, kan ikke skrives med token.** Neo avviser fila i planen. Agenten slår flyten av i
-  sandkassen før planen og på igjen etter gjennomføringen, med maskinklienten eller brukerens innlogging (bryteren i
-  lista over flyter, ikke editoren).
+  sandkassen før planen med maskinklienten, og på igjen etter gjennomføringen med brukerens innlogging
+  (bryteren i lista over flyter).
 - **Sha-en står øverst i nullpunktet,** så funnene kan knyttes til akkurat den konfigen. Sjekk etter gjennomføringen at
   snapshotet er likt repoet på den commiten for løsningens filer. Er det ikke likt, er det et funn før runden starter.
 
@@ -48,20 +48,21 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
 |---|---|---|
 | Konfigen, planen og avvisningene | Maskinklienten mot konfig-API-et (snapshot, plan, gjennomføring) | I bruk i hver endring |
 | Kjøringene steg for steg, med inndataene, utdataene og feilen | Neo-MCP-en (`list_workflow_executions`, `get_workflow_execution`) eller API-et med maskinklienten | Rutene tar token med `workflow:read`. Om klienten har scopet, prøves her |
-| Saken: feltene, saksdataene, partene og statushistorikken | Neo-MCP-en (`get_case`, `get_case_status_history`) eller API-et | Rutene tar token med `case:read`. Prøves her |
+| Saken: feltene, saksdataene, partene og statushistorikken | Neo-MCP-en (`get_case`, `get_case_status_history`) eller brukerens innlogging | Rutene tar token med `case:read`, og maskinklienten har det ikke |
 | Inngangen: det søkeren sendte, og svaret fra registrene | Kanalens eget API (instansen i Altinn) og systemenes egne API-er, bare lesing | Sammenlign med det kjøringen fikk |
 | Skjermen og menneskelinsen | Brukerens innlogging i nettleseren, med rollen testplanen sier | Brukeren logger inn selv |
-| Å kjøre en flyt på nytt eller prøve et utkast | Bare brukerens innlogging i Neo | Maskinklienten kan ikke |
+| Å kjøre en flyt på nytt eller prøve et utkast | Bare brukerens innlogging i Neo | Maskinklienten kan bare starte en aktiv flyt (`run_workflow`) |
 | Det personen sier og gjør | Chatten | Føres ordrett |
 
 **Det Neo ikke viser kunden,** sies i nullpunktet, så ingen leser stillhet som grønt:
 
-- **Saken viser ikke at en kjøring har feilet.** Saken kan stå med halve dataene uten spor av at inntaket stoppet.
-  Kjøringen leses derfor i historikken etter hvert punkt som starter en.
+- **Saken viser ikke kjøringen som laget den.** Saken kan stå med halve dataene uten spor av at inntaket stoppet.
+  Kjøringen leses derfor i historikken etter hvert punkt som starter en. Kjøringene på saken, oppgavene, dokumentene og
+  filene står under «Vis kjøringer» i saken, med årsaken når de feiler.
 - **Feil i plattformen** (loggene og feilsporingen i Neo) ser bare Neo. Et funn som peker dit, går som et ønske til Neo
   med kjøringens id.
-- **Neos egen validering** av en flyt («trenger konfig») sees i UI etter gjennomføringen, ikke i planen. Les den i
-  editoren uten å åpne stegene, eller i listen over flyter.
+- **Neos egen validering** av en flyt står i planen, og som «… funn må rettes» i lista over flyter etter
+  gjennomføringen.
 
 ## 4. Innloggingen
 

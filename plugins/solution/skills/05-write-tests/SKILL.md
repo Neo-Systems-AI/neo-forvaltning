@@ -54,8 +54,9 @@ sier.
 - **Et punkt:** id og tittel, kravene det prøver, oppsettet (persona, testcase og skjermbredde), det som skal skje med
   navnene Neo bruker på knapper og felt, og beviset. At en knapp svarte, er ikke et bevis.
 - **Det som ikke kan prøves i sandkassen:** en egen liste, med grunnen og hvor det prøves i stedet. Sandkassen
-  undertrykker skrivekall til eksterne systemer, og kjøringen stopper etter det undertrykte kallet, så stegene etter
-  kan ikke prøves der. Et system kunden bare har i produksjon, hører til her.
+  undertrykker skrivekall til eksterne systemer, og kjøringen stopper etter det undertrykte kallet når typen ikke er
+  åpnet og steget ikke har et prøvesvar. Stegene etter kan da ikke prøves der. Et system kunden bare har i produksjon,
+  hører til her.
 - **Sporingen:** hvert krav har minst ett punkt. Har kunden sin egen liste over hva som skal prøves, har hvert punkt i
   den også et punkt i testplanen.
 

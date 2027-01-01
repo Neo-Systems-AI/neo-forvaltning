@@ -19,8 +19,8 @@ under gjennomføringen. Skriptet sender filene og samler svarene; ingenting går
 - Ta snapshot først (`/forvaltning:snapshot`). Er noe endret i Neo siden forrige snapshot, tas det inn i `oppsett/`
   før planen lages. Planen sender alle filene, og en fil som er eldre enn sandkassen, ville satt endringen i Neo
   tilbake.
-- Planen lages mot **sandkassen**. Neo planlegger og skriver bare der; produksjonen får endringen når kundens
-  org-admin promoterer sandkassen i Neo.
+- Planen lages mot **sandkassen**. Neo planlegger og skriver bare der; produksjonen får endringen når kunden promoterer
+  sandkassen i Neo.
 - En flyt som bruker en integrasjon eller sender fra en postboks, skriver den som nøkkel. Hent de gyldige i stedet for
   å skrive navnet eller adressen for hånd:
 
@@ -68,12 +68,14 @@ endringene, `unchanged`, eller `rejected` med grunnene. Rett fila til den ikke e
   etter sakstypene. Les det før gjennomføringen: en tilgangsgruppe som lages tom, kan være en skrivefeil.
 - **Ikke styrt fra repoet:** det som finnes i sandkassen uten en fil her. Gjennomføringen rører det ikke.
 
-En grønn plan sier at Neo kan skrive filene, ikke at alt er koblet. Neo kan merke et steg eller en mal som «trenger
-konfig» etter gjennomføringen, for eksempel en peker til en integrasjon som ikke løser, selv om planen var grønn. Det
-sees i Neo etter gjennomføringen.
+En grønn plan sier at Neo kan skrive filene, ikke at alt er koblet. Planen viser funnene i flytene og
+stegene som ikke er koblet, og lista over flyter i Neo viser «… funn må rettes» etter gjennomføringen.
 
 En aktiv flyt som skriver i saker, står som avvist med `CASE_ACCESS_REQUIRED`: maskinklienten kan ikke skrive den mens
-den er aktiv. En person i Neo gjør den inaktiv, og planen lages på nytt.
+den er aktiv. Agenten slår den av, og planen lages på nytt (`/forvaltning:gjennomfor`, «Før du starter»). En aktiv
+eller publisert flyt avvises også når den mangler noe for å kjøre: en rettighet (`FLOW_RIGHTS_MISSING`), en åpning for
+utsendingen (`SANDBOX_APP_SEND_NOT_ALLOWED`), et ferdig steg (`ACTIVE_WORKFLOW_GATES`) eller en ansvarlig
+(`WORKFLOW_RESPONSIBLE_REQUIRED`). Den ansvarlige velges på flyten i Neo.
 
 ## Når Neo avviser en fil som var gyldig før
 

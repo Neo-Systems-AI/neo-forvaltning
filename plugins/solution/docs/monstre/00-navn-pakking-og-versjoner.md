@@ -5,7 +5,7 @@ det Neo leverer tas inn, hvordan en endring kommer fra sandkassen til produksjon
 er i bruk. Les denne før de andre filene: navnet er det vanskeligste å endre etterpå.
 
 Filene peker på hverandre med navn (`ref:<type>:<navn>`). De gjennomføres i kundens sandkasse etter en godkjent PR, og
-kundens org-admin promoterer fra sandkassen til produksjonen i Neo. Oppsettet kan like gjerne endres i Neo; reglene
+kunden promoterer fra sandkassen til produksjonen i Neo. Oppsettet kan like gjerne endres i Neo; reglene
 gjelder likt, og det som er endret i Neo, tas inn i repoet før neste plan (`endringer-i-neo-tas-inn`).
 
 ## Kortversjonen
@@ -215,7 +215,7 @@ opphav: skrevet
 ```
 
 - **Gjør:** Gjennomfør filene i sandkassen etter en godkjent PR, og gjør stegene i Neo der. Prøv endringen, og la
-  kundens org-admin promotere de objektene som er klare.
+  kunden promotere de objektene som er klare.
 - **Ikke gjør:** Ikke endre en aktiv flyt eller en sakstype med saker direkte i produksjon for å se hva som skjer.
 - **Hvorfor:** Promoteringen lagrer versjonen før og etter, og en endring som bryter en aktiv flyt eller fjerner en
   status som er i bruk, avvises uten at noe endres. Sandkassen krever at organisasjonen har den låst opp.
@@ -243,7 +243,7 @@ Eksempel: slik kommer et oppsett i drift hos en kunde.
 4. Gjennomfør i sandkassen. Gjør stegene i Neo der: søkene, integrasjonene, postboksene og
    medlemmene i tilgangsgruppene. Les gapene, aktiver flytene, og publiser veiviseren og saksdatainstruksene.
 5. Prøv med testsaker for hver gren (`test-i-sandboxen`, `en-testsak-per-gren`).
-6. Kundens org-admin promoterer til produksjonen. Les gapene der, og aktiver.
+6. Kunden promoterer til produksjonen. Les gapene der, og aktiver.
 7. Endre senere i repoet eller i Neo. Det som endres i Neo, tas inn i repoet før neste plan.
 
 ## hendelsestypen-brytes-ikke En publisert hendelsestype endres ved å legge til, ikke ved å bytte ut
