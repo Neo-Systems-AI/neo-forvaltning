@@ -96,7 +96,7 @@ opphav: skrevet
   nøklene de gjelder for.
 - **Ikke gjør:** Ikke lag én sakstype per søknadstype eller ordning når bare oppgavene skiller.
 - **Hvorfor:** Åtte sakstyper gir åtte statusløp og åtte vedtaksmaler å holde i takt for å uttrykke én forskjell.
-  Variasjonsaksen leses når oppgavemalene legges i saken.
+  Variasjonsaksen leses når saken opprettes, og når feltet får en ny verdi.
 
 ```yaml
 caseType: { name: Søknad om tilskudd, slug: soknad-om-tilskudd, sequential: true }
@@ -125,9 +125,10 @@ opphav: praksis
 
 - **Gjør:** Bruk variantfeltet til å velge oppgaver. Det som ellers skal variere (hjemmelen i brevet, seksjonen i
   behandlingsregelen), leser malen, instruksen eller flyten fra feltet selv.
-- **Ikke gjør:** Ikke regn med at variantfeltet gir ulike statuser, maler eller saksdatamaler. Ikke regn med at en
-  endring av feltet på en sak gir nye oppgaver.
-- **Hvorfor:** Variasjonsaksen brukes bare når oppgavemalene legges i saken.
+- **Ikke gjør:** Ikke regn med at variantfeltet gir ulike statuser, maler eller saksdatamaler. Ikke regn med at
+  oppgavene fra den forrige verdien forsvinner når feltet endres.
+- **Hvorfor:** Variasjonsaksen velger bare oppgavemaler. Får feltet en verdi eller en ny verdi inne i saken, lager Neo
+  oppgavene for den varianten da. Oppgavene som alt står på saken, blir stående.
 
 ## klage-som-egen-sakstype En klage, og hvert nytt vedtak om et vedtak, er en egen sak med en relasjon fra vedtaket
 

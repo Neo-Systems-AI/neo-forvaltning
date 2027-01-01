@@ -86,6 +86,11 @@ Hvert signal hentes gjennom en kanal, eller sies fra om før runden. Et signal s
 
 - **Hver integrasjon runden går gjennom, svarer:** «Verifiser» eller «Hent status» i Neo, og et lesekall mot systemet.
   En rød melding som ikke stemmer med det systemet selv sier, er et funn, ikke en stopp.
+- **Et system som ikke svarer, eller en utsending som er sperret i sandkassen, kan få et prøvesvar** på steget i flyten
+  (fanen «Prøvesvar»), så resten av flyten kan prøves. Et steg som slår opp noe, bruker alltid prøvesvaret når det har
+  ett, også når systemet svarer. Et steg som sender, bruker det bare når utsendingen er sperret. Prøvesvaret har
+  oppdiktede opplysninger, ligger bare i sandkassen og er ikke med i filene. Nullpunktet sier hvilke steg som har ett.
+  Kjøringen står som «Fullført med prøvesvar», og beviser ikke integrasjonen: punktet som prøver den, kjøres uten.
 - **Stegene i Neo utenfor filene** (en veiviser som skal publiseres, en strøm, en innstilling) gjør agenten i sandkassen
   med brukerens innlogging, og tar snapshot etterpå.
 - **Sandkassen er etablert** før runden: `etablert.mjs` i pluginen `forvaltning` er grønn. Den måler alt repoet sier

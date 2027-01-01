@@ -12,8 +12,9 @@ Regelen gjelder alle leseveier (saken, lister, søk, relasjoner, agenten, API-et
 Unntakene er en kjøring uten bruker, som ser hele org-en, og Innsikt, som leser alle hendelser
 (`13-innsikt.md#innsikt-ser-alle-saker`).
 
-Roller, tilgangsgrupper og koblingen til Entra er ikke filer: de settes opp i Neo i hver org (steg i Neo). Reglene
-under er derfor festet på sakstypen, den ansvarlige og leserne, som er det tilgangen virker på.
+Rollene, medlemmene i tilgangsgruppene og koblingen til Entra er ikke filer: de settes opp i Neo i hver org (steg i
+Neo). Navnene på tilgangsgruppene står i sakstype-fila. Reglene under er derfor festet på sakstypen, den ansvarlige og
+leserne, som er det tilgangen virker på.
 
 ## Kortversjonen
 
@@ -21,7 +22,7 @@ Still spørsmålene i rekkefølge. Det første som svarer ja, avgjør.
 
 | Spørsmålet | Ja betyr |
 |---|---|
-| Har sakene innhold bare noen skal se (personal, helse, varsling, egne ansatte)? | **Tilgangsgruppe** på sakstypen, satt i org-en etter promoteringen (`apen-som-standard`, `tilgangen-settes-i-org-en`) |
+| Har sakene innhold bare noen skal se (personal, helse, varsling, egne ansatte)? | **Tilgangsgruppe** på sakstypen, med medlemmene lagt inn i hver org (`apen-som-standard`, `tilgangen-settes-i-org-en`) |
 | Trenger to slags saker ulik tilgang? | **To sakstyper**, hver med sin gruppe (`tilgang-skiller-sakstyper`) |
 | Skal én person utenfor gruppa behandle én sak? | Gjør hen **ansvarlig** for saken (`ansvarlig-ser-sin-sak`) |
 | Kan noen være inhabil? | En **oppgave** om habiliteten tidlig i saksgangen (`inhabilitet-som-oppgave`) |
@@ -61,21 +62,24 @@ opphav: forslag
 - **Hvorfor:** En begrenset sakstype skjuler sakene for alle utenfor gruppa, også lederen som fordeler og kollegaen som
   skal hjelpe, og hver begrensning må vedlikeholdes når folk kommer og går.
 
-## tilgangen-settes-i-org-en En begrensning er ikke en fil og må settes i org-en etter promoteringen
+## tilgangen-settes-i-org-en Gruppene står i sakstype-fila, og medlemmene settes i hver org
 
 ```yaml
 id: tilgangen-settes-i-org-en
 klasse: felle
-gjelder: [caseType, solution]
+gjelder: [caseType, caseType.accessGroups, solution]
 krever: [14-tilgang.md#apen-som-standard]
 opphav: skrevet
 ```
 
-- **Gjør:** Skriv i kravene hvilke sakstyper som skal begrenses og hvem som skal i gruppa (steg i Neo). Opprett gruppene
-  og koble dem til sakstypen i produksjonen rett etter promoteringen, før de første sakene kommer inn.
-- **Ikke gjør:** Ikke regn med at en begrensning i sandkassen blir med.
-- **Hvorfor:** Tilgangsgruppene er ikke en del av sakstype-fila og promoteres ikke. En ny sakstype er åpen for alle med
-  rollen til noen begrenser den.
+- **Gjør:** Skriv i kravene hvilke sakstyper som skal begrenses og hvem som skal i gruppa. Sett gruppene i
+  `accessGroups` i sakstype-fila før sakstypen lages første gang. Legg medlemmene inn i produksjonen rett etter
+  promoteringen, før de første sakene kommer inn (steg i Neo).
+- **Ikke gjør:** Ikke regn med at medlemmene i sandkassen blir med. Ikke legg en gruppe til i fila på en sakstype som
+  alt finnes, og regn med at den kobles; gjør det i Neo.
+- **Hvorfor:** Gruppene kobles når sakstypen lages, også ved promoteringen, og en gruppe som mangler, lages tom. På en
+  sakstype som finnes, endrer fila ingen grupper; planen viser bare at de er ulike. En sakstype uten grupper er åpen for
+  alle med rollen.
 
 ## tilgang-skiller-sakstyper Når tilgangen skal være ulik, er det to sakstyper
 

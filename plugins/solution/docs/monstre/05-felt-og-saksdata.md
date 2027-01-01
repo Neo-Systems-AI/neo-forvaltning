@@ -385,9 +385,9 @@ krever: [01-sakstype.md#kartlag-med-et-sporsmal, 07-flyt.md#flyt-handling-pa-obj
 opphav: forslag
 ```
 
-- **Gjør:** Bygg malen med `fields`, `section`, `table`, `text`, `divider`, `file`, `list`, `context` og `alert`. Vis kart
+- **Gjør:** Bygg malen med `fields`, `section`, `table`, `text`, `divider`, `list`, `context` og `alert`. Vis kart
   med kartlagene på sakstypen, tall i Innsikt, og en handling som en flyt på saken.
-- **Ikke gjør:** Ikke bruk `image`, `actions`, `input`, `map` eller `chart` i en mal.
+- **Ikke gjør:** Ikke bruk `file`, `image`, `actions`, `input`, `map` eller `chart` i en mal.
 - **Hvorfor:** De er plassholdere i visningen: de lagres, men vises som «kommer snart» eller som en enkel erstatning. En
   knapp eller et inndatafelt i saksdata gjør ingenting i saken.
 
@@ -500,11 +500,11 @@ gjelder: [customFieldDefinition.filterable, caseType.customFields.filterable]
 opphav: skrevet
 ```
 
-- **Gjør:** La standarden (`true`) stå på felt noen filtrerer på i sakslista. Sett `filterable: false` på `long_text`, og
+- **Gjør:** Sett `filterable: true` på felt noen filtrerer på i sakslista. Sett `filterable: false` på `long_text`, og
   alltid på `links`.
-- **Ikke gjør:** Ikke la et `links`-felt stå uten `filterable: false`.
-- **Hvorfor:** Oppsettet setter `true` når verdien mangler, også på `links`, og da tilbyr tabellen et filter som alltid
-  feiler. Grensesnittet avviser det samme; oppsettet gjør det ikke.
+- **Ikke gjør:** Ikke utelat `filterable`.
+- **Hvorfor:** Verdien må stå i fila. Et `links`-felt med `filterable: true` avvises. På lange tekster gir filteret
+  lite, og fyller lista over filtre.
 
 ## prefiks-per-sakstype Feltnavnet har et prefiks for sakstypen
 
@@ -551,9 +551,9 @@ sjekkes: maskinelt
   negative eksempler. Skriv `helpText` (høyst 300 tegn) for mennesket.
 - **Ikke gjør:** Ikke slå på KI-forslag på felt en flyt setter, eller på felt saksbehandleren avgjør i en handling
   (utfallet). Ikke bruk hjelpeteksten som kriterium. Ikke skriv et kriterium uten å slå på forslagene.
-- **Hvorfor:** Uten kriteriet har modellen bare etiketten, og forslaget merkes med at kriteriet mangler. Et kriterium
-  uten `aiSuggestions: true`, eller på et felt som ikke er på saken, avvises når oppsettet skrives. Forslagene gjelder
-  ikke `person`, `status` og `links`.
+- **Hvorfor:** Uten kriteriet har modellen bare etiketten, og forslaget merkes med at kriteriet mangler. Et kriterium på
+  et felt som ikke er på saken, avvises når oppsettet skrives. Et kriterium uten `aiSuggestions: true` tas imot i fila,
+  men brukes ikke. Forslagene gjelder ikke `person`, `status` og `links`.
 
 ```yaml
 - name: tsk_prosjektnavn

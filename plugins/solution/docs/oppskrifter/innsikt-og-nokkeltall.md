@@ -90,7 +90,6 @@ Hendelsesnavnene er eksempler; de settes i designet. Dimensjonene (variantfeltet
 
 - Bare vanlige rapporter regnes; trakt, flyt og retensjon gjør det ikke. Varsler på en terskel finnes ikke
   (innledningen i `../monstre/13-innsikt.md`).
-- Rapporter og dashbord er ikke konfig. De bygges i Neo i hver organisasjon.
 - Ingen summering over saksdata og ingen kobling til et økonomisystem.
 - Sakens felt har verdien nå, ikke da hendelsen skjedde (`../monstre/13-innsikt.md#saksfelt-er-naa`).
 - En hendelse ingen strøm leverte, kan ikke telles i ettertid (`../monstre/13-innsikt.md#strommen-er-en-del-av-kjeden`).

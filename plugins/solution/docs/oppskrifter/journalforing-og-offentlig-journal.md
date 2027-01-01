@@ -17,7 +17,7 @@ Integrasjonen mot arkivet i Neo → flytene (saksmappen, inngående, utgående, 
 saken → saksmappen og journalpostene i arkivet → offentlig journal fra arkivet.
 
 - Integrasjonen mot arkivet
-- Saksdatamalen «Arkiv» og dokumentfeltet for dokumenttype
+- Saksdatamalen «Arkiv», og dokumenttypene på malene
 - Tabellene for arkivverdiene og journalposttypene
 - Flyten som oppretter saksmappen, og flytene som journalfører
 - Rollen og søket for arkivet
@@ -28,12 +28,13 @@ saken → saksmappen og journalpostene i arkivet → offentlig journal fra arkiv
    arkivnode i flytene til den.
    Regler: `../monstre/11-integrasjoner.md#en-klient-mange-integrasjoner`
    Blir: steg i Neo: legg inn integrasjonen mot arkivet og test den
-2. **Lag saksdatamalen «Arkiv»** for saksmappen og journalpostene, delt mellom sakstypene, og dokumentfeltet for
-   dokumenttype.
-   Regler: `../monstre/05-felt-og-saksdata.md#losningens-data-i-saksdata`, `../monstre/09-maler.md#mal-dokumentfelt`
-   Blir: `oppsett/case-data-templates/` og `oppsett/custom-fields/`
+2. **Lag saksdatamalen «Arkiv»** for saksmappen og journalpostene, delt mellom sakstypene, og sett
+   dokumenttypen på hver dokumentmal.
+   Regler: `../monstre/05-felt-og-saksdata.md#losningens-data-i-saksdata`, `../monstre/09-maler.md#mal-typen`
+   Blir: `oppsett/case-data-templates/` og dokumentmalene i `oppsett/`
 3. **Fyll tabellene i flyten**: arkivverdiene per sakstype (arkivdel, klasse, administrativ enhet, skjerming) og
-   journalposttypen per dokumenttype. En dokumenttype som ikke står i tabellen, arkiveres ikke. Id-ene som er ulike i
+   journalposttypen per dokumenttype. Hver dokumenttype har en rad, med «nei» når den ikke skal arkiveres;
+   mangler raden, stopper flyten. Id-ene som er ulike i
    sandkassen og produksjonen, er miljøverdier, valgt fra Documaster i hvert miljø.
    Regler: `../monstre/07-flyt.md#flyt-tabell-for-oppslag`
    Blir: `oppsett/workflows/`, og steg i Neo: lag miljøverdiene og velg dem fra Documaster

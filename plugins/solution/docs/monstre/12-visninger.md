@@ -1,8 +1,8 @@
 # Lagrede visninger
 
 En lagret visning (`savedView`) er et navngitt utvalg av en liste: filtre, sortering, kolonner, gruppering og layout. I
-oppsettet er den en arbeidskø eller et oppslag i saksoversikten, «Oppgaver» eller «Dokumenter». Den gir ingen tilgang
-og regner ingen summer: lista viser hvilke saker, Innsikt viser hvor mange og hvor mye.
+oppsettet er den en arbeidskø eller et oppslag i saksoversikten, «Oppgaver», «Dokumenter» eller Skjemainnboksen. Den gir
+ingen tilgang og regner ingen summer: lista viser hvilke saker, Innsikt viser hvor mange og hvor mye.
 
 Visningene oppsettet setter opp, er globale, og er filer i `oppsett/saved-views/`. Nøkkelen er lista og navnet. En
 visning som gjelder en bestemt person eller rolle, og visningene i innboksen og kontaktene, er ikke filer. Private og delte visninger er brukernes egne og hører ikke til oppsettet.
@@ -50,7 +50,7 @@ Eksempel: køene for saksbehandlerne av en søknad om tilskudd.
 - name: "Tilskudd: avsluttet"
 ```
 
-## visning-flaten-som-kan-pakkes En visning i oppsettet gjelder saker, oppgaver eller dokumenter
+## visning-flaten-som-kan-pakkes En visning i oppsettet gjelder saker, oppgaver, dokumenter eller Skjemainnboksen
 
 ```yaml
 id: visning-flaten-som-kan-pakkes
@@ -60,10 +60,11 @@ krever: [04-relasjoner.md#visning-per-fase]
 opphav: skrevet
 ```
 
-- **Gjør:** Sett `entityType` til `case`, `task` eller `document`. Legg visningene av relasjonstabellen på sakstypen.
+- **Gjør:** Sett `entityType` til `case`, `task`, `document` eller `form_inbox`. Legg visningene av relasjonstabellen på
+  sakstypen.
 - **Ikke gjør:** Ikke lag en visning i oppsettet for en annen flate.
-- **Hvorfor:** Promoteringen vet bare for disse tre hvilke kolonner som bærer id-er som må skrives om. En visning for en
-  annen flate avvises når den promoteres.
+- **Hvorfor:** Neo vet bare for disse fire hvilke kolonner som bærer id-er som må skrives om. En visning for en
+  annen flate avvises.
 
 ## kategori-foran-status Filtrer på statuskategorien når du mener åpen, venter eller avsluttet
 
@@ -119,14 +120,15 @@ krever: [02-status.md#en-vedtaksstatus, 05-felt-og-saksdata.md#utfall-som-felt, 
 opphav: praksis
 ```
 
-- **Gjør:** Filtrer på utfallsfeltet (`customField:<feltets id>`) med valgets `key`.
+- **Gjør:** Filtrer på utfallsfeltet med valgets `key`. I fila er feltet en peker, `ref:customField:case//<navn>`, også
+  i sorteringen, kolonnene og grupperingen.
 - **Ikke gjør:** Ikke filtrer på etiketten. Ikke lag statusene «Innvilget» og «Avslått» for å kunne lage visningen.
 - **Hvorfor:** Filteret sammenligner med verdien som er lagret på saken, og det er nøkkelen. Et filter på etiketten
   treffer ingenting, uten feilmelding. Saken står i én vedtaksstatus uansett utfall.
 
 ```yaml
 filterParams:
-  - { id: "customField:utfall", operator: inArray, value: [innvilget], variant: multiSelect }
+  - { id: "ref:customField:case//utfall", operator: inArray, value: [innvilget], variant: multiSelect }
 ```
 
 ## felt-i-filteret-ma-finnes Et felt i filteret eller sorteringen må være et saksfelt som finnes i org-en
@@ -191,7 +193,7 @@ opphav: praksis
   ikke et felt.
 
 ```yaml
-visibleColumns: [title, caseId, status, assignedTo, "customField:ordning", "customField:innvilget_belop", updatedAt]
+visibleColumns: [title, caseId, status, assignedTo, "ref:customField:case//ordning", "ref:customField:case//innvilget_belop", updatedAt]
 ```
 
 ## grupper-pa-valgfelt Grupper bare på et felt med ett kjent valg per sak
@@ -205,7 +207,8 @@ opphav: skrevet
 ```
 
 - **Gjør:** Grupper saker på `status`, `statusCategory`, `caseType`, `assignedTo`, eller et saksfelt av typen `select`,
-  `checkbox` eller `person`. Grupper oppgaver på `status`, `responsible`, `case`, `type` eller `step`. Skal en
+  `checkbox` eller `person`. Grupper oppgaver på `status`, `responsible`, `case`, `type` eller `step`, og dokumenter på
+  `status`, `statusCategory`, `case`, `caseType` eller `documentType`. Skal en
   dimensjon (ordningen) grupperes, må den være et `select`-felt.
 - **Ikke gjør:** Ikke grupper på flervalg eller tekst.
 - **Hvorfor:** En sak skal stå i én gruppe, og en tekst har ingen kjente verdier. En gruppering Neo ikke kan, avvises.

@@ -1,10 +1,17 @@
 # Organisasjonsnivået
 
 Noen innstillinger gjelder hele organisasjonen og står ikke i en sakstype eller en annen fil: KI-reglene for hele
-organisasjonen, modellpolicyen og modellvalget, menyen og grensen for flytkjøringer. De er ikke filer og settes opp i Neo
-i hver organisasjon for seg (steg i Neo). Reglene er festet på det de virker på: agenten, sakstypens KI-regler og
-modell, dokumentene og flytene. Kravene skriver ned hva som skal settes på organisasjonsnivå, og hvorfor, så det kan
-gjøres etter promoteringen.
+organisasjonen, modellpolicyen og modellvalget, menyen, grensen for flytkjøringer og beskrivelsen av organisasjonen. De
+er ikke filer og settes opp i Neo i hver organisasjon for seg (steg i Neo). Reglene er festet på det de virker på:
+agenten, sakstypens KI-regler og modell, dokumentene og flytene. Kravene skriver ned hva som skal settes på
+organisasjonsnivå, og hvorfor, så det kan gjøres etter promoteringen.
+
+**Beskrivelsen av organisasjonen** står under Administrasjon → Konto, med stedet den holder til. Agentene får den i hver
+samtale, sammen med navnet på organisasjonen, datoen og hvem som spør. Skriv hva organisasjonen gjør og for hvem, i
+høyst 2000 tegn. Da trenger ingen instruks å si det. Skrivereglene hører til i den delte instruksen
+(`16-skriving.md#skrivereglene-i-en-delt-instruks`).
+
+Reglene for varsler og mønsteret for saksnummeret gjelder også hele organisasjonen, men er filer.
 
 Hjemmelskatalogen og partnerens ressursmaler hører ikke til oppsettet. Kunden setter dem ikke.
 
@@ -59,7 +66,9 @@ aiCapabilityRules:
     disabledCapabilities: []
     disabledToolIds: [web_subagent]
     conditions:
-      - { id: "customField:skjermet", operator: eq, value: true, variant: boolean }
+      - kind: customField
+        fieldName: skjermet
+        condition: { variant: boolean, operator: eq, value: "true", filterId: skjermet }
 ```
 
 ## ki-regel-uten-betingelse-gjelder-overalt En organisasjonsregel uten betingelser gjelder også utenfor saken
@@ -170,4 +179,5 @@ opphav: forslag
   hvorfor. La en flyt som venter på et svar eller en tid, vente med et skjema eller «Vent».
 - **Ikke gjør:** Ikke la en flyt sjekke et annet system i en løkke uten «Vent» mellom forsøkene.
 - **Hvorfor:** Grensen gjelder kjøringer som starter eller kjører; en kjøring som venter, holder ingen plass.
-  Organisasjonen kan ikke sette grensen selv. Om kjøringer over grensen står i kø i alle tilfeller, er ikke sjekket.
+  Organisasjonen kan ikke sette grensen selv. Kjøringer over grensen står i kø og starter i rekkefølge når en plass
+  blir ledig. Søk starter alltid og teller ikke.

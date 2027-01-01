@@ -11,7 +11,8 @@ settes opp hos kunden, står i [integrasjonene](../../../../docs/README.md): [Al
 [Exchange Online](../../../entra/docs/exchange.md).
 
 Det som sendes ut, er beviset for plikten (`09-maler.md#brevet-er-beviset`): én PDF går til mottakeren, til saken og
-til arkivet. Ingen node leser partens foretrukne kanal eller reservasjonen i KRR; flyten velger kanalen.
+til arkivet. Ingen node velger kanal ut fra partens reservasjon: «Oppslag i KRR» gir den, og flyten
+velger kanalen.
 
 ## Kortversjonen
 
@@ -57,7 +58,8 @@ opphav: forslag
   liste og viser bare teksten etter, så den skrives `1\. trinn` (i JSON `"1\\. trinn"`). Søkerens mobil og e-post
   er forhåndsutfylt fra kontaktregisteret.
 - **Ikke gjør:** Ikke bygg flyten mot en app som ikke er publisert med hendelser på. Ikke la flyten gjette på stier i
-  datamodellen; velg feltene fra appens skjema i panelet.
+  datamodellen; velg feltene fra appens skjema i panelet. Ikke sett `appId` på et steg som får instansen
+  fra hendelsen; det stopper aktiveringen. Flyten lytter da på én app.
 - **Hvorfor:** En ny app sender ingen hendelser før det slås på, og Neo abonnerer ikke av seg selv: saken blir bare aldri
   opprettet. Altinn dropper en ukjent nøkkel i forhåndsutfyllingen uten å si fra.
 
@@ -268,7 +270,7 @@ Eksempel: handlingen «Send vedtaket» på dokumentet, i rekkefølge.
 3. «Lag PDF fra saksdokument» med `krevAlleFeltLost` på (`09-maler.md#mal-flettefeltene-lost`).
 4. Journalfør PDF-en som utgående journalpost, og avskriv de inngående (`utgaende-journalfores-for-sending`).
 5. «Send melding» i søknadens dialog med PDF-en som vedlegg og `Decision` (`dialogen-er-soknadens`).
-6. Lagre PDF-en i saken og sett «Dokumenttype» (`09-maler.md#brevet-er-beviset`).
+6. Lagre PDF-en i saken (`09-maler.md#brevet-er-beviset`).
 7. Sett substatus «Vedtak fattet», og kvitter søknaden (`kvitter-ved-avslutning`).
 8. Skriv en egen hendelse for vedtaket med utfallet, og lag oppgavene som følger vedtaket.
 
@@ -317,22 +319,22 @@ opphav: skrevet
 ```
 
 - **Gjør:** Sett opp integrasjonen mot Documaster i Neo ([Documaster](../../../documaster/docs/documaster.md)), og ta i
-  bruk katalogløsningen «Documaster» i sandkassen. Gjør resten i kopien, i Neo eller i filene, og ta det inn i
-  repoet: velg
-  integrasjonen i nodene, filtrer strømmen «Saker til
-  arkivet» på sakstypene som skal arkiveres, fyll tabellen for arkivverdier (én rad per sakstype: arkivdel,
-  klassifikasjonssystem, klasse, administrativ enhet, skjerming og det offentlige navnet, eller «nei» under `arkiveres`),
-  valgene i dokumentfeltet «Dokumenttype» og tabellen over dokumenttyper som arkiveres
-  (journalposttype U, N, X eller S). Er arkivverdiene ulike i sandkassen og produksjonen, legg dem i miljøverdier og bruk dem
-  i cellene. En miljøverdi for arkivdel, klassifikasjonssystem, klasse eller administrativ enhet velges fra lista i
-  Documaster i hvert miljø. Velg kilden når verdien lages; den kan ikke endres etterpå.
+  bruk katalogløsningen «Documaster» i sandkassen. Gjør resten i kopien, i Neo eller i filene, og ta det inn i repoet:
+  velg integrasjonen i nodene, filtrer strømmen «Saker til arkivet» på sakstypene som skal arkiveres, fyll tabellen for
+  arkivverdier (én rad per sakstype: arkivdel, klassifikasjonssystem, klasse, administrativ enhet, skjerming og det
+  offentlige navnet, eller «nei» under `arkiveres`), tabellen over organisasjonens dokumenttyper (journalposttype U, N,
+  X eller S, eller «nei» under `arkiveres`) og tabellen over sakstypene i «Journalfør dokumentet», med de samme
+  sakstypene. Velg hvem som får oppgaven i «Dokument slettet». Er arkivverdiene ulike i sandkassen og produksjonen, legg
+  dem i miljøverdier og bruk dem i cellene. En miljøverdi for arkivdel, klassifikasjonssystem, klasse eller
+  administrativ enhet velges fra lista i Documaster i hvert miljø. Velg kilden når verdien lages; den kan ikke endres
+  etterpå.
 - **Ikke gjør:** Ikke bygg egne flyter for saksmappen, dokumentene og henvendelsene. Ikke legg arkivverdiene i en
   instruks. Ikke skriv sakstypens id i Neo inn i tabellen i fila: sakstypen er en peker (`ref:caseType:<slug>`), og en fil
   med id-en avvises. Ikke legg sandkassens arkivverdier rett i cellene når produksjonen har andre.
-- **Hvorfor:** Katalogløsningen oppretter saksmappen, journalfører dokumentene og henvendelsene som legges i saken, og avslutter
-  saksmappen. En dokumenttype som ikke står i tabellen, arkiveres ikke. Mangler en sakstype rad eller verdi, kan ikke
-  flyten aktiveres. Sakstypene i tabellen følger med til produksjonen; id-ene i Documaster er ulike per miljø. En instruks leses av agenten, ikke av flyten.
-  Documaster er det eneste arkivet med en ferdig løsning.
+- **Hvorfor:** Katalogløsningen oppretter saksmappen, journalfører dokumentene og henvendelsene som legges i saken, og
+  avslutter saksmappen. En dokumenttype som ikke står i tabellen, stopper flyten med en melding. Mangler en sakstype rad
+  eller verdi, kan ikke flyten aktiveres. Sakstypene i tabellen følger med til produksjonen; id-ene i Documaster er
+  ulike per miljø. En instruks leses av agenten, ikke av flyten. Documaster er det eneste arkivet med en ferdig løsning.
 
 ## journalposten-har-en-part En journalpost har minst én korrespondansepart og datoene sine
 
@@ -347,7 +349,8 @@ opphav: skrevet
   `mottattDato` på det som kommer inn, og `sendtDato` på det som er sendt. Er mottakeren først kjent når dokumentet sendes,
   eller kommer det flere parter til, legg dem på med «Legg part på journalpost i Documaster».
 - **Ikke gjør:** Ikke opprett en inngående (I), utgående (U) eller intern journalpost (N), eller et saksfremlegg (S), uten
-  part. Ikke legg saksbehandleren på uten administrativ enhet, eller omvendt, i «Opprett saksmappe»: de fylles ut sammen.
+  part. I «Opprett saksmappe» fylles saksansvarlig og bruker-id-en til den saksansvarlige ut sammen, eller ingen av dem.
+  Administrativ enhet er alltid påkrevd.
 - **Hvorfor:** Arkivet avviser I, U, N og S uten part, og flyten stopper. Bare X kan stå uten. Finnes parten alt på
   journalposten, gir steget den tilbake i stedet for å legge den på to ganger.
 
@@ -364,10 +367,10 @@ opphav: praksis
 - **Gjør:** Journalfør søknaden, ettersendingen, klagen og rapporten i flyten som tar dem imot: inngående journalpost (I),
   innsendingens PDF som hoveddokument, hvert vedlegg som eget dokument, og søkeren som ekstern avsender (EA)
   (`journalposten-har-en-part`). Hent filene
-  med «Hent arkivbytes».
+  med «Hent fil fra Altinn».
 - **Ikke gjør:** Ikke regn med at katalogløsningen journalfører Altinn-innsendinger.
 - **Hvorfor:** Katalogløsningen journalfører det som legges i saken fra innboksen, og en Altinn-innsending går ikke dit.
-  Uten et steg i inntaket står søknaden i saken, men ikke i arkivet. «Hent arkivbytes» gir innholdet slik det ble
+  Uten et steg i inntaket står søknaden i saken, men ikke i arkivet. «Hent fil fra Altinn» gir innholdet slik det ble
   arkivert hos Altinn.
 
 ## en-som-oppretter-saksmappen Saksmappen har én flyt som oppretter den
@@ -453,7 +456,8 @@ opphav: forslag
 - **Ikke gjør:** Ikke bygg en egen publisering fra Neo. Ikke rett skjerming eller tittel i Documaster og regn med at Neo
   får vite det.
 - **Hvorfor:** Offentlig journal og innsyn er arkivets ansvar. Det som er feil når det går inn, blir feil i journalen,
-  og data går bare fra Neo til Documaster. Neo setter ingen skjerming eller offentlig tittel av seg selv. Når Documaster
+  og data går bare fra Neo til Documaster. Katalogløsningen setter skjermingen og den offentlige
+  tittelen fra tabellene, men ikke på henvendelser: der er emnet tittelen. Når Documaster
   publiserer, er ikke målt.
 
 ## offentlig-tittel-uten-navn En sak om en person får en offentlig tittel uten personnavnet
@@ -466,12 +470,14 @@ krever: [offentlig-journal-fra-arkivet]
 opphav: praksis
 ```
 
-- **Gjør:** Gi saksmappen en offentlig tittel uten personnavn når sakstittelen har det, og skjerm den. Søker en
-  virksomhet, kan tittelen ha virksomhetens navn. Er søkeren en person eller et enkeltpersonforetak, hold navnet ute av
-  sakstittelen eller sett en offentlig tittel.
+- **Gjør:** Gi saksmappen en offentlig tittel uten personnavn når sakstittelen har det, og skjerm den. I
+  katalogløsningen er det `offentligNavn` og skjermingen i tabellen. Søker en virksomhet, kan tittelen ha virksomhetens
+  navn. Er søkeren en person eller et enkeltpersonforetak, hold navnet ute av sakstittelen eller sett en offentlig
+  tittel.
 - **Ikke gjør:** Ikke sett personnavn i sakstittelen på en sakstype som arkiveres uten skjerming.
-- **Hvorfor:** Katalogflyten skriver sakens tittel til saksmappen hver gang den endres, og setter ingen offentlig tittel,
-  så et navn i sakstittelen havner i tittelen arkivet publiserer. Sakstittelen settes i inntaket, så regelen må med der.
+- **Hvorfor:** Katalogflyten skriver sakens tittel til saksmappen hver gang den endres, og lager den offentlige tittelen
+  av `offentligNavn` i tabellen og navnet på sakstypen. En egen flyt uten offentlig tittel lar navnet i sakstittelen
+  havne i tittelen arkivet publiserer. Sakstittelen settes i inntaket, så regelen må med der.
 
 ```yaml
 DocumasterCreateCaseFolder:

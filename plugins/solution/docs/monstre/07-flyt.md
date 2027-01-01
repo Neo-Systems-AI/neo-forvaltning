@@ -82,14 +82,17 @@ opphav: skrevet
 ```yaml
 id: flyt-stopp-med-melding
 klasse: valg
-gjelder: [Stop, Stop.melding, Condition, SwitchRouter]
+gjelder: [Stop, Stop.melding, Stop.utfall, Condition, SwitchRouter]
 krever: [07-flyt.md#flyt-en-node-en-effekt]
 opphav: skrevet
 ```
 
-- **Gjør:** Skriv meldingen som en beskjed: hva som er galt, og hva saksbehandleren gjør.
+- **Gjør:** Skriv meldingen som en beskjed: hva som er galt, og hva saksbehandleren gjør. Velg `utfall: ventet` når
+  stoppen er en beskjed til den som startet (noe må fylles ut først, innsendingen er alt en sak), og `feil` når noen må
+  følge den opp.
 - **Ikke gjør:** Ikke la flyten gå videre med «den første». Ikke la et uventet utfall gå en stille vei.
-- **Hvorfor:** «Stopp» avslutter kjøringen som mislykket og viser meldingen til den som startet handlingen. Et synlig
+- **Hvorfor:** «Stopp med melding» viser meldingen til den som startet handlingen. Med `feil`, som er standarden, står
+  kjøringen som mislykket og den ansvarlige varsles; med `ventet` står den som stoppet av flyten. Et synlig
   stopp kan rettes; en stille feil oppdages først når noen leser saken.
 
 ## flyt-identitet-er-id Flyten peker på oppsettet og objektene med id, aldri med navn
@@ -122,7 +125,8 @@ opphav: skrevet
   flyten, bruk «Finn steg» med stegets navn, en betingelse på `finnes`, og «Stopp» når steget mangler.
 - **Ikke gjør:** Ikke lim inn en steg-id fra én sakstype i en flyt som kjører på en annen.
 - **Hvorfor:** Et steg er én rad per sakstype, og «Sett saksstatus» avviser et steg fra en annen sakstype. «Finn steg»
-  stopper når sakstypen har to steg med navnet.
+  stopper når sakstypen har to steg med navnet. Et saksfelt som mangler på noen av sakstypene, gir bare et varsel, så
+  feltet alene er ingen grunn til å dele flyten. Mangler det på alle, kan flyten ikke aktiveres.
 
 ## flyt-aktivering Flyten er et utkast til noen aktiverer den, og gapene stopper aktiveringen
 
@@ -207,22 +211,24 @@ opphav: skrevet
 ```yaml
 id: flyt-handling-pa-objektet
 klasse: valg
-gjelder: [ObjectAction, ObjectAction.objectType, ObjectAction.label, ObjectAction.caseTypeIds, ObjectAction.taskTemplateIds, ObjectAction.itemKinds, ObjectAction.emailDirections, ObjectAction.contactTypes]
+gjelder: [ObjectAction, ObjectAction.objectType, ObjectAction.label, ObjectAction.caseTypeIds, ObjectAction.taskTemplateIds, ObjectAction.documentTypeKeys, ObjectAction.templateIds, ObjectAction.itemKinds, ObjectAction.emailDirections, ObjectAction.contactTypes]
 opphav: praksis
 ```
 
 - **Gjør:** Velg objekttypen (sak, oppgave, dokument, fil eller e-post, kontakt) der saksbehandleren står når hen
-  trenger handlingen. Avgrens med sakstype, oppgavemal, filtype og retning. Skriv etiketten som en handling i
-  saksbehandlerens ord («Be om ettersending», «Registrer vedtaket og send det til søkeren»).
+  trenger handlingen. Avgrens med sakstype, oppgavemal, dokumenttype, dokumentmal, filtype og retning. Skriv etiketten
+  som en handling i saksbehandlerens ord («Be om ettersending», «Registrer vedtaket og send det til søkeren»).
 - **Ikke gjør:** Ikke legg alle handlinger på saken. Ikke bruk flytens tekniske navn som etikett.
 - **Hvorfor:** Etiketten er det saksbehandleren leser i menyen. En handling avgrenset til en oppgavemal vises bare på
-  oppgaver fra den malen, aldri på en håndlaget oppgave.
+  oppgaver fra den malen, aldri på en håndlaget oppgave. En handling på dokumenter uten avgrensning står på alle
+  dokumentene i saken, også de den ikke skal sende.
 
 ```yaml
 trigger: ObjectAction
 objectType: document
 label: "Send tilsagnsbrevet til søkeren"
 caseTypeIds: [<tilskuddssøknad>]
+templateIds: [<malen «Tilsagnsbrev»>]
 ```
 
 ## flyt-handling-leser-objektet Handlingen gir bare id-en; flyten leser objektet med Hent
@@ -245,7 +251,7 @@ opphav: skrevet
 ```yaml
 id: flyt-valg-med-skjema
 klasse: valg
-gjelder: [ObjectAction.formId, ObjectAction.formVersionId, SwitchRouter, SetCaseStatus, SetCaseFieldValue]
+gjelder: [ObjectAction.formId, SwitchRouter, SetCaseStatus, SetCaseFieldValue]
 krever: [07-flyt.md#flyt-rutevelger-uten-ellers, 05-felt-og-saksdata.md#utfall-som-felt, 10-skjema-og-innboks.md#neo-skjema-er-intern-inngang]
 opphav: praksis
 ```
@@ -254,15 +260,14 @@ opphav: praksis
   RadioGroup-felt med akkurat de faste valgene, og la «Rutevelger» ha én vei per svar. Sett status og utfallsfelt i
   samme vei.
 - **Ikke gjør:** Ikke bruk fritekst for et valg flyten skal forgrene på. Ikke lag én handling per utfall.
-- **Hvorfor:** Svaret sjekkes mot skjemaversjonen før flyten starter. Status og utfall settes av samme valg, så de aldri
-  spriker.
+- **Hvorfor:** Svaret sjekkes mot den publiserte versjonen av skjemaet før flyten starter. Status og utfall settes av
+  samme valg, så de aldri spriker.
 
 ```yaml
 trigger: ObjectAction
 objectType: document
 label: "Registrer vedtaket og send det til søkeren"
 formId: <skjemaet «Utfall»>          # RadioGroup: innvilget / delvis innvilget / avslått
-formVersionId: <revisjonen>
 # Rutevelger: innvilget → …, delvis innvilget → …, avslått → …  (ingen ellers)
 ```
 
@@ -293,11 +298,11 @@ opphav: skrevet
 ```
 
 - **Gjør:** Når flyten skal spørre et menneske midt i kjøringen, tildel skjema-steget en rolle, eller en person fra en
-  variabel (den som startet handlingen). Gi steget en frist når svaret har en frist.
+  variabel (den som startet handlingen). Velg en frist på steget, eller «Ingen frist».
 - **Ikke gjør:** Ikke velg en bestemt person i et oppsett som skal deployes.
-- **Hvorfor:** Et medlem er ikke oppsett. Ved deploy tømmes personen på skjema-steget uten gap, og steget står uten
-  mottaker. En rolle lagres som nøkkel og følger med. Kjøringen står «Venter» til skjemaet er sendt inn, uten å holde
-  plass i organisasjonens tak.
+- **Hvorfor:** Et medlem er ikke oppsett. Ved deploy tømmes personen på skjema-steget, og gapet stopper aktiveringen til
+  noen har valgt en mottaker. En rolle lagres som nøkkel og følger med. Kjøringen står «Venter» til skjemaet er sendt
+  inn, uten å holde plass i organisasjonens tak.
 
 ## flyt-epost-inn-er-en-hendelse Start en flyt på innkommende post med «Hendelse mottatt» på `inbox_item.created`
 
@@ -372,7 +377,8 @@ opphav: skrevet
   som ikke var entydig).
 - **Ikke gjør:** Ikke velg «Hopp over» på et oppslag som kan kjøres på nytt; da står det gamle svaret som om det gjaldt.
 - **Hvorfor:** Standarden stopper flyten, så et felt som ikke løste, aldri blir en stille tom verdi. «Opprett sak» har
-  bare stopp og hopp over, fordi det ikke finnes noe å tømme.
+  bare stopp og hopp over, fordi det ikke finnes noe å tømme. I de andre stegene stopper et koblet felt som blir tomt,
+  steget før noe sendes, om ikke «Kan være tomt» er valgt på feltet.
 
 ## flyt-tom-streng-er-en-verdi En variabel som starter som tom tekst, har en verdi, og «Hopp over» slipper den gjennom
 
@@ -443,8 +449,8 @@ opphav: skrevet
 
 - **Gjør:** Lag en saksdatamal for alt en flyt skal skrive i. Hent saksdataen fra malen, opprett den fra malen når saken
   ikke har den, og oppdater den på `caseDataId` ellers. En rad i en tabell finnes med radfilteret og oppdateres på
-  `radId`. Skal skrivingen skje etter et kall til et annet system, pek ut saksdataen før kallet og bær id-en i en global
-  variabel.
+  `radId`. Skal skrivingen skje etter et kall til et annet system, pek ut saksdataen før kallet og bær id-en i en
+  kjøringsvariabel.
 - **Ikke gjør:** Ikke la flyten opprette et nytt datasett hver gang den kjører. Ikke skriv kvitteringer for kjøringer i
   saksdata.
 - **Hvorfor:** «Opprett saksdata» lager alltid en ny, og den har ett forsøk. Kjøres flyten på nytt, skal den skrive om
@@ -477,12 +483,12 @@ gjelder: [GeonorgeFindCadastralNumber, GeonorgeFindCadastralNumber.kommunenummer
 opphav: praksis
 ```
 
-- **Gjør:** Bruk «Finn matrikkelnummer» (`GeonorgeFindCadastralNumber`) med kommunenummeret når flyten trenger punktet
-  til en adresse fra et register eller et skjema. Den gir `punkt` bare når treffet er entydig, og `resultater` med alle
-  treffene ellers. Gi et hull et eget løp: en oppgave til saksbehandleren, ikke et tomt felt.
-- **Ikke gjør:** Ikke bruk «Søk adresse» (`GeonorgeSearchAddress`) til dette.
-- **Hvorfor:** «Søk adresse» blander Kartverkets adresser med stedsnavn og treff fra Google. En vanlig adresse gir da
-  flere treff og ikke noe punkt, og kilden flyten skriver i saken, stemmer ikke.
+- **Gjør:** Bruk «Finn matrikkelnummer i Kartverket» (`GeonorgeFindCadastralNumber`) med kommunenummeret når flyten
+  trenger punktet til en adresse fra et register eller et skjema. Den gir `punkt` bare når treffet er entydig, og
+  `resultater` med alle treffene ellers. Gi et hull et eget løp: en oppgave til saksbehandleren, ikke et tomt felt.
+- **Ikke gjør:** Ikke søk uten kommunen, heller ikke med «Søk etter adresse i Kartverket» (`GeonorgeSearchAddress`).
+- **Hvorfor:** Begge søker i Kartverkets adresser. Uten kommunen treffer en gateadresse ofte flere steder, og da er det
+  ikke noe punkt.
 
 ## flyt-kartoppslag-i-saksdata Et kartoppslag skriver hva det søkte i og hva det fant, også det som ikke traff
 
@@ -712,7 +718,7 @@ opphav: forslag
 
 - **Gjør:** La flyten på vedtaket skrive en egen hendelse (for eksempel `utbetaling.bestilt`) og opprette en oppgave for
   overleveringen. Har systemet et API, la en strøm levere hendelsen til det som webhook, eller kall det med
-  «HTTP-forespørsel». Skriv det som er overlevert, som rader i en saksdatamal.
+  «HTTP-forespørsel» gjennom en HTTP-tilkobling. Skriv det som er overlevert, som rader i en saksdatamal.
 - **Ikke gjør:** Ikke la en overlevering skje uten et spor i saken.
 - **Hvorfor:** Neo har integrasjoner mot arkivet, Altinn, SvarUt og registrene, men ikke mot et økonomisystem.
   Hendelsen gjør overleveringen synlig og tellbar.
@@ -806,19 +812,21 @@ opphav: skrevet
 - **Hvorfor:** Varigheten og antallet må være hele tall større enn null. Kjøringen står «Venter» uten å holde plass, og
   slutter når taket er nådd, med den siste tilstanden.
 
-## flyt-lokke-over-tom-liste En løkke over en liste står i grenen der lista ikke er tom
+## flyt-lokke-over-tom-liste En tom liste gir null runder, og «Tom liste» er veien når det betyr noe
 
 ```yaml
 id: flyt-lokke-over-tom-liste
 klasse: felle
-gjelder: [Iterator, Iterator.source, Condition]
+gjelder: [Iterator, Iterator.source, RepeatIterator]
 opphav: skrevet
 ```
 
-- **Gjør:** Sett en betingelse på `antall` > 0 foran en «Løkke» i listemodus, og legg løkka i ja-grenen.
-- **Ikke gjør:** Ikke regn med at en tom liste hopper over løkka.
-- **Hvorfor:** En tom liste kjører kroppen én gang, med en tom verdi. Steget inne i løkka feiler da, eller skriver noe
-  som ikke finnes.
+- **Gjør:** Koble utgangen «Tom liste» på «Løkke» når en tom liste skal gi noe eget, som en oppgave eller et hull i
+  saksdata. Gi hver løkke nøyaktig ett «Gjenta løkke».
+- **Ikke gjør:** Ikke sett en betingelse på `antall` foran løkka bare for å hoppe over den. Ikke la en tom liste gå
+  stille videre når den betyr at et oppslag ikke ga noe.
+- **Hvorfor:** En tom liste gir null runder, og flyten går videre etter «Gjenta løkke». Det er riktig når det ikke er
+  noe å gjøre, men skjuler et oppslag som skulle gitt treff.
 
 ## flyt-rutevelger-uten-ellers Rutevelgeren har ingen «ellers» når valgene er faste
 
@@ -848,7 +856,7 @@ opphav: skrevet
 - **Hvorfor:** «Inneholder» søker på deltekst: «Klage» treffer også «Klagesak». «Er en av» sammenligner eksakt, og en
   liste som ikke kan leses, stopper steget.
 
-## flyt-http-taaler-gjentak Et kall med «HTTP-forespørsel» kan gå mer enn én gang
+## flyt-http-taaler-gjentak Et kall med «HTTP-forespørsel» kan komme mer enn én gang
 
 ```yaml
 id: flyt-http-taaler-gjentak
@@ -857,11 +865,12 @@ gjelder: [HttpRequest, HttpRequest.method, HttpRequest.headers, HttpRequest.body
 opphav: skrevet
 ```
 
-- **Gjør:** Gi en `POST` en nøkkel mottakeren kan kjenne igjen kallet på (Neos id eller kjøringens id), og legg nøkkelen
-  til mottakeren i en header.
-- **Ikke gjør:** Ikke kall et system som oppretter noe for hvert kall uten en slik nøkkel.
-- **Hvorfor:** Noden prøver opptil tre ganger, og et svar som ikke er 2xx, er en feil. Er kallet tatt imot, men svaret
-  borte, kommer det en gang til.
+- **Gjør:** Gi en `POST` en nøkkel mottakeren kan kjenne igjen kallet på (Neos id eller kjøringens id), og legg den i
+  en overskrift eller i innholdet. Tilgangsnøkkelen til systemet ligger i en HTTP-tilkobling, som velges i steget.
+- **Ikke gjør:** Ikke kall et system som oppretter noe for hvert kall uten en slik nøkkel. Ikke skriv
+  tilgangsnøkkelen i en overskrift eller i adressen; det avvises.
+- **Hvorfor:** En `GET` prøves opptil tre ganger, en `POST` bare én, og et svar som ikke er 2xx, er en feil. Er kallet
+  tatt imot, men svaret borte, feiler kjøringen, og en ny kjøring sender det en gang til.
 
 ---
 
@@ -951,7 +960,7 @@ opphav: praksis
 ```yaml
 id: system-lytter-pa-hendelsen
 klasse: valg
-gjelder: [stream, stream.subscribers, webhookSubscriber, HendelseMottatt, HTTPForespørsel]
+gjelder: [stream, stream.subscribers, webhookSubscriber, EventReceived, HttpRequest]
 krever: [flyt-egen-hendelse, flyt-strom-sender-det-som-trengs, webhook-abonnent-taaler-gjentak]
 opphav: praksis
 ```

@@ -17,7 +17,7 @@ Still spørsmålene i rekkefølge. Det første som svarer ja, avgjør.
 | 2 | Står det en forespørsel ute som saken venter svar på? | En **venteoppgave** som flyten lager når forespørselen sendes (`oppgave-venter`), og en oppgave når fristen går ut uten svar (`frist-ute-gir-oppgave`) |
 | 3 | Gir vedtaket oppfølging over tid (rapporter, kontroller)? | **Én oppgave per frist**, laget av flyten med fristen fra saken (`oppgave-oppfolging-over-tid`) |
 | 4 | Gir den først mening når noe har skjedd (en klage, et vedtak)? | `instantiateOnCaseCreation: false`, og **flyten lager den fra malen** (`oppgave-ved-hendelse`) |
-| 5 | Avgjøres varianten først inne i saken? | **Én mal per verdi**, laget av en handling (`oppgave-variant-senere`) |
+| 5 | Avgjøres varianten først inne i saken? | **Variantens nøkkel** på oppgaven. Neo lager oppgavene når feltet får verdien (`oppgave-variant-senere`) |
 | 6 | Gjelder den bare én variant kjent ved opprettelsen? | **Variantens nøkkel** på oppgaven (`oppgave-variant`) |
 | 7 | Ellers | Oppgaven lages **med saken**, i steget der den gjøres (`oppgave-steg`) |
 
@@ -145,7 +145,7 @@ opphav: praksis
   sett variantverdier på en deloppgave.
 - **Hvorfor:** Verdiene sammenlignes med det saken har lagret, og et valgfelt lagrer nøkkelen; etiketten gir en oppgave
   som aldri dukker opp. En oppgave uten verdier gjelder alle saker, også en som ble lagt til etter at sakstypen var satt
-  opp. Mangler saken verdien, får den bare de ubetingede.
+  opp. Mangler saken verdien, får den bare de ubetingede, og resten når feltet får verdien (`oppgave-variant-senere`).
 
 ```yaml
 # Sakstypen har variantfeltet «Tilskuddstype» med valgene
@@ -155,22 +155,23 @@ taskTemplateRules:
     conditionValues: [prosjekt]      # nøkkelen, ikke «Prosjekttilskudd»
 ```
 
-## oppgave-variant-senere Settes varianten inne i saken, lager en handling det riktige oppgavesettet
+## oppgave-variant-senere Settes varianten inne i saken, lager Neo oppgavene når feltet får verdien
 
 ```yaml
 id: oppgave-variant-senere
 klasse: valg
-gjelder: [taskTemplateSet.tasks.instantiateOnCaseCreation, ObjectAction, SwitchRouter, CreateTask]
-krever: [07-flyt.md#flyt-handling-pa-objektet, 07-flyt.md#flyt-rutevelger-uten-ellers, 07-flyt.md#flyt-oppgave-fra-malen]
-opphav: praksis
+gjelder: [caseType.variantField, caseType.taskTemplateRules.conditionValues]
+krever: [oppgave-variant, 01-sakstype.md#variant-som-felt]
+opphav: skrevet
 ```
 
-- **Gjør:** Er varianten noe saksbehandleren avgjør underveis (et grunnlag som klassifiseres), lag én mal per verdi med
-  `instantiateOnCaseCreation: false`. Heng en handling på klassifiseringsoppgaven som oppretter settet for verdien som
-  er satt.
-- **Ikke gjør:** Ikke bruk variantverdier på oppgavene da. Ikke la handlingen ha en «ellers»-vei for en verdi uten sett.
-- **Hvorfor:** Variantverdiene velger oppgaver idet saken opprettes, med verdien feltet har da. En sak der feltet settes
-  senere, får ingen av settene. En verdi uten sett er en feil i oppsettet som skal stoppe synlig.
+- **Gjør:** Er varianten noe saksbehandleren avgjør underveis (et grunnlag som klassifiseres), sett variantverdiene på
+  oppgavene som ellers, med `instantiateOnCaseCreation: true`, og la saksbehandleren sette feltet. Lukk oppgavene fra
+  den forrige verdien når verdien endres.
+- **Ikke gjør:** Ikke bygg en handling som bare lager oppgavene for varianten. Bruk en handling når den også skal gjøre
+  noe annet. Ikke regn med varianten på flere akser: sakstypen har ett variantfelt.
+- **Hvorfor:** Neo lager oppgavene når feltet får en verdi, også når en flyt setter den eller et KI-forslag godkjennes.
+  Fristene regnes fra da. En oppgave som alt finnes på saken fra samme mal, lages ikke på nytt.
 
 ## oppgave-ved-hendelse Oppgaver som først gir mening når noe har skjedd, lages av en flyt fra malen
 
@@ -274,7 +275,7 @@ opphav: forslag
 ```yaml
 id: frist-varsles-av-neo
 klasse: standard
-gjelder: [taskTemplateSet.tasks.dueOffsetDays, CreateTask.dueDate, AssignTask]
+gjelder: [taskTemplateSet.tasks.dueOffsetDays, CreateTask.dueDate, UpdateTask.responsibleMemberId]
 krever: [oppgave-frist, oppgave-milepael]
 opphav: skrevet
 ```
@@ -361,7 +362,7 @@ opphav: praksis
 - **Hvorfor:** Det som varierer mellom ordninger eller kunder, skal kunne endres for én sakstype uten å endre de andre.
   En pliktoppgave på en sakstype som aldri utfører plikten, skjuler et hull.
 
-## oppgave-ansvarlig-tom Oppgavemalen har ingen ansvarlig; tildelingen skjer i saken eller i flyten
+## oppgave-ansvarlig-tom Oppsettet har ingen ansvarlig på oppgavemalen; tildelingen skjer i saken eller i flyten
 
 ```yaml
 id: oppgave-ansvarlig-tom

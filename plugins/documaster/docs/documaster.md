@@ -154,9 +154,10 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
 2. Med Entra ID som utsteder: velger «Bruk samme app-registrering» for innloggingen, og legger redirect-adressen inn på
    appen i Entra.
 3. Trykker «Test tjenestekonto» på integrasjonen. Neo lagrer utfallet, og `etablert.mjs` i `forvaltning` leser det.
-4. Lager miljøverdiene flytene bruker, under «Integrasjoner → Miljøverdier», og velger verdien fra Documaster: arkivdelen,
-   klassifikasjonssystemet, klassen, den administrative enheten og skjermingen. ID-ene er ulike i testarkivet og i arkivet
-   i drift, så verdien velges i hvert miljø. Navnet er det samme, og flyten bruker det (`{{miljo:<navn>}}`).
+4. Lager miljøverdiene flytene bruker, under «Integrasjoner → Miljøverdier», og velger verdien fra Documaster:
+   arkivdelen, klassifikasjonssystemet, klassen og den administrative enheten. Skjermingen skrives inn som kode. ID-ene
+   er ulike i testarkivet og i arkivet i drift, så verdien velges i hvert miljø. Navnet er det samme, og flyten bruker
+   det (`{{miljo:<navn>}}`).
 
 ## Slik prøves det
 

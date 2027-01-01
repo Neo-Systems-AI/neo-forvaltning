@@ -82,7 +82,7 @@ det det trenger → sakstypen som setter dem sammen, med veiviseren.
    `../monstre/16-skriving.md#skrivereglene-i-en-delt-instruks`
    Blir: `oppsett/instructions/`
 8. **Lag oppgavemalen.** Den krever statusløpet (steget) og behandlingsregelen, som oppgavene viser til. Avgjøres
-   varianten inne i saken, lages oppgavene for den senere.
+   varianten inne i saken, lager Neo oppgavene for den når feltet får verdien.
    Regler: `../monstre/06-oppgaver.md#oppgave-mal-finnes`, `../monstre/06-oppgaver.md#oppgave-ett-sett-per-sakstype`,
    `../monstre/00-navn-pakking-og-versjoner.md#navn-oppgavesett`, `../monstre/06-oppgaver.md#oppgave-steg`,
    `../monstre/06-oppgaver.md#oppgave-hva-og-hvor`, `../monstre/06-oppgaver.md#oppgave-komplett`,

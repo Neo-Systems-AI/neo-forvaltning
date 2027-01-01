@@ -1,8 +1,9 @@
 # Veiviseren
 
-Veiviseren tar brukeren gjennom saken steg for steg, og viser på hvert steg bare det steget trenger. Den er en visning av
-saken, ikke saksbehandling: status, oppgaver og flyter hører til saksbehandlingen, og veiviseren leser fra dem. Det
-eneste den lagrer, er bekreftelsene: at et menneske har gått videre fra et steg. Hver sakstype kan ha én veiviser.
+Veiviseren tar brukeren gjennom saken steg for steg, og viser på hvert steg bare det steget trenger. Den er en visning
+av saken, ikke saksbehandling: status, oppgaver og flyter hører til saksbehandlingen, og veiviseren leser fra dem. Den
+lagrer bekreftelsene: at et menneske har gått videre fra et steg. Det siste steget kan også avslutte saken. Hver
+sakstype kan ha én veiviser.
 
 ## Kortversjonen
 
@@ -26,6 +27,9 @@ Hva steget skal vise og kreve:
 | vise kilden brukeren sjekker mot | Kildeblokken, ved siden av det hun fyller ut | `kilden-ved-siden-av` |
 | skrive et dokument fra en mal | Dokumentblokken med malen | `dokument-i-steget` |
 | vise saksdataene fra en saksdatamal | Saksdatablokken (bare lesing) | `bare-det-steget-trenger` |
+| vise og lukke oppgavene steget gjelder | Oppgaveblokken med oppgavemalene | `bare-det-steget-trenger` |
+| vise kartet i saken | Kartblokken, én per steg | `bare-det-steget-trenger` |
+| avslutte saken når arbeidet er ferdig | `closesCaseTo` på det siste steget | `siste-steg-for-avsluttet` |
 | vise partene eller andre kontakter | Partsblokken (bare lesing) | `bare-det-steget-trenger` |
 | gjøre noe med saken | Handlingsblokken med en flyt | `handling-er-en-flyt` |
 | vente på data | En betingelse over sakens data | `betingelsen-leser-data` |
@@ -44,9 +48,9 @@ opphav: praksis
 - **Gjør:** Tegn veiviseren først, som saksbehandlerens vei gjennom saken: hva hun leser, gjør og fører på hvert steg.
   Bygg så statusløpet, oppgavene og flytene så hvert steg har det det leser fra, og la veiviseren vise det som finnes.
 - **Ikke gjør:** Ikke bruk veiviseren i stedet for oppgavemaler eller statuser. Ikke regn med at «Neste» setter status
-  eller starter noe.
-- **Hvorfor:** Veiviseren lagrer bare bekreftelsene. Om et steg er ferdig, regnes ut av sakens data hver gang saken
-  leses. Den kan tilby handlinger saksbehandlingen alt har, men utløser ingenting selv.
+  eller starter noe. Unntaket er det siste steget med `closesCaseTo`, som avslutter saken.
+- **Hvorfor:** Veiviseren lagrer bekreftelsene. Om et steg er ferdig, regnes ut av sakens data hver gang saken leses.
+  Den kan tilby handlinger saksbehandlingen alt har.
 
 ## nar-veiviser Bruk veiviseren når brukeren skal ledes gjennom et fast løp med mye på saken
 
@@ -112,8 +116,8 @@ opphav: praksis
 - **Ikke gjør:** Ikke legg hele saken inn i et steg. Ikke vis felt som hører til et senere steg, som utfallet før møtet.
   Ikke regn med å redigere saksdata eller partene i blokkene; de viser bare.
 - **Hvorfor:** Felt som vises for tidlig, forvirrer. Alt annet finnes i «Hele saken». Blokkene er relasjoner,
-  relasjonsvisning, kilder, felt, feltgruppe, dokument, handlinger, saksdata og parter. Saksdatablokken viser den
-  nyeste raden fra én saksdatamal, og partsblokken kontaktene med én rolle; en kontakt endres i feltblokken.
+  relasjonsvisning, kilder, felt, feltgruppe, dokument, handlinger, saksdata, parter, kart og oppgaver. Saksdatablokken
+  viser den nyeste raden fra én saksdatamal, og partsblokken kontaktene med én rolle; en kontakt endres i feltblokken.
 
 ## betingelsen-leser-data Betingelsen leser sakens data, ikke hvem som gjorde arbeidet
 
@@ -171,9 +175,9 @@ opphav: forslag
 ```
 
 - **Gjør:** Når saken har en veiviser, legg plikten (foreløpig svar, forhåndsvarsel, mangelbrev) i steget der brevet
-  lages, med dokumentblokken og malen. Skriv betingelsen som «minst ett dokument» med et krav på et dokumentfelt som
-  skiller brevet, «Dokumenttype» fra grunnoppsettet (`09-maler.md#brevet-er-beviset`), satt av flyten som lager eller
-  sender det. Arbeidet er en oppgave. Bekreftelsen er beviset for at et menneske har sett det.
+  lages, med dokumentblokken og malen. Skriv betingelsen som «minst ett dokument» laget fra malen
+  (`templateId`). Skal den bevise at brevet er sendt, krev i tillegg et dokumentfelt som flyten setter når den sender
+  (`09-maler.md#brevet-er-beviset`). Arbeidet er en oppgave. Bekreftelsen er beviset for at et menneske har sett det.
 - **Ikke gjør:** Ikke lag en saksdatamal eller en avkrysning for plikten. Ikke skriv betingelsen som «oppgaven er
   ferdig»: en fullført oppgave viser ikke at brevet finnes.
 - **Hvorfor:** Dokumentet, oppgaven og bekreftelsen er det Neo registrerer selv, med tidspunkt og aktør. Betingelsen kan
@@ -186,7 +190,7 @@ opphav: forslag
   condition:
     type: documents
     quantifier: { kind: some }
-    where: { type: field, fieldId: <dokumenttype>, operator: eq, value: forhandsvarsel }
+    templateId: <Forhåndsvarsel — fvl. § 16>
 ```
 
 ## status-i-arbeidssteget Statusen settes i steget der jobben gjøres
@@ -201,7 +205,8 @@ opphav: praksis
 
 - **Gjør:** Legg en feltblokk med sakens status i steget: øverst når statusen starter jobben («Møte pågår»), nederst når
   den avslutter jobben («Møte gjennomført»).
-- **Ikke gjør:** Ikke lag et steg som bare er en statusvelger. Ikke regn med at «Neste» setter status.
+- **Ikke gjør:** Ikke lag et steg som bare er en statusvelger. Ikke regn med at «Neste» setter status, unntatt når
+  det siste steget avslutter saken (`siste-steg-for-avsluttet`).
 - **Hvorfor:** Status er et innebygd felt som de andre. Skal steget gjøre noe med saken, er det en handling (en flyt).
 
 ## statusen-er-nadd Krev at statusen er nådd, ikke at den er lik
@@ -228,18 +233,21 @@ condition:
   value: [Vedtak fattet, Venter på aksept av tilsagn, Til utbetaling, Venter på rapport, Avsluttet]
 ```
 
-## siste-steg-for-avsluttet Det siste steget bekreftes før saken avsluttes
+## siste-steg-for-avsluttet Det siste steget bekreftes før saken avsluttes, eller avslutter den selv
 
 ```yaml
 id: siste-steg-for-avsluttet
 klasse: felle
-gjelder: [caseType.wizard.steps.condition, caseType.statusGroups.options.category]
+gjelder: [caseType.wizard.steps.condition, caseType.wizard.steps.closesCaseTo, caseType.statusGroups.options.category]
 krever: [02-status.md#avsluttet-er-last]
 opphav: praksis
 ```
 
-- **Gjør:** La betingelsen for det siste steget kreve en status i `AKTIV`, og la avslutningen komme etter.
-- **Ikke gjør:** Ikke krev en status i `AVSLUTTET` i et steg som skal bekreftes.
+- **Gjør:** La betingelsen for det siste steget kreve en status i `AKTIV`. Er saken ferdig når steget er det, sett
+  `closesCaseTo` på det siste steget til en status i `AVSLUTTET`; knappen heter da «Fullfør og avslutt saken». Venter
+  saken på noe, som klagefristen, la avslutningen komme etter.
+- **Ikke gjør:** Ikke krev en status i `AVSLUTTET` i et steg som skal bekreftes. Ikke sett `closesCaseTo` på et annet
+  steg enn det siste, eller til en status bare flyter kan sette; det avvises.
 - **Hvorfor:** En lukket sak avvises før noe regnes ut (`CASE_CLOSED`), så steget kan aldri bekreftes.
 
 ## handling-er-en-flyt Det et steg gjør med saken, er en flyt som «Handling på objekt»

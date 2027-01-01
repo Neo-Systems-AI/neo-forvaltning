@@ -135,9 +135,9 @@ Agenten gjør det i sandkassen i Neo-UI, med brukerens innlogging. Integrasjonen
    inn. Leser at det står som «Aktiv», og fører det som bevis på kravet for inntaket, som et steg i Neo (`blir: steg`):
    maskinklienten kan ikke lese det, så `etablert.mjs` ser det bare der.
 6. Sender prosessene vedtak eller meldinger i Altinn: velger meldingstjenesten under «Meldingstjeneste» på
-   integrasjonen, lagrer, og leser at det står «Klar til å sende» der. Integrasjonen kan stå som klar til bruk uten
-   at den er klar til å sende. Trykk «Verifiser» igjen
-   etterpå: Neo måler evnen, og `etablert.mjs` i `forvaltning` leser svaret.
+   integrasjonen, lagrer, trykker «Verifiser», og leser at «Sende meldinger» står som «Klar» under «Hva integrasjonen
+   kan brukes til». Integrasjonen kan stå som klar til bruk uten at den er klar til å sende. `etablert.mjs` i
+   `forvaltning` leser det samme svaret.
 
 ## Slik prøves det
 

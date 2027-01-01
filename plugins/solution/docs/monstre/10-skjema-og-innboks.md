@@ -128,11 +128,11 @@ opphav: skrevet
 
 - **Gjør:** Tildel skjema-steget en rolle når flyten skal være en fil i `oppsett/workflows/`. Tildel en person bare i en
   flyt som settes opp i Neo og blir der (steg i Neo).
-- **Ikke gjør:** Ikke pek på et medlem i en flyt som skal gjennomføres fra filene eller tas i bruk av andre. Ikke regn
-  med at en frist på steget (`deadline`) når fram.
+- **Ikke gjør:** Ikke pek på et medlem i en flyt som skal gjennomføres fra filene eller tas i bruk av andre. Ikke la
+  valget av frist stå åpent.
 - **Hvorfor:** En rolle står uendret i fila og ved promoteringen. En flyt som peker på et medlem, kan ikke skrives som
-  fil og står i `ikke-med.md` i snapshotet. Noden sender bare forhåndsverdiene, versjonen og tildelingen videre, ikke
-  fristen.
+  fil og står i `ikke-med.md` i snapshotet. Uten en frist eller «Ingen frist»
+  kan flyten ikke aktiveres. Går fristen ut, følger flyten utgangen «Frist utløpt», og uten den feiler steget.
 
 ## skjema-knappen-sier-handlingen Innsendingsknappen sier hva som skjer, eller står som standard
 
@@ -186,8 +186,8 @@ opphav: skrevet
 
 - **Gjør:** Tildel henvendelsen et medlem, for hånd eller med «Tildel henvendelse». Skal noe fordeles på et fagområde, sett
   en tagg og la en person eller en flyt tildele.
-- **Ikke gjør:** Ikke prøv å tildele et team eller en rolle. Ikke regn med at mottakeren får varsel.
-- **Hvorfor:** En henvendelse har alltid én ansvarlig person. Tildelingen sender ikke varsel.
+- **Ikke gjør:** Ikke prøv å tildele et team eller en rolle.
+- **Hvorfor:** En henvendelse har alltid én ansvarlig person. Den som får henvendelsen, får et varsel.
 
 ## legg-i-sak-er-overgangen «Legg i sak» er overgangen fra innboksen til saken
 
@@ -262,9 +262,9 @@ opphav: praksis
   med en terskel (`verifyBelowConfidence`), først når dere har sett at forslagene treffer. Bruk `manual` for tagger bare
   mennesker og flyter setter.
 - **Ikke gjør:** Ikke la modusen stå tom. Ikke la en tagg som starter en flyt, settes automatisk av KI-en.
-- **Hvorfor:** Standarden er ikke den samme overalt: en tagg som lages i Neo, får `requires_verification`, men en tagg fra
-  oppsettet uten modus får `automatic`. En feil tagg som settes automatisk, sender henvendelsen feil vei uten at noen ser
-  det. Under terskelen blir taggen et forslag uansett modus.
+- **Hvorfor:** Modusen må stå i fila; uten den avvises fila. En tagg som lages i Neo, får `requires_verification`. En
+  feil tagg som settes automatisk, sender henvendelsen feil vei uten at noen ser det. Under terskelen blir taggen et
+  forslag uansett modus.
 
 ## tagg-som-utloser En tagg som starter en flyt, settes for hånd, og flyten kvitterer med en annen tagg
 
