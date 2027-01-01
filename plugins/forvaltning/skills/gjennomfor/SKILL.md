@@ -53,8 +53,13 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
    - **422:** Neo avviste fila. Grunnene står i svaret.
    - **Avvist med `CASE_ACCESS_REQUIRED`:** flyten er aktiv og skriver i saker (se «Før du starter»).
    - **403 `TOKEN_…`:** sandkassen er satt til begrenset tilgang for tokens (for eksempel bare utkast av flyter, ikke
-     KI-oppsettet). Agenten gjør da endringen i sandkassen med brukerens innlogging i Neo, tar snapshot etterpå, og ser
-     at fila og snapshotet er like. Eller org-admin åpner tilgangen.
+     KI-oppsettet). Da kan en fil heller ikke publisere, avpublisere eller endre en publisert dokumentmal,
+     saksdatainstruks eller behandlingsregel, aktivere en saksdatamal, skrive en hendelsestype eller slette en status ved å
+     utelate den (`TOKEN_KEEPS_PUBLISHED_CONTENT`), og ikke endre en publisert flyt, et publisert skjema eller en aktiv
+     strøm. Agenten gjør da endringen i sandkassen med brukerens innlogging i Neo, tar snapshot etterpå, og ser at fila og
+     snapshotet er like. Eller org-admin åpner tilgangen; valget er org-adminens, og agenten endrer det ikke.
+   - **Steget har byttet navn:** Neo avviser en fil med et gammelt stegnavn og sier det nye («Den heter nå «…»»). Bytt
+     `type` på stegene i filene, lag planen på nytt og commit. Bare navnet i fila er endret, ikke det brukeren ser.
 
    Det som alt er skrevet, står: hver fil er sin egen transaksjon.
 3. Snapshot av sandkassen (`/forvaltning:snapshot`). Filene som ble gjennomført, er nå like i `oppsett/` og i

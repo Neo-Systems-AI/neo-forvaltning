@@ -31,15 +31,15 @@ spec:
             eventTypeIds: []
       - id: hent
         data:
-          type: AltinnHentInnsending
+          type: AltinnGetSubmission
           integrationId: "ref:integration:ALTINN_APPS/Altinn test"
       - id: sone
         data:
-          type: GeoSokKartlag
+          type: GeoSearchMapLayer
           inputs: { sourceId: parkeringssoner, collection: soner }
       - id: krets
         data:
-          type: GeoFinnNaermeste
+          type: GeoFindNearest
           inputs: { sourceId: "{{tabell:rad.kilde}}" }
       - id: flett
         data:
@@ -54,11 +54,11 @@ spec:
     nodes:
       - id: send
         data:
-          type: AltinnSendMelding
+          type: AltinnSendMessage
           integrationId: "ref:integration:ALTINN_APPS/Altinn test"
       - id: arkiver
         data:
-          type: DocumasterOpprettJournalpost
+          type: DocumasterCreateJournalEntry
           integrationId: org
 `;
 const VEIVISER = "apiVersion: neo-config/v1\nkind: caseWizard\nspec:\n  caseType: parkering\n  name: Søknad om parkering\n  steps: []\n";
@@ -95,7 +95,7 @@ const stegene = (k) => k.deler.find((d) => d.navn === "Stegene på kravene").rad
 test("behovene regnes ut av filene: flytene, veiviserne, strømmene, kartkildene og evnene, uten en liste per løsning", () => {
   assert.deepEqual(BEHOV.flyter, [
     { file: "oppsett/workflows/inntak.yaml", navn: "Parkering – inntak", ubundet: [], org: [] },
-    { file: "oppsett/workflows/vedtak.yaml", navn: "Parkering – send vedtaket", ubundet: ["DocumasterOpprettJournalpost"], org: [{ id: "arkiver", stegtype: "DocumasterOpprettJournalpost", type: "DOCUMASTER" }] },
+    { file: "oppsett/workflows/vedtak.yaml", navn: "Parkering – send vedtaket", ubundet: ["DocumasterCreateJournalEntry"], org: [{ id: "arkiver", stegtype: "DocumasterCreateJournalEntry", type: "DOCUMASTER" }] },
   ]);
   assert.deepEqual(BEHOV.veivisere, [{ file: "oppsett/case-wizards/parkering.yaml", sakstype: "parkering", sakstypenavn: "Parkering", navn: "Søknad om parkering" }]);
   assert.match(I, /^[0-9a-f]{12}$/);
@@ -126,7 +126,7 @@ test("behovene regnes ut av filene: flytene, veiviserne, strømmene, kartkildene
   const ubundet = behovene({ docs: lest({ "oppsett/workflows/v.yaml": VEDTAK.replace('"ref:integration:ALTINN_APPS/Altinn test"', "org") }), manifester: ALLE });
   assert.deepEqual(ubundet.evner.map((e) => [e.nokkel, e.noder]), [["evne:ALTINN_APPS/org/send_correspondence", [{ file: "oppsett/workflows/v.yaml", id: "send" }]], ["evne:DOCUMASTER/org/archive", [{ file: "oppsett/workflows/v.yaml", id: "arkiver" }]]]);
   // Stegtypene er Neos, og står i kopien av Neos typer: skriptet har ingen egen liste.
-  assert.deepEqual([STEG.integrasjon.AltinnSendMelding, STEG.kartkilde.GeoSokKartlag], ["ALTINN_APPS", "sourceId"]);
+  assert.deepEqual([STEG.integrasjon.AltinnSendMessage, STEG.kartkilde.GeoSearchMapLayer], ["ALTINN_APPS", "sourceId"]);
   assert.deepEqual(behovene({ docs: lest(FILER), manifester: ALLE, steg: { integrasjon: {}, kartkilde: {} } }).kartuttrykk, []);
   // Nøklene skriptet gir, er dem sjekken godtar i et bevis og på et steg.
   assert.ok(dekkerNokkel(`kartkilder:oppsett/workflows/inntak.yaml@${I}`));
@@ -142,7 +142,7 @@ test("etablert bare når alt repoet sier sandkassen skal ha, er på plass", () =
   assert.deepEqual(k.utenFil, ["`workflow` «Til en person»"], "typen står slik Neo skriver den, som kode");
   assert.deepEqual(k.deler.map((d) => d.navn), ["Integrasjonene", "Strømmene", "Filene", "Koblingene", "Kartkildene", "Evnene", "Flytene", "Veiviserne", "Stegene på kravene"]);
   assert.equal(rad(etablert({ ...ALT(), plan: [PLAN[0]], sendt: 1 }), "Filene", /uendret/).hva, "Fila i oppsett/ er i sandkasse, uendret i planen");
-  assert.equal(rad(k, "Koblingene", /arkiver/).hva, "Steget arkiver (DocumasterOpprettJournalpost) i flyten «Parkering – send vedtaket» (oppsett/workflows/vedtak.yaml) er koblet til DOCUMASTER «Arkivet»");
+  assert.equal(rad(k, "Koblingene", /arkiver/).hva, "Steget arkiver (DocumasterCreateJournalEntry) i flyten «Parkering – send vedtaket» (oppsett/workflows/vedtak.yaml) er koblet til DOCUMASTER «Arkivet»");
 });
 
 const status = (k, del, re) => [rad(k, del, re).status, rad(k, del, re).hva.replace(/^.*?\)(:)? ?/, "")];
@@ -342,7 +342,7 @@ test("flytene: på, med versjonen i fila og hendelsene sine; ellers sier raden h
   const med = (endring) => etablert({ ...ALT(), flyter: FLYTER.map((f) => (f.name === "Parkering – send vedtaket" ? { ...f, ...endring } : f)) });
   const utkast = rad(med({ status: "DRAFT", published: false }), "Flytene", /send vedtaket/);
   assert.equal(utkast.status, "mangler");
-  assert.match(utkast.hva, /er et utkast, aldri slått på\. 1 stegtype har koblingen til integrasjonen satt i organisasjonen \(integrationId: org\), og må kobles der før flyten kan slås på: DocumasterOpprettJournalpost$/);
+  assert.match(utkast.hva, /er et utkast, aldri slått på\. 1 stegtype har koblingen til integrasjonen satt i organisasjonen \(integrationId: org\), og må kobles der før flyten kan slås på: DocumasterCreateJournalEntry$/);
   assert.match(utkast.neste, /^Sett opp integrasjonen stegene trenger, koble stegene til den i Neo-UI, og slå flyten på med bryteren i lista over flyter i sandkasse$/);
   assert.match(rad(med({ status: "DRAFT", published: true, antallFunn: 2 }), "Flytene", /send vedtaket/).hva, /er slått av, med 2 funn i editoren/);
   assert.match(rad(med({ hasDraft: true }), "Flytene", /send vedtaket/).hva, /er på, men har endringer i Neo som ikke er publisert$/);
@@ -419,8 +419,8 @@ test("koblingene: et steg med integrationId: org er koblet når planen sier det,
   const alt = { ...ALT(), behov, environment, dekning: dekningen({ steg: [s], org: ORG }), steg: [s] };
   const kjor = (p) => etablert({ ...alt, plan: p });
   const koblingene = (k) => k.deler.find((d) => d.navn === "Koblingene").rader.map((r) => [r.status, r.hva]);
-  const HENT = "Steget hent (AltinnHentInnsending) i flyten «Parkering – inntak» (oppsett/workflows/inntak.yaml)";
-  const ARKIVER = "Steget arkiver (DocumasterOpprettJournalpost) i flyten «Parkering – send vedtaket» (oppsett/workflows/vedtak.yaml)";
+  const HENT = "Steget hent (AltinnGetSubmission) i flyten «Parkering – inntak» (oppsett/workflows/inntak.yaml)";
+  const ARKIVER = "Steget arkiver (DocumasterCreateJournalEntry) i flyten «Parkering – send vedtaket» (oppsett/workflows/vedtak.yaml)";
   const koblet = { orgBindings: [{ nodeId: "hent", binding: "ref:integration:ALTINN_APPS/Altinn%2Ftest" }] };
   const ukoblet = { orgBindings: [{ nodeId: "arkiver", binding: null }] };
 

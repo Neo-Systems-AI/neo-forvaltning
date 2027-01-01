@@ -65,11 +65,11 @@
           "id": "read_submissions",
           "navn": "lese innsendinger",
           "steg": [
-            "AltinnHentInnsending",
-            "AltinnHentArkivbytes",
-            "AltinnHentRevisjonsspor",
-            "AltinnHentSkjemadata",
-            "AltinnHentUbehandlede"
+            "AltinnGetSubmission",
+            "AltinnGetArchiveFiles",
+            "AltinnGetAuditTrail",
+            "AltinnGetFormData",
+            "AltinnGetUnprocessed"
           ],
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/instances.read"
         },
@@ -77,10 +77,10 @@
           "id": "acknowledge",
           "navn": "kvittere og forhåndsutfylle",
           "steg": [
-            "AltinnSettSubstatus",
-            "AltinnKvitterMottatt",
-            "AltinnOpprettForhandsutfylt",
-            "AltinnEndreSkjemadata"
+            "AltinnSetSubstatus",
+            "AltinnConfirmReceived",
+            "AltinnCreatePrefilled",
+            "AltinnUpdateFormData"
           ],
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/instances.write"
         },
@@ -88,7 +88,7 @@
           "id": "send_correspondence",
           "navn": "sende vedtak og meldinger",
           "steg": [
-            "AltinnSendMelding"
+            "AltinnSendMessage"
           ],
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopene altinn:serviceowner og altinn:correspondence.write, og en meldingstjeneste må være valgt og lagret under «Meldingstjeneste»"
         },
@@ -96,9 +96,9 @@
           "id": "manage_subscriptions",
           "navn": "styre abonnementet på hendelser",
           "steg": [
-            "AltinnHentInnsending",
-            "AltinnHentSkjemadata",
-            "AltinnHentArkivbytes"
+            "AltinnGetSubmission",
+            "AltinnGetFormData",
+            "AltinnGetArchiveFiles"
           ],
           "strom": true,
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:serviceowner/events"
@@ -107,9 +107,9 @@
           "id": "read_events",
           "navn": "lese hendelser",
           "steg": [
-            "AltinnHentInnsending",
-            "AltinnHentSkjemadata",
-            "AltinnHentArkivbytes"
+            "AltinnGetSubmission",
+            "AltinnGetFormData",
+            "AltinnGetArchiveFiles"
           ],
           "strom": true,
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet altinn:events.subscribe. Uten det kommer ingen innsendinger inn"

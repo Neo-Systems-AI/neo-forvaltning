@@ -40,7 +40,7 @@
           "id": "contact_information",
           "navn": "slå opp kontaktinformasjon og reservasjon",
           "steg": [
-            "OppslagKrr"
+            "KrrLookup"
           ],
           "doc": "«Verifiser» på integrasjonen. Klienten må ha scopet krr:global/kontaktinformasjon.read"
         }

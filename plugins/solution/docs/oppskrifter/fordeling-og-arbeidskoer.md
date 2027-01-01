@@ -51,7 +51,7 @@ gjøres derfor før visningene.
    Regler: `../monstre/06-oppgaver.md#oppgave-ansvarlig-tom`, `../monstre/07-flyt.md#flyt-tildeling-fra-variabel`,
    `../monstre/10-skjema-og-innboks.md#tildel-en-person`, `../monstre/14-tilgang.md#ansvarlig-ser-sin-sak`
    Blir: `oppsett/workflows/` når en flyt tildeler, ellers steg i Neo: lederen tildeler i saken
-5. **La en flyt fordele etter et felt** når organisasjonen fordeler etter fagområde. «Slå opp i tabell» gjør fagområdet
+5. **La en flyt fordele etter et felt** når organisasjonen fordeler etter fagområde. «Oversett en verdi» gjør fagområdet
    om til et medlem, og «Tildel sak» tildeler saken til det medlemmet. Kunden fyller tabellen, og et fagområde uten rad
    stopper flyten.
    Regler: `../monstre/07-flyt.md#flyt-tabell-for-oppslag`, `../monstre/07-flyt.md#flyt-tildeling-fra-variabel`

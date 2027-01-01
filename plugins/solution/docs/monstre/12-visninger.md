@@ -18,7 +18,8 @@ Visningene av relasjonstabellen står på sakstypen, i [04-relasjoner.md](04-rel
 | Gjelder køen den som ser den? | Filter på **«meg»**, aldri et navn (`meg-ikke-navn`) |
 | Gjelder køen et utfall (innvilget, avslått)? | Filter på **utfallsfeltet** med valgets nøkkel (`utfall-er-et-filter`) |
 | Skal noe vises som kolonne eller grupperes på? | Det må være et **saksfelt**, og for gruppering et valgfelt (`kolonne-krever-saksfelt`, `grupper-pa-valgfelt`) |
-| Gjelder utvalget en periode? | **Faste datoer** og året i navnet (`fast-periode-i-navnet`) |
+| Gjelder utvalget dagen i dag eller uka rundt? | **«I dag», «Siste 7 dager» eller «Neste 7 dager»** (`relativ-dato-i-koen`) |
+| Gjelder utvalget en fast periode? | **Faste datoer** og året i navnet (`fast-periode-i-navnet`) |
 | Vil du vite hvor mange eller hvor mye? | **Innsikt**, ikke en visning (`ko-i-lista-sum-i-innsikt`) |
 | Vil du skjule saker for noen? | **Tilgangsgrupper** på sakstypen, ikke en visning (`visning-gir-ikke-tilgang`) |
 
@@ -272,6 +273,21 @@ opphav: forslag
 - **Hvorfor:** Menyen blander visninger fra flere løsninger, og navnet er det eneste som skiller dem. Navnet er høyst
   100 tegn.
 
+## relativ-dato-i-koen En kø som følger kalenderen, bruker de relative datoene
+
+```yaml
+id: relativ-dato-i-koen
+klasse: valg
+gjelder: [savedView.filterParams]
+opphav: skrevet
+```
+
+- **Gjør:** Bruk `isToday`, `isLast7Days` eller `isNext7Days` når køen skal flytte seg med dagen: kommet inn i dag, frist
+  de neste sju dagene. De tar ingen verdi.
+- **Ikke gjør:** Ikke skriv dagens dato inn i en visning som skal brukes hver dag.
+- **Hvorfor:** Neo regner ut dagene i norsk tid hver gang visningen åpnes. «Siste 7 dager» og «Neste 7 dager» tar med
+  dagen i dag. Andre relative perioder finnes ikke.
+
 ## fast-periode-i-navnet En visning over en periode får faste datoer og året i navnet
 
 ```yaml
@@ -281,11 +297,11 @@ gjelder: [savedView.filterParams, savedView.name]
 opphav: skrevet
 ```
 
-- **Gjør:** Sett datoene med `gte`, `lte` eller `isBetween`, og skriv perioden i navnet: «Tilskudd — avslått i 2026».
+- **Gjør:** Sett datoene som `ÅÅÅÅ-MM-DD` med `gte`, `lte`, `isBetween` eller `eq`, og skriv perioden i navnet: «Tilskudd — avslått i 2026».
   Lag en ny ved årsskiftet, eller la Innsikt telle perioden.
-- **Ikke gjør:** Ikke kall den «i fjor». Ikke bruk `isRelativeToToday` eller `eq` på en dato.
-- **Hvorfor:** Den eneste relative verdien er «meg». `isRelativeToToday` står i skjemaet, men virker ikke, og `eq` på
-  et tidspunkt treffer nesten aldri.
+- **Ikke gjør:** Ikke kall den «i fjor». Ikke skriv datoen som et tidspunkt eller millisekunder.
+- **Hvorfor:** Et år eller en måned har ingen relativ verdi, så datoene flytter seg ikke. Et datofilter gjelder hele norske
+  dager, og en verdi som ikke er en dato, avvises.
 
 ## visning-gir-ikke-tilgang En visning viser bare saker brukeren alt kan se
 
@@ -314,5 +330,5 @@ opphav: forslag
 - **Gjør:** Lag køen for sakene som står igjen («innvilget, ikke utbetalt») med beløpet som kolonne. Antall, summer og
   andeler over tid hører i Innsikt.
 - **Ikke gjør:** Ikke lag én visning per måned for å kunne telle, og ikke et felt («utbetalt») bare for å filtrere.
-- **Hvorfor:** Visningene har ingen sum og ingen relativ periode. Køen er det saksbehandleren jobber i; summen er det
+- **Hvorfor:** Visningene har ingen sum, og de eneste relative periodene er i dag og sju dager fram eller tilbake. Køen er det saksbehandleren jobber i; summen er det
   lederen rapporterer.

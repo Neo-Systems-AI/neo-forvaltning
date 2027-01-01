@@ -29,6 +29,9 @@ En flyt kjøres mer enn én gang på samme sak. Før den oppretter noe, slår de
 | Noe i arkivet | Oppslag på ekstern id | `flyt-ekstern-id` |
 | Et kall til et annet system | En nøkkel mottakeren kjenner igjen | `flyt-http-taaler-gjentak` |
 
+Oppslaget hjelper ikke når to kjøringer går samtidig: begge kan slå opp før den andre har skrevet. Da trengs
+`flyt-en-kjoring-om-gangen` i tillegg.
+
 ---
 
 ## Hele flyten
@@ -38,7 +41,7 @@ En flyt kjøres mer enn én gang på samme sak. Før den oppretter noe, slår de
 ```yaml
 id: flyt-parametrene
 klasse: valg
-gjelder: [workflow, workflow.definition, Vent.varighet, GeoLagSone.meter, Iterator.antall]
+gjelder: [workflow, workflow.definition, Wait.varighet, GeoCreateZone.meter, Iterator.antall]
 krever: [06-oppgaver.md#oppgave-hva-og-hvor]
 opphav: skrevet
 ```
@@ -53,7 +56,7 @@ opphav: skrevet
 ```yaml
 id: flyt-en-node-en-effekt
 klasse: standard
-gjelder: [HentSaksdata, HentOppgaver, Condition, CreateCaseData, OppdaterSaksdata, CreateTask, UpdateTask, Stopp]
+gjelder: [GetCaseData, GetTasks, Condition, CreateCaseData, UpdateCaseData, CreateTask, UpdateTask, Stop]
 opphav: skrevet
 ```
 
@@ -65,13 +68,13 @@ opphav: skrevet
   flyten og ikke i en skjult regel i noden, og flertreff velges aldri implisitt.
 
 ```yaml
-- node: HentSaksdata          # filtrert på malen «Tilskuddsvurdering»
+- node: GetCaseData          # filtrert på malen «Tilskuddsvurdering»
 - node: Condition             # antall = 0?
   ja:  CreateCaseData         # fra malen
   nei:
     - node: Condition         # antall = 1?
-      ja:  OppdaterSaksdata   # caseDataId = saksdata.0.caseDataId
-      nei: Stopp              # "Saken har flere tilskuddsvurderinger. Slett den som ikke gjelder."
+      ja:  UpdateCaseData   # caseDataId = saksdata.0.caseDataId
+      nei: Stop               # "Saken har flere tilskuddsvurderinger. Slett den som ikke gjelder."
 ```
 
 ## flyt-stopp-med-melding Flertreff og brutte forutsetninger stopper flyten med en melding saksbehandleren forstår
@@ -79,7 +82,7 @@ opphav: skrevet
 ```yaml
 id: flyt-stopp-med-melding
 klasse: valg
-gjelder: [Stopp, Stopp.melding, Condition, SwitchRouter]
+gjelder: [Stop, Stop.melding, Condition, SwitchRouter]
 krever: [07-flyt.md#flyt-en-node-en-effekt]
 opphav: skrevet
 ```
@@ -94,7 +97,7 @@ opphav: skrevet
 ```yaml
 id: flyt-identitet-er-id
 klasse: felle
-gjelder: [SetCaseStatus.statusOptionId, CreateTask.taskTemplateId, HentOppgaver.taskTemplateId, HentSaksdata.caseDataTemplateId, SettTagg.taggIder, SetTaskStatus.statusOptionId, SetDocumentStatus.statusOptionId, ObjectAction.taskTemplateIds]
+gjelder: [SetCaseStatus.statusOptionId, CreateTask.taskTemplateId, GetTasks.taskTemplateId, GetCaseData.caseDataTemplateId, SetInboxTag.taggIder, SetTaskStatus.statusOptionId, SetDocumentStatus.statusOptionId, ObjectAction.taskTemplateIds]
 opphav: skrevet
 ```
 
@@ -110,7 +113,7 @@ opphav: skrevet
 ```yaml
 id: flyt-en-per-sakstype
 klasse: felle
-gjelder: [SetCaseStatus.statusOptionId, FinnSteg, FinnSteg.stegNavn, ObjectAction.caseTypeIds]
+gjelder: [SetCaseStatus.statusOptionId, FindCaseStep, FindCaseStep.stegNavn, ObjectAction.caseTypeIds]
 krever: [07-flyt.md#flyt-identitet-er-id]
 opphav: skrevet
 ```
@@ -126,7 +129,7 @@ opphav: skrevet
 ```yaml
 id: flyt-aktivering
 klasse: felle
-gjelder: [workflow, AssignCase.assignedToId, EmailNotification.sender, SkrivHendelse.hendelsestype]
+gjelder: [workflow, AssignCase.assignedToId, EmailNotification.sender, WriteEvent.hendelsestype]
 krever: [14-tilgang.md#jobbroller-etter-jobben]
 opphav: praksis
 sjekkes: maskinelt
@@ -155,12 +158,36 @@ opphav: forslag
 - **Hvorfor:** Flomvernet holder tilbake starter over grensen (`HELD`) til et menneske kjører eller forkaster dem. Det er
   vernet mot løkker Neo ikke oppdager. En ventet topp skal ikke stanse inntaket.
 
+## flyt-en-kjoring-om-gangen To kjøringer som gjelder det samme, går etter hverandre
+
+```yaml
+id: flyt-en-kjoring-om-gangen
+klasse: valg
+gjelder: [EventReceived.exclusiveKey, ObjectAction.exclusiveKey, WebhookReceived.exclusiveKey]
+krever: [flyt-hendelsen-gir-id]
+opphav: skrevet
+```
+
+- **Gjør:** Fyll ut «Én kjøring om gangen for» (`exclusiveKey`) på startsteget når to kjøringer kan gjelde det samme:
+  instansen fra Altinn i inntaket, sakens id i en flyt som oppretter noe i saken eller arkivet. Bruk samme verdi i alle
+  flytene som skal vente på hverandre.
+- **Ikke gjør:** Ikke bruk en verdi flyten først finner i et senere steg: feltet leser bare det flyten startet med. Ikke
+  dropp oppslaget på det som finnes. Ikke regn med at rekkefølgen holder over en venting i flyten.
+- **Hvorfor:** En hendelse kan komme to ganger, og en saksbehandler kan trykke to ganger. Den andre kjøringen venter til
+  den første er ferdig, og finner da det den første laget. Verdien gjelder på tvers av flytene i organisasjonen. Er
+  verdien tom for en kjøring, venter den ikke på noen.
+
+```yaml
+EventReceived:
+  exclusiveKey: "{{inntak-hendelse:event.payload.resourceinstance}}"
+```
+
 ## flyt-ikke-start-seg-selv En flyt skal ikke kunne starte seg selv gjennom flere ledd
 
 ```yaml
 id: flyt-ikke-start-seg-selv
 klasse: felle
-gjelder: [SettTagg, SkrivHendelse, EventReceived, HttpRequest, WebhookReceived]
+gjelder: [SetInboxTag, WriteEvent, EventReceived, HttpRequest, WebhookReceived]
 krever: [07-flyt.md#flyt-flomvern]
 opphav: skrevet
 ```
@@ -203,7 +230,7 @@ caseTypeIds: [<tilskuddssøknad>]
 ```yaml
 id: flyt-handling-leser-objektet
 klasse: standard
-gjelder: [ObjectAction, HentSak, HentOppgave, HentDokument, HentKontakt]
+gjelder: [ObjectAction, GetCase, GetTask, GetDocument, GetContact]
 opphav: skrevet
 ```
 
@@ -244,7 +271,7 @@ formVersionId: <revisjonen>
 ```yaml
 id: flyt-forvaltningshandling
 klasse: valg
-gjelder: [ObjectAction, LagPdfFraSaksdokument, AltinnSendMelding, SvarUtSend, EmailNotification]
+gjelder: [ObjectAction, CreatePdfFromCaseDocument, AltinnSendMessage, SvarUtSend, EmailNotification]
 krever: [09-maler.md#mal-fryses-ved-utsending]
 opphav: praksis
 ```
@@ -304,7 +331,7 @@ workflow:
 ```yaml
 id: flyt-hendelsen-gir-id
 klasse: standard
-gjelder: [EventReceived, HentSak, HentDokument, FetchInboxItem]
+gjelder: [EventReceived, GetCase, GetDocument, FetchInboxItem]
 opphav: skrevet
 ```
 
@@ -352,7 +379,7 @@ opphav: skrevet
 ```yaml
 id: flyt-tom-streng-er-en-verdi
 klasse: felle
-gjelder: [SetCaseFieldValue, SetCaseFieldValue.hoppOverUtenVerdi, SetGlobalVariable, GetGlobalVariable, SlaOppITabell]
+gjelder: [SetCaseFieldValue, SetCaseFieldValue.hoppOverUtenVerdi, SetGlobalVariable, GetGlobalVariable, LookupInTable]
 krever: [07-flyt.md#flyt-felt-uten-verdi]
 opphav: praksis
 ```
@@ -371,7 +398,7 @@ opphav: praksis
 ```yaml
 id: flyt-kontakt-bruk-den-som-finnes
 klasse: felle
-gjelder: [OpprettKontakt, OpprettKontakt.hvisFinnes, LeggTilPart, LeggTilPart.rolle, OppdaterKontakt]
+gjelder: [CreateContact, CreateContact.hvisFinnes, AddParty, AddParty.rolle, UpdateContact]
 krever: [07-flyt.md#flyt-en-node-en-effekt, 05-felt-og-saksdata.md#parten-er-sakspart]
 opphav: skrevet
 ```
@@ -389,12 +416,13 @@ opphav: skrevet
 ```yaml
 id: flyt-tildeling-fra-variabel
 klasse: felle
-gjelder: [AssignCase, AssignCase.assignedToId, UpdateTask.responsibleMemberId, TildelHenvendelse, TildelHenvendelse.assignedToId]
+gjelder: [AssignCase, AssignCase.assignedToId, AssignCase.onlyIfUnassigned, UpdateTask.responsibleMemberId, AssignInboxItem, AssignInboxItem.assignedToId]
 krever: [07-flyt.md#flyt-aktivering]
 opphav: skrevet
 ```
 
-- **Gjør:** Ta medlemmet fra utløseren (den som startet handlingen), fra «Hent sak» eller fra et skjemasvar.
+- **Gjør:** Ta medlemmet fra utløseren (den som startet handlingen), fra «Hent sak» eller fra et skjemasvar. Skal flyten
+  bare fordele saker ingen har tatt, slå på «Bare hvis saken ikke har en ansvarlig» (`onlyIfUnassigned`).
 - **Ikke gjør:** Ikke velg en bestemt person i en flyt som skal deployes.
 - **Hvorfor:** Et medlem finnes bare i én organisasjon. Ved deploy står id-en igjen som et gap som blokkerer
   aktiveringen, fordi en tom verdi i disse nodene betyr «fjern tildelingen».
@@ -408,7 +436,7 @@ opphav: skrevet
 ```yaml
 id: flyt-saksdata-adresse
 klasse: felle
-gjelder: [HentSaksdata, HentSaksdata.caseDataTemplateId, HentSaksdata.radfilter, CreateCaseData, CreateCaseData.caseDataTemplateId, OppdaterSaksdata, OppdaterSaksdata.caseDataId, SetGlobalVariable]
+gjelder: [GetCaseData, GetCaseData.caseDataTemplateId, GetCaseData.radfilter, CreateCaseData, CreateCaseData.caseDataTemplateId, UpdateCaseData, UpdateCaseData.caseDataId, SetGlobalVariable]
 krever: [07-flyt.md#flyt-en-node-en-effekt, 05-felt-og-saksdata.md#ikke-en-logg]
 opphav: skrevet
 ```
@@ -428,7 +456,7 @@ opphav: skrevet
 ```yaml
 id: flyt-oppdater-saksdata-fyll
 klasse: felle
-gjelder: [OppdaterSaksdata.mode, OppdaterSaksdata.feltVerdier, OppdaterSaksdata.tabellRader, OppdaterSaksdata.oppdaterRader]
+gjelder: [UpdateCaseData.mode, UpdateCaseData.feltVerdier, UpdateCaseData.tabellRader, UpdateCaseData.oppdaterRader]
 krever: [07-flyt.md#flyt-saksdata-adresse]
 opphav: skrevet
 ```
@@ -445,14 +473,14 @@ opphav: skrevet
 ```yaml
 id: flyt-adresse-til-punkt
 klasse: felle
-gjelder: [GeonorgeFinnMatrikkelnummer, GeonorgeFinnMatrikkelnummer.kommunenummer, GeonorgeSokAdresse]
+gjelder: [GeonorgeFindCadastralNumber, GeonorgeFindCadastralNumber.kommunenummer, GeonorgeSearchAddress]
 opphav: praksis
 ```
 
-- **Gjør:** Bruk «Finn matrikkelnummer» (`GeonorgeFinnMatrikkelnummer`) med kommunenummeret når flyten trenger punktet
+- **Gjør:** Bruk «Finn matrikkelnummer» (`GeonorgeFindCadastralNumber`) med kommunenummeret når flyten trenger punktet
   til en adresse fra et register eller et skjema. Den gir `punkt` bare når treffet er entydig, og `resultater` med alle
   treffene ellers. Gi et hull et eget løp: en oppgave til saksbehandleren, ikke et tomt felt.
-- **Ikke gjør:** Ikke bruk «Søk adresse» (`GeonorgeSokAdresse`) til dette.
+- **Ikke gjør:** Ikke bruk «Søk adresse» (`GeonorgeSearchAddress`) til dette.
 - **Hvorfor:** «Søk adresse» blander Kartverkets adresser med stedsnavn og treff fra Google. En vanlig adresse gir da
   flere treff og ikke noe punkt, og kilden flyten skriver i saken, stemmer ikke.
 
@@ -461,7 +489,7 @@ opphav: praksis
 ```yaml
 id: flyt-kartoppslag-i-saksdata
 klasse: valg
-gjelder: [GeoLagSone, GeoSokKartlag, GeoSokKartlag.kildefeilSomUtfall, GeoSokKartlag.maksTreff, HentKartvisning, OpprettKartlag, TomKartlag, FjernKartlag, LeggTilKartobjekt]
+gjelder: [GeoCreateZone, GeoSearchMapLayer, GeoSearchMapLayer.kildefeilSomUtfall, GeoSearchMapLayer.maksTreff, GetMapView, CreateMapLayer, ClearMapLayer, RemoveMapLayer, AddMapObject]
 krever: [07-flyt.md#flyt-saksdata-adresse, 01-sakstype.md#kartlag-med-et-sporsmal, 05-felt-og-saksdata.md#flere-rader-er-saksdata]
 opphav: praksis
 ```
@@ -501,7 +529,7 @@ Saksbehandleren vurderer hva funnene betyr; agenten kan skrive en vurdering av d
 ```yaml
 id: flyt-regn-ut
 klasse: valg
-gjelder: [RegnUt, HentSaksdata, SetCaseFieldValue, GeoBeregnAvstand]
+gjelder: [Calculate, GetCaseData, SetCaseFieldValue, GeoCalculateDistance]
 krever: [05-felt-og-saksdata.md#felt-fodes-fra-saksdata, 04-relasjoner.md#relasjoner-lages-av-mennesker]
 opphav: skrevet
 ```
@@ -523,12 +551,12 @@ opphav: skrevet
 
 ```yaml
 # Eksempel, tilskudd: utbetalt hittil og resten av tilsagnet, etter hver utbetaling
-- node: HentSaksdata                 # malen «Utbetalinger — tilskudd»
-- node: RegnUt                       # id: utbetalt
+- node: GetCaseData                 # malen «Utbetalinger — tilskudd»
+- node: Calculate                       # id: utbetalt
   operasjon: sum
   verdier: [{ kilde: "{{hent-saksdata:saksdata.0}}", tabell: utbetalinger, kolonne: belop }]
   desimaler: 0
-- node: RegnUt                       # id: rest
+- node: Calculate                       # id: rest
   operasjon: differanse
   verdier: [{ kilde: "{{hent-sak:felt.tsk_innvilget_belop}}" }, { kilde: "{{utbetalt:resultat}}" }]
   desimaler: 0
@@ -544,7 +572,7 @@ opphav: skrevet
 ```yaml
 id: flyt-oppgaven-finnes
 klasse: valg
-gjelder: [HentOppgaver, HentOppgaver.tilstand, HentOppgaver.lenketTilDokumentId, CreateTask, UpdateTask, SetTaskStatus, Iterator]
+gjelder: [GetTasks, GetTasks.tilstand, GetTasks.lenketTilDokumentId, CreateTask, UpdateTask, SetTaskStatus, Iterator]
 krever: [07-flyt.md#flyt-en-node-en-effekt, 06-oppgaver.md#oppgave-ved-hendelse]
 opphav: skrevet
 ```
@@ -577,7 +605,7 @@ opphav: skrevet
 ```yaml
 id: flyt-ventestatus
 klasse: valg
-gjelder: [HentOppgaver, HentOppgaver.tilstand, SetTaskStatus, SetTaskStatus.statusOptionId, SetCaseStatus]
+gjelder: [GetTasks, GetTasks.tilstand, SetTaskStatus, SetTaskStatus.statusOptionId, SetCaseStatus]
 krever: [02-status.md#en-ventestatus, 06-oppgaver.md#oppgave-venter]
 opphav: praksis
 ```
@@ -597,7 +625,7 @@ opphav: praksis
 ```yaml
 id: flyt-pdf-krever-alle-flettefelt
 klasse: felle
-gjelder: [LagPdfFraSaksdokument, LagPdfFraSaksdokument.krevAlleFeltLost, LagPdfFraSaksdokument.versjon]
+gjelder: [CreatePdfFromCaseDocument, CreatePdfFromCaseDocument.krevAlleFeltLost, CreatePdfFromCaseDocument.versjon]
 krever: [09-maler.md#mal-fryses-ved-utsending]
 opphav: skrevet
 ```
@@ -614,7 +642,7 @@ opphav: skrevet
 ```yaml
 id: flyt-pdf-lagres-i-saken
 klasse: valg
-gjelder: [LagPdfFraSaksdokument, LagPdfFraTekst, LagSaksdokumentFraBytes, CreateDocumentVersion]
+gjelder: [CreatePdfFromCaseDocument, CreatePdfFromText, CreateCaseDocumentFromFile, CreateDocumentVersion]
 krever: [07-flyt.md#flyt-pdf-krever-alle-flettefelt]
 opphav: skrevet
 ```
@@ -660,7 +688,7 @@ EmailNotification:
 ```yaml
 id: flyt-svarut-ekstern-referanse
 klasse: felle
-gjelder: [SvarUtSend, SvarUtSend.eksternReferanse, SvarUtSend.kunDigitalLevering, SvarUtHentStatus]
+gjelder: [SvarUtSend, SvarUtSend.eksternReferanse, SvarUtSend.kunDigitalLevering, SvarUtGetStatus]
 krever: [07-flyt.md#flyt-vent-og-sjekk]
 opphav: skrevet
 ```
@@ -677,7 +705,7 @@ opphav: skrevet
 ```yaml
 id: flyt-overlevering-uten-integrasjon
 klasse: valg
-gjelder: [CreateTask, SkrivHendelse, HttpRequest, OppdaterSaksdata, stream.eventTypes]
+gjelder: [CreateTask, WriteEvent, HttpRequest, UpdateCaseData, stream.eventTypes]
 krever: [07-flyt.md#flyt-http-taaler-gjentak, 07-flyt.md#webhook-abonnent-taaler-gjentak, 05-felt-og-saksdata.md#flere-rader-er-saksdata]
 opphav: forslag
 ```
@@ -706,7 +734,7 @@ køen av saker som ikke er utbetalt.
 ```yaml
 id: flyt-altinn-melding-flaggene
 klasse: valg
-gjelder: [AltinnSendMelding, AltinnSendMelding.ignorerReservasjon, AltinnSendMelding.erTaushetsbelagt, AltinnSendMelding.krevLesebekreftelse, AltinnSendMelding.frist, AltinnSendMelding.tillatVideresending]
+gjelder: [AltinnSendMessage, AltinnSendMessage.ignorerReservasjon, AltinnSendMessage.erTaushetsbelagt, AltinnSendMessage.krevLesebekreftelse, AltinnSendMessage.frist, AltinnSendMessage.tillatVideresending]
 krever: [11-integrasjoner.md#vedtaket-fra-dokumentet]
 opphav: forslag
 ```
@@ -727,7 +755,7 @@ opphav: forslag
 ```yaml
 id: flyt-ekstern-id
 klasse: felle
-gjelder: [DocumasterFinnEksternId, DocumasterOpprettSaksmappe, DocumasterOpprettSaksmappe.eksternID, DocumasterOpprettJournalpost, DocumasterOpprettJournalpost.eksternID, DocumasterOpprettDokument, OpprettHenvendelse, OpprettHenvendelse.eksternId]
+gjelder: [DocumasterFindExternalId, DocumasterCreateCaseFolder, DocumasterCreateCaseFolder.eksternID, DocumasterCreateJournalEntry, DocumasterCreateJournalEntry.eksternID, DocumasterCreateDocument, CreateInboxItem, CreateInboxItem.eksternId]
 krever: [07-flyt.md#flyt-saksdata-adresse, 11-integrasjoner.md#neos-id-i-arkivet]
 opphav: skrevet
 ```
@@ -743,16 +771,20 @@ opphav: skrevet
 ```yaml
 id: flyt-tabell-for-oppslag
 klasse: valg
-gjelder: [SlaOppITabell, SlaOppITabell.tabell, SlaOppITabell.nokkelFelt, SlaOppITabell.stoppUtenTreff]
+gjelder: [LookupInTable, LookupInTable.tabell, LookupInTable.nokkelFelt, LookupInTable.stoppUtenTreff, LookupInTable.paakrevdeKolonner, LookupInTable.alleValg]
 krever: [05-felt-og-saksdata.md#nokkel-og-etikett]
 opphav: skrevet
 ```
 
-- **Gjør:** Legg oversettelser i «Slå opp i tabell»: appens maskinverdi til valgets nøkkel, sakstypen til arkivverdiene,
-  dokumenttypen til journalposttypen. La «Stopp uten treff» stå på når hver verdi skal ha en rad.
+- **Gjør:** Legg oversettelser i «Oversett en verdi»: appens maskinverdi til valgets nøkkel, sakstypen til arkivverdiene,
+  dokumenttypen til journalposttypen. La «Stopp uten treff» stå på når hver verdi skal ha en rad. Si hva tabellen må ha,
+  så Neo stopper aktiveringen når noe mangler: kolonnene som må fylles ut (`paakrevdeKolonner`), at hvert valg skal ha en
+  rad (`alleValg`), og hvilke rader som er unntatt (`unntakKolonne` og `unntakVerdi`). En verdi som er ulik i sandkassen
+  og produksjonen, er en miljøverdi i cellen (`{{miljo:<navn>}}`).
 - **Ikke gjør:** Ikke bygg en rutevelger med én vei per verdi for det samme. Ikke legg arkivverdiene flyten trenger,
   bare i en instruks.
-- **Hvorfor:** Tabellen er synlig, og kunden kan fylle den. Nøkkelkolonnen må være unik. Med «Stopp uten treff» av gir
+- **Hvorfor:** Tabellen er synlig, og kunden kan fylle den. Nøkkelkolonnen må være unik. En sakstype i nøkkelkolonnen er en
+  peker (`ref:caseType:<slug>`) i fila, og Neo skriver den om til miljøets egen id ved gjennomføring og promotering. Med «Stopp uten treff» av gir
   noden `funnet: nei`, og da må flyten forgrene selv.
 
 ---
@@ -764,7 +796,7 @@ opphav: skrevet
 ```yaml
 id: flyt-vent-og-sjekk
 klasse: valg
-gjelder: [Iterator, Iterator.modus, Iterator.antall, Vent, Vent.varighet, Vent.enhet, AvsluttLokke, RepeatIterator]
+gjelder: [Iterator, Iterator.modus, Iterator.antall, Wait, Wait.varighet, Wait.enhet, ExitLoop, RepeatIterator]
 opphav: skrevet
 ```
 
@@ -840,7 +872,7 @@ opphav: skrevet
 ```yaml
 id: flyt-tell-med-hendelse
 klasse: valg
-gjelder: [SkrivHendelse, SkrivHendelse.verdier, flowEventType, stream, stream.eventTypes]
+gjelder: [WriteEvent, WriteEvent.verdier, flowEventType, stream, stream.eventTypes]
 krever: [07-flyt.md#flyt-egen-hendelse, 07-flyt.md#strom-pause-er-tap, 13-innsikt.md#tall-krever-hendelse, 13-innsikt.md#en-strom-for-innsikt]
 opphav: skrevet
 ```
@@ -854,7 +886,7 @@ opphav: skrevet
 
 ```yaml
 # Eksempel, tilskudd: i vedtaksgrenen, etter at tilsagnsbrevet er sendt
-- node: SkrivHendelse
+- node: WriteEvent
   hendelsestype: <tilsagn.gitt>
   verdier:
     caseId: "{{utløser:trigger.case.id}}"
@@ -867,23 +899,26 @@ opphav: skrevet
 ```yaml
 id: flyt-egen-hendelse
 klasse: valg
-gjelder: [flowEventType, flowEventType.name, flowEventType.fields, flowEventType.fields.type, flowEventType.fields.required, flowEventType.fields.options, SkrivHendelse, SkrivHendelse.hendelsestype]
+gjelder: [flowEventType, flowEventType.name, flowEventType.fields, flowEventType.fields.type, flowEventType.fields.required, flowEventType.fields.options, flowEventType.caseHistoryField, WriteEvent, WriteEvent.hendelsestype]
 krever: [00-navn-pakking-og-versjoner.md#navn-hendelse-objekt-handling, 00-navn-pakking-og-versjoner.md#hendelsestypen-brytes-ikke]
 opphav: skrevet
 ```
 
-- **Gjør:** Gi typen navnet `objekt.handling` og feltene andre trenger: `caseId` når hendelsen gjelder en sak, beløp som
-  `number`, og det rapportene bryter ned på som `select` med samme nøkler som saksfeltet. Gjør et felt påkrevd bare når
+- **Gjør:** Gi typen navnet `objekt.handling` og feltene andre trenger: `caseId` når hendelsen gjelder en sak, og det samme
+  feltet som `caseHistoryField` når hendelsen skal vises i historikken på saken. Gjør beløp til
+  `number`, og det rapportene bryter ned på, til `select` med samme nøkler som saksfeltet. Gjør et felt påkrevd bare når
   hendelsen er meningsløs uten det. Skriv hendelsen der det skjer, i en gren som ikke kjøres to ganger.
 - **Ikke gjør:** Ikke bruk et navn fra Neos egen katalog. Ikke la en flyt skrive saksdata for at en annen flyt skal
   merke det. Ikke legg et beløp som tekst.
 - **Hvorfor:** Et påkrevd felt uten verdi stopper flyten, og ingenting skrives. Innsikt kobler hendelsen til saken bare
-  gjennom feltet `caseId`. «Skriv hendelse» har ett forsøk, og to kjøringer gir to hendelser.
+  gjennom feltet `caseId`. «Skriv hendelse» har ett forsøk, og to kjøringer gir to hendelser. I historikken viser Neo
+  etikettene og verdiene slik de var da hendelsen ble skrevet, og raden kan ikke endres.
 
 ```yaml
 flowEventType:
   name: tilsagn.gitt
   label: "Tilsagn gitt"
+  caseHistoryField: caseId
   fields:
     - { name: caseId, label: "Sak", type: text, required: true }
     - { name: belop, label: "Tilsagnsbeløp", type: number, required: true }
@@ -899,7 +934,7 @@ flowEventType:
 ```yaml
 id: flyt-hendelse-og-saksdata-fra-samme-verdier
 klasse: valg
-gjelder: [SkrivHendelse, SkrivHendelse.hendelsestype, flowEventType.fields, caseDataTemplate]
+gjelder: [WriteEvent, WriteEvent.hendelsestype, flowEventType.fields, caseDataTemplate]
 krever: [flyt-egen-hendelse, flyt-saksdata-adresse]
 opphav: praksis
 ```

@@ -32,7 +32,7 @@ disse flatene.
 ```yaml
 id: altinn-for-soknader
 klasse: valg
-gjelder: [form, AltinnHentSkjemadata, CreateCase]
+gjelder: [form, AltinnGetFormData, CreateCase]
 krever: [11-integrasjoner.md#altinn-kontrakten, 11-integrasjoner.md#altinn-inntak]
 opphav: praksis
 ```
@@ -155,7 +155,7 @@ opphav: forslag
 ```yaml
 id: innboks-for-det-ustrukturerte
 klasse: felle
-gjelder: [OpprettHenvendelse, OpprettHenvendelse.eksternId]
+gjelder: [CreateInboxItem, CreateInboxItem.eksternId]
 krever: [07-flyt.md#flyt-ekstern-id]
 opphav: skrevet
 ```
@@ -168,7 +168,7 @@ opphav: skrevet
   hendelsen rett til saken i en flyt.
 
 ```yaml
-OpprettHenvendelse:
+CreateInboxItem:
   kilde: Skjemaløsningen
   emne: "{{utløser:skjemanavn}}"
   eksternId: "{{utløser:innsendingId}}"
@@ -180,7 +180,7 @@ OpprettHenvendelse:
 ```yaml
 id: tildel-en-person
 klasse: valg
-gjelder: [TildelHenvendelse, TildelHenvendelse.assignedToId]
+gjelder: [AssignInboxItem, AssignInboxItem.assignedToId]
 opphav: skrevet
 ```
 
@@ -194,7 +194,7 @@ opphav: skrevet
 ```yaml
 id: legg-i-sak-er-overgangen
 klasse: felle
-gjelder: [AddInboxEmailToCase, LeggTilPart]
+gjelder: [AddInboxEmailToCase, AddParty]
 krever: [11-integrasjoner.md#arkiv-fra-katalogen, 05-felt-og-saksdata.md#parten-er-sakspart]
 opphav: skrevet
 ```
@@ -271,7 +271,7 @@ opphav: praksis
 ```yaml
 id: tagg-som-utloser
 klasse: felle
-gjelder: [SettTagg, SettTagg.taggIder]
+gjelder: [SetInboxTag, SetInboxTag.taggIder]
 krever: [07-flyt.md#flyt-ikke-start-seg-selv, 07-flyt.md#flyt-identitet-er-id]
 opphav: skrevet
 ```
@@ -287,7 +287,7 @@ opphav: skrevet
 ```yaml
 id: tagg-av-ikke-slett
 klasse: felle
-gjelder: [inboxTag, inboxTag.applicationMode, SettTagg]
+gjelder: [inboxTag, inboxTag.applicationMode, SetInboxTag]
 krever: [tagg-som-utloser]
 opphav: forslag
 ```

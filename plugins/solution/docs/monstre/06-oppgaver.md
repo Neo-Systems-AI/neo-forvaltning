@@ -199,7 +199,7 @@ opphav: praksis
 ```yaml
 id: oppgave-venter
 klasse: valg
-gjelder: [taskTemplateSet.tasks.instantiateOnCaseCreation, taskTemplateSet.tasks.dueOffsetDays, CreateTask, HentOppgaver, SetTaskStatus]
+gjelder: [taskTemplateSet.tasks.instantiateOnCaseCreation, taskTemplateSet.tasks.dueOffsetDays, CreateTask, GetTasks, SetTaskStatus]
 krever: [02-status.md#en-ventestatus, 07-flyt.md#flyt-ventestatus]
 opphav: praksis
 ```
@@ -292,7 +292,7 @@ opphav: skrevet
 ```yaml
 id: frist-ute-gir-oppgave
 klasse: valg
-gjelder: [Vent, HentOppgaver, CreateTask, taskTemplateSet.tasks.instantiateOnCaseCreation]
+gjelder: [Wait, GetTasks, CreateTask, taskTemplateSet.tasks.instantiateOnCaseCreation]
 krever: [oppgave-venter, 07-flyt.md#flyt-oppgaven-finnes, 07-flyt.md#flyt-handling-leser-objektet]
 opphav: praksis
 ```

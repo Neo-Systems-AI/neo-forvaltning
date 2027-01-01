@@ -264,7 +264,7 @@ opphav: praksis
 ```yaml
 id: kartlag-med-et-sporsmal
 klasse: valg
-gjelder: [caseType.geoLayers, caseType.geoLayers.sourceKey, caseType.geoLayers.collection, caseType.geoLayers.visible, GeoSokKartlag]
+gjelder: [caseType.geoLayers, caseType.geoLayers.sourceKey, caseType.geoLayers.collection, caseType.geoLayers.visible, GeoSearchMapLayer]
 krever: [11-integrasjoner.md#kartkilder-bare-det-som-brukes]
 opphav: praksis
 ```

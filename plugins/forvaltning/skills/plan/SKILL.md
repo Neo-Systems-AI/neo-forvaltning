@@ -75,6 +75,16 @@ sees i Neo etter gjennomføringen.
 En aktiv flyt som skriver i saker, står som avvist med `CASE_ACCESS_REQUIRED`: maskinklienten kan ikke skrive den mens
 den er aktiv. En person i Neo gjør den inaktiv, og planen lages på nytt.
 
+## Når Neo avviser en fil som var gyldig før
+
+Neo endrer formatet, og avvisningen sier hva som er galt:
+
+- **Et steg har byttet navn** («Den heter nå «…»»): bytt `type` på stegene i alle flytene samtidig.
+- **En id i en tabell** der det skal stå en sakstype: skriv pekeren `ref:caseType:<slug>`, eller ta fila fra et nytt
+  snapshot.
+- **Et felt formatet ikke har lenger:** hold fila mot skjemaet (`GET <url>/api/config/schema`), og mot det samme objektet
+  i et nytt snapshot.
+
 ## Regler
 
 - Planen endrer ingenting i Neo.

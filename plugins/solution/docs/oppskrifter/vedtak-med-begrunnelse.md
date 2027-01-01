@@ -42,7 +42,8 @@ journalføring og utsending → egen hendelse → neste oppgaver → «Venter p�
    «Venter på klagefrist» i kategorien `VENTER` etter den.
    Regler: `../monstre/05-felt-og-saksdata.md#nokkel-og-etikett`, `../monstre/05-felt-og-saksdata.md#utfall-som-felt`,
    `../monstre/02-status.md#en-vedtaksstatus`, `../monstre/02-status.md#venter-pa-klagefrist`,
-   `../monstre/02-status.md#kategori-med-vilje`, `../monstre/02-status.md#beskrivelse-sier-hva-som-er-sant`
+   `../monstre/02-status.md#kategori-med-vilje`, `../monstre/02-status.md#beskrivelse-sier-hva-som-er-sant`,
+   `../monstre/02-status.md#status-bare-av-flyter`
    Blir: `oppsett/case-types/`
 2. **Lag handlingsskjemaet** som spør om utfallet. Flyten får én vei per svar, og hver vei setter både status og utfall.
    Regler: `../monstre/10-skjema-og-innboks.md#neo-skjema-er-intern-inngang`, `../monstre/10-skjema-og-innboks.md#selvbetjent-bare-for-innganger`,
@@ -51,7 +52,8 @@ journalføring og utsending → egen hendelse → neste oppgaver → «Venter p�
    Blir: `oppsett/forms/`, med utfallet som RadioGroup
 3. **Velg veien for teksten**: deterministisk, agentisk eller begge (se «Når den passer»).
    Blir: `design/`
-4. **Lag vedtaksmalen**: én for alle utfall, konklusjonen først, begrunnelsen i tre deler og klageadgangen fast. Fakta
+4. **Lag vedtaksmalen**: én for alle utfall, konklusjonen først, begrunnelsen i tre deler og klageadgangen fast. Det
+   som bare gjelder ett utfall, står i «Vis når», så ingen sletter seksjoner for hånd. Fakta
    flettes. Der skjønn skal skrives, står veiledning som også er bestillingen til Neo.
    Regler: `../monstre/09-maler.md#mal-typen`, `../monstre/09-maler.md#mal-utfallsnoytral`,
    `../monstre/09-maler.md#mal-klageadgang`, `../monstre/16-skriving.md#konklusjonen-forst`, `../monstre/09-maler.md#mal-fakta-og-skjonn`,
@@ -71,15 +73,16 @@ journalføring og utsending → egen hendelse → neste oppgaver → «Venter p�
    `../monstre/15-dokumenter-under-arbeid.md#avsnitt-ikke-tabell-for-det-som-verifiseres`
    Blir: `oppsett/instructions/`
 6. **Bygg utsendingen som en handling på dokumentet.** Flyten krever at flettefeltene er løst og at dokumentet er
-   ferdig. Den fryser vedtaket til PDF, journalfører, sender i søknadens dialog, legger PDF-en på saken og kvitterer
-   søknaden.
+   ferdig. Den fryser vedtaket til PDF, journalfører, sender i søknadens dialog, setter dokumentet til «Sendt», legger
+   PDF-en på saken og kvitterer søknaden.
    Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,
    `../monstre/09-maler.md#mal-flettefeltene-lost`, `../monstre/07-flyt.md#flyt-stopp-med-melding`,
-   `../monstre/15-dokumenter-under-arbeid.md#send-bare-ferdig`, `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`,
+   `../monstre/15-dokumenter-under-arbeid.md#send-bare-ferdig`,
+   `../monstre/15-dokumenter-under-arbeid.md#sendt-settes-av-flyten`, `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`,
    `../monstre/11-integrasjoner.md#vedtaket-fra-dokumentet`, `../monstre/11-integrasjoner.md#tradens-regler`,
    `../monstre/11-integrasjoner.md#kvitter-ved-avslutning`
    Blir: `oppsett/workflows/`, og steg i Neo: aktiver flyten.
-7. **Skriv en egen hendelse for vedtaket**, med utfallet og beløpet.
+7. **Skriv en egen hendelse for vedtaket**, med utfallet og beløpet, og vis den i historikken på saken.
    Regler: `../monstre/07-flyt.md#flyt-egen-hendelse`, `../monstre/00-navn-pakking-og-versjoner.md#navn-hendelse-objekt-handling`,
    `../monstre/13-innsikt.md#tall-krever-hendelse`
    Blir: `oppsett/flow-event-types/`

@@ -35,7 +35,7 @@ Relasjoner, oppgaver og andre lister flettes med en listeblokk (`mal-ingen-liste
 ```yaml
 id: brevet-er-beviset
 klasse: valg
-gjelder: [documentTemplate, LagPdfFraSaksdokument, LagSaksdokumentFraBytes, SetDocumentFieldValue]
+gjelder: [documentTemplate, CreatePdfFromCaseDocument, CreateCaseDocumentFromFile, SetDocumentFieldValue]
 krever: [mal-fryses-ved-utsending, 05-felt-og-saksdata.md#plikten-er-ikke-saksdata, 03-veiviser.md#plikten-bekreftes-med-dokumentet, 11-integrasjoner.md#utgaende-journalfores-for-sending]
 opphav: forslag
 ```
@@ -54,7 +54,7 @@ opphav: forslag
 
 ```yaml
 # Flyten «Send foreløpig svar», etter at PDF-en er sendt
-LagSaksdokumentFraBytes: { filKilde: referanse, referanse: "{{pdf:referanse}}", filnavn: "Foreløpig svar.pdf" }
+CreateCaseDocumentFromFile: { filKilde: referanse, referanse: "{{pdf:referanse}}", filnavn: "Foreløpig svar.pdf" }
 SetDocumentFieldValue:   { documentKind: item, documentId: "{{lagre:id}}", customFields: { dokumenttype: forelopig_svar } }
 # Veiviseren: steget «Foreløpig svar» er ferdig når
 condition:
@@ -78,7 +78,9 @@ opphav: praksis
   utfallet fra utfallsfeltet.
 - **Ikke gjør:** Ikke lag én mal for innvilgelse og én for avslag. Ikke be saksbehandleren slette seksjoner for hånd. Ikke
   legg en «Vis når» inne i en annen, eller i en liste: betingelsen gjelder saken.
-- **Merk:** Er utfallsfeltet tomt, er blokken uavklart, og feltet meldes som manglende. Sett utfallet før vedtaket flettes.
+- **Merk:** Er et felt i betingelsen tomt, er blokken uavklart: feltet meldes som manglende, og PDF-en stopper. Sett utfallet
+  før vedtaket flettes. Gjelder en del bare noen av sakene med samme utfall (skyss, vilkår), trenger den et eget felt å
+  spørre om.
 - **Hvorfor:** En mal med konklusjonen ferdigskrevet krever at utfallet er bestemt før dokumentet finnes, og to maler må
   holdes i takt for alt de har felles. Utfallet er et valgfelt, og det flettes som etiketten.
 
@@ -89,6 +91,25 @@ Utfall: **{{case:utfall}}**
 
 [Vis når utfallet er «Innvilget»]
 ## Beløp og vilkår
+```
+
+Slik står blokken i fila. `where` er betingelsesspråket fra veiviseren, med felt på saken (`role: self`). Flere ledd samles
+med `type: group`, `join: and` eller `or`, og `conditions`. Id-en er unik i malen.
+
+```yaml
+- type: mergeWhenBlock
+  attrs:
+    id: <en unik id i malen>
+    where:
+      type: field
+      role: self
+      fieldId: ref:customField:case//utfall
+      operator: eq
+      value: innvilget
+  content:
+    - type: heading
+      attrs: { level: 2 }
+      content: [{ type: text, text: Beløp og vilkår }]
 ```
 
 Eksempel: utfallet kommer fra skjemaet i handlingen «Send vedtaket», og flyten setter både status og utfallsfeltet fra
@@ -161,7 +182,18 @@ opphav: praksis
   rollen `PARTY`. Har parten ikke adresse for utsending, la adressen stå som en markør.
 - **Ikke gjør:** Ikke flett mottakeren fra et tekstfelt på saken.
 - **Hvorfor:** Søkeren skal stå ett sted. Har saken flere parter med rollen, flettes alle verdiene med «, » imellom.
-  Skal det stå noe annet mellom dem, som « og », brukes listeblokken på én linje, der skilletegnet settes.
+  Skal det stå noe annet mellom dem, som « og », brukes listeblokken på én linje, der skilletegnet settes. Skal hver part ha
+  navnet og adressen sin samlet, brukes listeblokken som en seksjon.
+
+```yaml
+- type: mergeListInline
+  attrs:
+    id: <en unik id i malen>
+    source: { kind: contacts, role: REPRESENTATIVE }
+    form: line
+    fields: ["self:name"]
+    separator: " og "
+```
 
 ## mal-valg-gir-etikett Et valgfelt flettes som etiketten, ikke som nøkkelen
 
@@ -182,7 +214,7 @@ opphav: praksis
 ```yaml
 id: mal-flettefeltene-lost
 klasse: felle
-gjelder: [LagPdfFraSaksdokument.krevAlleFeltLost, documentTemplate.content]
+gjelder: [CreatePdfFromCaseDocument.krevAlleFeltLost, documentTemplate.content]
 krever: [07-flyt.md#flyt-forvaltningshandling]
 opphav: skrevet
 ```
@@ -298,7 +330,7 @@ opphav: forslag
 ```yaml
 id: mal-dokumentfelt
 klasse: valg
-gjelder: [SetDocumentFieldValue, FinnDokument]
+gjelder: [SetDocumentFieldValue, FindDocument]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser]
 opphav: skrevet
 ```
@@ -316,7 +348,7 @@ opphav: skrevet
 ```yaml
 id: mal-dokument-fra-flyt
 klasse: felle
-gjelder: [OpprettSaksdokument, OpprettSaksdokument.templateId, LagPdfFraSaksdokument]
+gjelder: [CreateCaseDocument, CreateCaseDocument.templateId, CreatePdfFromCaseDocument]
 krever: [mal-fryses-ved-utsending]
 opphav: skrevet
 ```
@@ -347,7 +379,7 @@ opphav: praksis
 ```yaml
 id: mal-fryses-ved-utsending
 klasse: felle
-gjelder: [LagPdfFraSaksdokument, LagPdfFraSaksdokument.versjon, CreateDocumentVersion]
+gjelder: [CreatePdfFromCaseDocument, CreatePdfFromCaseDocument.versjon, CreateDocumentVersion]
 krever: [07-flyt.md#flyt-forvaltningshandling]
 opphav: skrevet
 ```

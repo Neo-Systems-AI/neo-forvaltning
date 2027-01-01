@@ -137,7 +137,7 @@ Kilde: saksdataen «Vurdering mot tildelingskriteriene»._
 ```yaml
 id: regelen-skrives-ut
 klasse: felle
-gjelder: [documentTemplate.content, SlaOppITabell]
+gjelder: [documentTemplate.content, LookupInTable]
 krever: [01-sakstype.md#variant-som-felt, 09-maler.md#mal-valg-gir-etikett, 07-flyt.md#flyt-tabell-for-oppslag]
 opphav: forslag
 ```

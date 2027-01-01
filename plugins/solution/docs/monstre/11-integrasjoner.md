@@ -45,7 +45,7 @@ Substatusen i Altinn kommer i tillegg til en forsendelse, aldri i stedet for den
 ```yaml
 id: altinn-kontrakten
 klasse: felle
-gjelder: [stream, AltinnHentSkjemadata, AltinnHentSkjemadata.appId, AltinnHentSkjemadata.dataType]
+gjelder: [stream, AltinnGetFormData, AltinnGetFormData.appId, AltinnGetFormData.dataType]
 opphav: forslag
 ```
 
@@ -80,12 +80,12 @@ opphav: praksis
 ```yaml
 id: altinn-inntak
 klasse: valg
-gjelder: [AltinnHentSkjemadata, SlaOppITabell, SlaOppITabell.stoppUtenTreff, CreateCase, LeggTilPart, CreateCaseData, AltinnSettSubstatus]
+gjelder: [AltinnGetFormData, LookupInTable, LookupInTable.stoppUtenTreff, CreateCase, AddParty, CreateCaseData, AltinnSetSubstatus]
 krever: [07-flyt.md#flyt-tabell-for-oppslag, 05-felt-og-saksdata.md#nokkel-og-etikett, 05-felt-og-saksdata.md#parten-er-sakspart, 05-felt-og-saksdata.md#fakta-og-vurdering-hver-sin-mal]
 opphav: praksis
 ```
 
-- **Gjør:** Bygg inntaket slik: «Hendelse mottatt» → «Hent skjemadata» → «Slå opp i tabell» for hvert valg appen sender
+- **Gjør:** Bygg inntaket slik: «Hendelse mottatt» → «Hent skjemadata» → «Oversett en verdi» for hvert valg appen sender
   som maskinverdi → «Opprett sak» → søkeren som part → saksdataen med søknaden → substatus «Mottatt». La en ukjent
   maskinverdi stoppe inntaket.
 - **Ikke gjør:** Ikke skriv maskinverdien («Driftstilskudd») rett i et valgfelt. Ikke legg en «ellers»-vei som gjør en
@@ -95,7 +95,7 @@ opphav: praksis
   settes fra søknaden av flyten, så ingenting tastes inn to ganger.
 
 ```yaml
-SlaOppITabell:
+LookupInTable:
   nokkel: "{{inntak-skjema:skjema.ordning}}"
   stoppUtenTreff: true
   tabell:
@@ -105,8 +105,9 @@ SlaOppITabell:
 
 Eksempel: hele inntaket av en søknad om tilskudd, i rekkefølge.
 
-1. «Hendelse mottatt» på strømmen, filtrert på søknadsappen (`en-app-per-innsending`).
-2. «Hent skjemadata», og «Slå opp i tabell» for ordningen.
+1. «Hendelse mottatt» på strømmen, filtrert på søknadsappen (`en-app-per-innsending`), med instansen i «Én kjøring om
+   gangen for» (`07-flyt.md#flyt-en-kjoring-om-gangen`).
+2. «Hent skjemadata», og «Oversett en verdi» for ordningen.
 3. «Opprett sak» med en tittel uten personnavn (`offentlig-tittel-uten-navn`).
 4. Finn eller opprett søkeren, legg den til som part, og slå opp virksomheten i Enhetsregisteret
    (`registre-skriver-pa-kontakten`).
@@ -120,7 +121,7 @@ Eksempel: hele inntaket av en søknad om tilskudd, i rekkefølge.
 ```yaml
 id: korrelasjon-paa-instans
 klasse: felle
-gjelder: [customFieldDefinition, FinnSak, FinnSak.feltNavn]
+gjelder: [customFieldDefinition, FindCase, FindCase.feltNavn]
 krever: [05-felt-og-saksdata.md#et-felt-har-en-leser]
 opphav: praksis
 ```
@@ -143,7 +144,7 @@ customFields:
 ```yaml
 id: kvitter-ved-avslutning
 klasse: felle
-gjelder: [AltinnKvitterMottatt]
+gjelder: [AltinnConfirmReceived]
 krever: [07-flyt.md#flyt-forvaltningshandling]
 opphav: skrevet
 ```
@@ -159,7 +160,7 @@ opphav: skrevet
 ```yaml
 id: ettersending-som-skjema
 klasse: valg
-gjelder: [AltinnOpprettForhandsutfylt, AltinnOpprettForhandsutfylt.frist, AltinnOpprettForhandsutfylt.mottakerType, AltinnSendMelding, CreateTask]
+gjelder: [AltinnCreatePrefilled, AltinnCreatePrefilled.frist, AltinnCreatePrefilled.mottakerType, AltinnSendMessage, CreateTask]
 krever: [02-status.md#en-ventestatus, 06-oppgaver.md#oppgave-venter, 07-flyt.md#flyt-oppgaven-finnes]
 opphav: skrevet
 ```
@@ -174,7 +175,7 @@ opphav: skrevet
   dato blir slutten av dagen i norsk tid.
 
 ```yaml
-AltinnOpprettForhandsutfylt:
+AltinnCreatePrefilled:
   appId: <org>/rapport
   dataType: model
   mottakerType: partyId
@@ -189,7 +190,7 @@ AltinnOpprettForhandsutfylt:
 ```yaml
 id: dialogen-er-soknadens
 klasse: valg
-gjelder: [AltinnSendMelding, AltinnSendMelding.eksterneReferanser, AltinnHentInnsending]
+gjelder: [AltinnSendMessage, AltinnSendMessage.eksterneReferanser, AltinnGetSubmission]
 opphav: skrevet
 ```
 
@@ -206,7 +207,7 @@ opphav: skrevet
 ```yaml
 id: tradens-regler
 klasse: felle
-gjelder: [AltinnSendMelding.mottakere, AltinnSendMelding.svarlenker, AltinnSendMelding.krevLesebekreftelse, AltinnSendMelding.avsendernavn]
+gjelder: [AltinnSendMessage.mottakere, AltinnSendMessage.svarlenker, AltinnSendMessage.krevLesebekreftelse, AltinnSendMessage.avsendernavn]
 krever: [dialogen-er-soknadens]
 opphav: skrevet
 ```
@@ -219,7 +220,7 @@ opphav: skrevet
   personnavn i tråden; uten navn er avsenderen tjenesteeieren.
 
 ```yaml
-AltinnSendMelding:
+AltinnSendMessage:
   avsendernavn: ""
   mottakere:
     - mottaker: "urn:altinn:organization:identifier-no:{{hent-soknad:instans.instanceOwner.organisationNumber}}"
@@ -233,7 +234,7 @@ AltinnSendMelding:
 ```yaml
 id: melding-taushet-og-reservasjon
 klasse: valg
-gjelder: [AltinnSendMelding.erTaushetsbelagt, AltinnSendMelding.ignorerReservasjon, AltinnSendMelding.tillatVideresending, AltinnSendMelding.sprak]
+gjelder: [AltinnSendMessage.erTaushetsbelagt, AltinnSendMessage.ignorerReservasjon, AltinnSendMessage.tillatVideresending, AltinnSendMessage.sprak]
 opphav: forslag
 ```
 
@@ -249,7 +250,7 @@ opphav: forslag
 ```yaml
 id: vedtaket-fra-dokumentet
 klasse: felle
-gjelder: [ObjectAction, LagPdfFraSaksdokument, AltinnSendMelding, AltinnSendMelding.vedlegg, AltinnSettSubstatus]
+gjelder: [ObjectAction, CreatePdfFromCaseDocument, AltinnSendMessage, AltinnSendMessage.vedlegg, AltinnSetSubstatus]
 krever: [07-flyt.md#flyt-handling-pa-objektet, 09-maler.md#mal-fryses-ved-utsending, 09-maler.md#brevet-er-beviset]
 opphav: praksis
 ```
@@ -276,7 +277,7 @@ Eksempel: handlingen «Send vedtaket» på dokumentet, i rekkefølge.
 ```yaml
 id: melding-utenfor-traden
 klasse: valg
-gjelder: [AltinnSendMelding, AltinnSendMelding.frist, AltinnSendMelding.krevLesebekreftelse]
+gjelder: [AltinnSendMessage, AltinnSendMessage.frist, AltinnSendMessage.krevLesebekreftelse]
 krever: [tradens-regler]
 opphav: forslag
 ```
@@ -310,7 +311,7 @@ opphav: skrevet
 ```yaml
 id: arkiv-fra-katalogen
 klasse: valg
-gjelder: [solution, stream, SlaOppITabell]
+gjelder: [solution, stream, LookupInTable]
 krever: [00-navn-pakking-og-versjoner.md#endringer-i-neo-tas-inn, 05-felt-og-saksdata.md#losningens-data-i-saksdata, 09-maler.md#mal-dokumentfelt]
 opphav: skrevet
 ```
@@ -319,30 +320,50 @@ opphav: skrevet
   bruk katalogløsningen «Documaster» i sandkassen. Gjør resten i kopien, i Neo eller i filene, og ta det inn i
   repoet: velg
   integrasjonen i nodene, filtrer strømmen «Saker til
-  arkivet» på sakstypene som skal arkiveres, fyll tabellen for arkivverdier (én rad per sakstype: arkivdel, klasse,
-  administrativ enhet, skjerming), valgene i dokumentfeltet «Dokumenttype» og tabellen over dokumenttyper som arkiveres
-  (journalposttype U, N eller X).
+  arkivet» på sakstypene som skal arkiveres, fyll tabellen for arkivverdier (én rad per sakstype: arkivdel,
+  klassifikasjonssystem, klasse, administrativ enhet, skjerming og det offentlige navnet, eller «nei» under `arkiveres`),
+  valgene i dokumentfeltet «Dokumenttype» og tabellen over dokumenttyper som arkiveres
+  (journalposttype U, N, X eller S). Er arkivverdiene ulike i sandkassen og produksjonen, legg dem i miljøverdier og bruk dem
+  i cellene. En miljøverdi for arkivdel, klassifikasjonssystem, klasse eller administrativ enhet velges fra lista i
+  Documaster i hvert miljø. Velg kilden når verdien lages; den kan ikke endres etterpå.
 - **Ikke gjør:** Ikke bygg egne flyter for saksmappen, dokumentene og henvendelsene. Ikke legg arkivverdiene i en
-  instruks. Ikke regn med at tabellen for arkivverdier virker i et annet miljø. Raden har sakstypens id i Neo, og Neo
-  skriver den ikke om ved eksport, gjennomføring eller promotering. Id-en er en annen i produksjonen og i en ny sandkasse,
-  og uten en rad for den stopper flyten. Legg inn en rad med id-en fra det miljøet, som et eget steg på kravet om arkiv. La
-  radene for begge miljøene stå i tabellen i sandkassen, ellers tar neste promotering bort raden i produksjonen.
+  instruks. Ikke skriv sakstypens id i Neo inn i tabellen i fila: sakstypen er en peker (`ref:caseType:<slug>`), og en fil
+  med id-en avvises. Ikke legg sandkassens arkivverdier rett i cellene når produksjonen har andre.
 - **Hvorfor:** Katalogløsningen oppretter saksmappen, journalfører dokumentene og henvendelsene som legges i saken, og avslutter
-  saksmappen. En dokumenttype som ikke står i tabellen, arkiveres ikke. En instruks leses av agenten, ikke av flyten.
+  saksmappen. En dokumenttype som ikke står i tabellen, arkiveres ikke. Mangler en sakstype rad eller verdi, kan ikke
+  flyten aktiveres. Sakstypene i tabellen følger med til produksjonen; id-ene i Documaster er ulike per miljø. En instruks leses av agenten, ikke av flyten.
   Documaster er det eneste arkivet med en ferdig løsning.
+
+## journalposten-har-en-part En journalpost har minst én korrespondansepart og datoene sine
+
+```yaml
+id: journalposten-har-en-part
+klasse: felle
+gjelder: [DocumasterCreateJournalEntry.korrespondanseparter, DocumasterCreateJournalEntry.mottattDato, DocumasterCreateJournalEntry.sendtDato, DocumasterAddCorrespondenceParty]
+opphav: skrevet
+```
+
+- **Gjør:** Legg parten på når journalposten opprettes, med organisasjonsnummer eller fødselsnummer når saken har det. Sett
+  `mottattDato` på det som kommer inn, og `sendtDato` på det som er sendt. Er mottakeren først kjent når dokumentet sendes,
+  eller kommer det flere parter til, legg dem på med «Legg part på journalpost i Documaster».
+- **Ikke gjør:** Ikke opprett en inngående (I), utgående (U) eller intern journalpost (N), eller et saksfremlegg (S), uten
+  part. Ikke legg saksbehandleren på uten administrativ enhet, eller omvendt, i «Opprett saksmappe»: de fylles ut sammen.
+- **Hvorfor:** Arkivet avviser I, U, N og S uten part, og flyten stopper. Bare X kan stå uten. Finnes parten alt på
+  journalposten, gir steget den tilbake i stedet for å legge den på to ganger.
 
 ## altinn-journalfores-i-inntaket En Altinn-innsending journalføres av flyten som tar den imot
 
 ```yaml
 id: altinn-journalfores-i-inntaket
 klasse: felle
-gjelder: [AltinnHentArkivbytes, DocumasterOpprettJournalpost, DocumasterOpprettJournalpost.journalposttype, DocumasterOpprettDokument]
+gjelder: [AltinnGetArchiveFiles, DocumasterCreateJournalEntry, DocumasterCreateJournalEntry.journalposttype, DocumasterCreateDocument]
 krever: [05-felt-og-saksdata.md#losningens-data-i-saksdata, altinn-inntak]
 opphav: praksis
 ```
 
 - **Gjør:** Journalfør søknaden, ettersendingen, klagen og rapporten i flyten som tar dem imot: inngående journalpost (I),
-  innsendingens PDF som hoveddokument, hvert vedlegg som eget dokument, og søkeren som ekstern avsender (EA). Hent filene
+  innsendingens PDF som hoveddokument, hvert vedlegg som eget dokument, og søkeren som ekstern avsender (EA)
+  (`journalposten-har-en-part`). Hent filene
   med «Hent arkivbytes».
 - **Ikke gjør:** Ikke regn med at katalogløsningen journalfører Altinn-innsendinger.
 - **Hvorfor:** Katalogløsningen journalfører det som legges i saken fra innboksen, og en Altinn-innsending går ikke dit.
@@ -354,23 +375,25 @@ opphav: praksis
 ```yaml
 id: en-som-oppretter-saksmappen
 klasse: felle
-gjelder: [DocumasterOpprettSaksmappe, DocumasterFinnEksternId, stream]
+gjelder: [DocumasterCreateCaseFolder, DocumasterFindExternalId, stream]
 krever: [neos-id-i-arkivet]
 opphav: forslag
 ```
 
 - **Gjør:** Bestem hvilken flyt som oppretter saksmappen for en sakstype: katalogflyten på «Sak opprettet», eller
   inntaket. Flyter som journalfører etterpå, leser saksmappen fra «Arkiv» og slår den opp i arkivet når den mangler.
+  Kan to kjøringer opprette den samtidig, sett sakens id i «Én kjøring om gangen for» på startsteget
+  (`07-flyt.md#flyt-en-kjoring-om-gangen`).
 - **Ikke gjør:** Ikke la både katalogflyten og inntaket opprette saksmappen for samme sak.
-- **Hvorfor:** Neo holder ingen lås mellom oppslaget og opprettelsen. Starter to kjøringer samtidig, kan begge opprette en
-  saksmappe, og neste kjøring stopper på to treff. Rekkefølgen er ikke målt.
+- **Hvorfor:** Starter to kjøringer samtidig uten den innstillingen, kan begge slå opp før den andre har opprettet, og
+  neste kjøring stopper på to treff.
 
 ## neos-id-i-arkivet Hvert objekt i arkivet bærer Neos id, og flyten slår opp på den før den oppretter
 
 ```yaml
 id: neos-id-i-arkivet
 klasse: felle
-gjelder: [DocumasterOpprettSaksmappe.eksternID, DocumasterOpprettJournalpost.eksternID, DocumasterOpprettDokument.eksternID, DocumasterFinnEksternId]
+gjelder: [DocumasterCreateCaseFolder.eksternID, DocumasterCreateJournalEntry.eksternID, DocumasterCreateDocument.eksternID, DocumasterFindExternalId]
 krever: [07-flyt.md#flyt-ekstern-id]
 opphav: skrevet
 ```
@@ -387,7 +410,7 @@ opphav: skrevet
 ```yaml
 id: utgaende-journalfores-for-sending
 klasse: valg
-gjelder: [DocumasterOpprettJournalpost, DocumasterAvskrivJournalpost, LagPdfFraTekst]
+gjelder: [DocumasterCreateJournalEntry, DocumasterSignOffJournalEntry, CreatePdfFromText]
 krever: [07-flyt.md#flyt-forvaltningshandling, 09-maler.md#brevet-er-beviset]
 opphav: praksis
 ```
@@ -405,7 +428,7 @@ opphav: praksis
 ```yaml
 id: avslutning-s-og-a
 klasse: felle
-gjelder: [DocumasterOpprettSaksmappe.saksstatus, DocumasterOppdaterEntitet, DocumasterFinnJournalposterIMappe]
+gjelder: [DocumasterCreateCaseFolder.saksstatus, DocumasterUpdateEntity, DocumasterFindJournalEntriesInFolder]
 krever: [02-status.md#kategori-med-vilje]
 opphav: skrevet
 ```
@@ -420,7 +443,7 @@ opphav: skrevet
 ```yaml
 id: offentlig-journal-fra-arkivet
 klasse: valg
-gjelder: [DocumasterOpprettSaksmappe.skjerming, DocumasterOpprettJournalpost.skjerming, DocumasterOpprettJournalpost.offentligTittel]
+gjelder: [DocumasterCreateCaseFolder.skjerming, DocumasterCreateJournalEntry.skjerming, DocumasterCreateJournalEntry.offentligTittel]
 krever: [arkiv-fra-katalogen]
 opphav: forslag
 ```
@@ -438,7 +461,7 @@ opphav: forslag
 ```yaml
 id: offentlig-tittel-uten-navn
 klasse: felle
-gjelder: [DocumasterOpprettSaksmappe.offentligTittel, DocumasterOpprettSaksmappe.tittel, CreateCase.title]
+gjelder: [DocumasterCreateCaseFolder.offentligTittel, DocumasterCreateCaseFolder.tittel, CreateCase.title]
 krever: [offentlig-journal-fra-arkivet]
 opphav: praksis
 ```
@@ -451,7 +474,7 @@ opphav: praksis
   så et navn i sakstittelen havner i tittelen arkivet publiserer. Sakstittelen settes i inntaket, så regelen må med der.
 
 ```yaml
-DocumasterOpprettSaksmappe:
+DocumasterCreateCaseFolder:
   tittel: "{{hent-sak:tittel}}"            # «Søknad om tilskudd: Kari Nordmann»
   offentligTittel: "Søknad om tilskudd"
   skjerming: "<kode for skjermingshjemmelen>"
@@ -464,7 +487,7 @@ DocumasterOpprettSaksmappe:
 ```yaml
 id: registre-skriver-pa-kontakten
 klasse: felle
-gjelder: [OpprettKontakt, OpprettKontakt.hvisFinnes, LeggTilPart, OppslagEnhetsregisteret, OppdaterKontakt]
+gjelder: [CreateContact, CreateContact.hvisFinnes, AddParty, EnhetsregisteretLookup, UpdateContact]
 krever: [05-felt-og-saksdata.md#parten-er-sakspart]
 opphav: skrevet
 ```
@@ -478,7 +501,7 @@ opphav: skrevet
   underenheter.
 
 ```yaml
-OppslagEnhetsregisteret:
+EnhetsregisteretLookup:
   orgnummer: "{{inntak-skjema:skjema.soker.orgnr}}"
 # Betingelse etterpå: {{oppslag:enhet.konkurs}} er sann → Stopp med en melding til saksbehandleren
 ```
@@ -488,7 +511,7 @@ OppslagEnhetsregisteret:
 ```yaml
 id: registre-fra-katalogen
 klasse: valg
-gjelder: [solution, OppslagEnhetsregisteret, OppslagKrr, OppslagFolkeregister]
+gjelder: [solution, EnhetsregisteretLookup, KrrLookup, FolkeregisterLookup]
 krever: [00-navn-pakking-og-versjoner.md#endringer-i-neo-tas-inn]
 opphav: skrevet
 ```
@@ -508,7 +531,7 @@ opphav: skrevet
 ```yaml
 id: en-klient-mange-integrasjoner
 klasse: felle
-gjelder: [workflow, workflow.integrationId, AltinnSendMelding, DocumasterOpprettSaksmappe, OppslagFolkeregister]
+gjelder: [workflow, workflow.integrationId, AltinnSendMessage, DocumasterCreateCaseFolder, FolkeregisterLookup]
 opphav: skrevet
 ```
 
@@ -575,7 +598,7 @@ opphav: skrevet
 ```yaml
 id: kartkilder-bare-det-som-brukes
 klasse: valg
-gjelder: [caseType.geoLayers, GeoSokKartlag, GeoSokKartlag.sourceId]
+gjelder: [caseType.geoLayers, GeoSearchMapLayer, GeoSearchMapLayer.sourceId]
 krever: [01-sakstype.md#kartlag-med-et-sporsmal, 07-flyt.md#flyt-kartoppslag-i-saksdata]
 opphav: forslag
 ```

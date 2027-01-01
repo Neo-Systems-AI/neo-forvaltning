@@ -44,8 +44,9 @@ saken.
    Blir: `oppsett/custom-fields/`
 5. **Bygg inntaksflyten**: hendelse, skjemadata, oppslag fra maskinverdi til nøkkel, sak, part, saksdata, instans,
    substatus. En ukjent verdi eller et flertreff stopper synlig. Sakstittelen har ikke personnavn når saken arkiveres
-   uten skjerming.
-   Regler: `../monstre/11-integrasjoner.md#altinn-inntak`, `../monstre/07-flyt.md#flyt-tabell-for-oppslag`,
+   uten skjerming. Startsteget har instansen i «Én kjøring om gangen for», og flyten slår opp instansen før den
+   oppretter saken, så samme innsending ikke blir to saker.
+   Regler: `../monstre/11-integrasjoner.md#altinn-inntak`, `../monstre/07-flyt.md#flyt-en-kjoring-om-gangen`, `../monstre/07-flyt.md#flyt-tabell-for-oppslag`,
    `../monstre/07-flyt.md#flyt-hendelsen-gir-id`, `../monstre/07-flyt.md#flyt-en-node-en-effekt`,
    `../monstre/07-flyt.md#flyt-stopp-med-melding`, `../monstre/00-navn-pakking-og-versjoner.md#navn-sakstype-forst`,
    `../monstre/11-integrasjoner.md#offentlig-tittel-uten-navn`

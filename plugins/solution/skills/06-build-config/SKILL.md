@@ -87,6 +87,9 @@ i roten av repoet, og `blir` på hvert krav.
   skrevet (`ref:integration:<app>/<navn>` i `integrationId` på noden, `ref:mailbox:<leverandør>/<adresse>` i
   `sender.integrationId`). Finnes ikke den løsningen trenger, er det noe kunden må sette opp i Neo, og det står som et
   gap.
+- **Det som er ulikt i sandkassen og produksjonen,** som en arkivdel, en adresse eller en kode, er en miljøverdi.
+  Flyten bruker den ved navn (`{{miljo:<navn>}}`), også i en celle i en tabell. Verdien står ikke i fila: den settes i
+  hvert miljø, og er et steg på kravet.
 - **Ferdig konfigurert:** hver innstilling er Neos standard eller satt med en grunn.
 - **Navn og tekst** er norsk bokmål og klarspråk, etter skrivereglene i `felles/design/` og mønstrene for navn og
   skriving.
