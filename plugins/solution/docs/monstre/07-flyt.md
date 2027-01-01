@@ -139,13 +139,15 @@ opphav: praksis
 sjekkes: maskinelt
 ```
 
-- **Gjør:** Les gapene før du aktiverer, og løs dem i noden de peker på. Aktiver flyter som skriver i saken med en
-  innlogging som har rett til å endre saker; i sandkassen gjør agenten det med brukerens innlogging.
-- **Ikke gjør:** Ikke aktiver en flyt med åpne gap for å se hva som skjer.
+- **Gjør:** Les gapene før du aktiverer, og løs dem i noden de peker på. Velg en ansvarlig for flyten: en jobbrolle,
+  eller en person, som får beskjed når en kjøring feiler. Aktiver flyter som skriver i saken, sender e-post eller kaller
+  en fri adresse, med en innlogging i Neo, ikke med token; i sandkassen gjør agenten det med brukerens innlogging.
+- **Ikke gjør:** Ikke aktiver en flyt med åpne gap for å se hva som skjer. Ikke regn med at den ansvarlige følger med
+  fila; den velges i Neo.
 - **Hvorfor:** En flyt som er deployet, lander som utkast. En peker deploy ikke kan skrive om (et medlem i «Tildel sak»,
   avsenderpostboksen, en status, en sakstype eller en hendelsestype mottakeren ikke har), står igjen som et gap som
-  blokkerer aktiveringen. En flyt som starter av en hendelse, en webhook eller et skjema, har ingen bak seg: hjemmelen
-  til å skrive i saken er den som aktiverte den.
+  blokkerer aktiveringen. Uten en ansvarlig stopper den også. Flyten kjører som organisasjonens automasjon, ikke som den
+  som aktiverte den, så den stopper ikke når personen slutter.
 
 ## flyt-flomvern Endre grensen for flomvernet bare når du vet at volumet er ventet
 

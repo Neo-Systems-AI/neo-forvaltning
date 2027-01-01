@@ -100,17 +100,18 @@ opphav: skrevet
 
 ```yaml
 caseType: { name: Søknad om tilskudd, slug: soknad-om-tilskudd, sequential: true }
-variantFieldName: tsk_ordning
+variantField: { name: tsk_ordning }
 customFields:
   - name: tsk_ordning
     label: Ordning
+    entityType: case
     type: select
     options:
       - { key: kultur, label: Kulturtilskudd }
       - { key: idrett, label: Idrettstilskudd }
-taskTemplates:
-  - title: Kontroller budsjettet mot egenandelen
-    variantValues: [idrett]        # nøklene, ikke etikettene
+taskTemplateRules:
+  - conditionValues: [idrett]      # nøklene, ikke etikettene
+    taskTemplate: { title: Kontroller budsjettet mot egenandelen, taskTemplateSet: <oppgavemal-settet> }
 ```
 
 ## variant-styrer-bare-oppgaver Variantfeltet styrer bare hvilke oppgaver saken får

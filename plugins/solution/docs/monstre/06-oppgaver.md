@@ -151,7 +151,7 @@ opphav: praksis
 # Sakstypen har variantfeltet «Tilskuddstype» med valgene
 #   { key: drift, label: "Driftstilskudd" } og { key: prosjekt, label: "Prosjekttilskudd" }
 taskTemplateRules:
-  - taskTemplate: { title: "Kontroller prosjektplanen og milepælene" }
+  - taskTemplate: { title: "Kontroller prosjektplanen og milepælene", taskTemplateSet: <settet> }
     conditionValues: [prosjekt]      # nøkkelen, ikke «Prosjekttilskudd»
 ```
 

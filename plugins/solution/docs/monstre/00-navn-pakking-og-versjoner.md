@@ -230,9 +230,10 @@ krever: [07-flyt.md#flyt-aktivering]
 opphav: skrevet
 ```
 
-- **Gjør:** Etter gjennomføringen, «Ta i bruk» eller promoteringen av noe nytt: les gapene og aktiver flytene.
+- **Gjør:** Etter gjennomføringen, «Ta i bruk» eller promoteringen av noe nytt: les gapene, velg en ansvarlig for hver
+  flyt og aktiver flytene.
 - **Ikke gjør:** Ikke meld at oppsettet er på plass før flytene er aktive.
-- **Hvorfor:** Nye flyter lander som utkast, og hjemmelen til å skrive i sakene følger ikke med. En oppdatert flyt
+- **Hvorfor:** Nye flyter lander som utkast, og den ansvarlige følger ikke med fila. En oppdatert flyt
   beholder statusen sin.
 
 Eksempel: slik kommer et oppsett i drift hos en kunde.

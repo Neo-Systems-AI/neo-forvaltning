@@ -45,7 +45,7 @@ behandlingsregel → saksdatainstruks → vurderingsmal i saksdata → summen so
    `../monstre/08-instrukser.md#instruks-saksdata-form`, `../monstre/08-instrukser.md#instruks-staa-alene`,
    `../monstre/08-instrukser.md#instruks-uavklart-er-svar`, `../monstre/08-instrukser.md#instruks-kriterier-per-sak`,
    `../monstre/08-instrukser.md#instruks-publiser-saksdatainstruksen`
-   Blir: `oppsett/case-run-instructions/`, og steg i Neo: publiser saksdatainstruksen.
+   Blir: `oppsett/case-run-instructions/`, med `isPublished: true` når den er prøvd.
 5. **Lag vurderingsoppgaven** i steget der vurderingen gjøres. Krever loven en skriftlig vurdering per punkt, får hvert
    vilkår en deloppgave. Oppgaven sier hvor knappen er.
    Regler: `../monstre/06-oppgaver.md#oppgave-steg`, `../monstre/06-oppgaver.md#oppgave-hva-og-hvor`,
