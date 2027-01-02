@@ -245,8 +245,8 @@ opphav: skrevet
 - **Gjør:** Start med Hent-noden for objekttypen: «Hent sak», «Hent oppgave», «Hent dokument» (`document` eller `item`),
   «Hent kontakt».
 - **Ikke gjør:** Ikke forvent feltene, statusen eller navnet i utløseren.
-- **Hvorfor:** Utløseren bærer `trigger.<objekt>.id` og `trigger.case.id`, ikke mer. Da leses et felt ett sted og på
-  samme måte, uansett hvordan flyten startet.
+- **Hvorfor:** Utløseren til en handling bærer `trigger.<objekt>.id` og `trigger.case.id`, ikke mer. Da leses et felt
+  ett sted og på samme måte, uansett hvordan flyten startet.
 
 ## flyt-valg-med-skjema Når mennesket må velge, spør handlingen med et skjema og flyten har én vei per svar
 
@@ -342,7 +342,8 @@ gjelder: [EventReceived, GetCase, GetDocument, FetchInboxItem]
 opphav: skrevet
 ```
 
-- **Gjør:** Bruk id-en og de få feltene hendelsen har. Les resten med en Hent-node.
+- **Gjør:** Bruk id-en og de få feltene hendelsen har. Les resten med en Hent-node. Trenger flyten tidspunktet noe
+  skjedde, bruk `event.occurredAt`: det er hendelsens eget, og likt når kjøringen prøves igjen.
 - **Ikke gjør:** Ikke be om at hendelsen skal bære flere felt.
 - **Hvorfor:** Neos hendelser bærer id-er for ruting og filtrering, ikke raden. En kopi av raden i hendelsen ville glidd
   fra objektet.

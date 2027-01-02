@@ -43,15 +43,16 @@ saken → saksmappen og journalpostene i arkivet → offentlig journal fra arkiv
    Regler: `../monstre/11-integrasjoner.md#en-som-oppretter-saksmappen`, `../monstre/07-flyt.md#flyt-ekstern-id`,
    `../monstre/11-integrasjoner.md#neos-id-i-arkivet`
    Blir: `oppsett/workflows/`
-5. **Journalfør det som kommer inn**: Altinn-innsendinger i inntaket, henvendelser når de legges i sak.
+5. **Journalfør det som kommer inn**: Altinn-innsendinger i inntaket, henvendelser når de legges i sak, og filer
+   saksbehandleren laster opp, med handlingen «Send til arkivet».
    Regler: `../monstre/11-integrasjoner.md#altinn-journalfores-i-inntaket`, `../monstre/10-skjema-og-innboks.md#legg-i-sak-er-overgangen`,
    `../monstre/11-integrasjoner.md#journalposten-har-en-part`
    Blir: `oppsett/workflows/`
-6. **Journalfør det som går ut før det sendes**, med samme PDF som sendes, og avskriv de inngående journalpostene mot
-   vedtaket.
-   Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,
-   `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`, `../monstre/11-integrasjoner.md#journalposten-har-en-part`
-   Blir: `oppsett/workflows/`
+6. **Meld det som går ut, rett etter at det er sendt**, så journalposten får mottakeren, PDF-en og datoen, og avskriv de
+   inngående journalpostene mot vedtaket. Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`,
+   `../monstre/09-maler.md#mal-fryses-ved-utsending`,
+   `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`,
+   `../monstre/11-integrasjoner.md#journalposten-har-en-part` Blir: `oppsett/workflows/`
 7. **Skjerm og gi en offentlig tittel uten personnavn** når saken gjelder en person.
    Regler: `../monstre/11-integrasjoner.md#offentlig-tittel-uten-navn`, `../monstre/18-org-niva.md#skjermingshjemlene-er-faste`,
    `../monstre/08-instrukser.md#instruks-kilde-per-punkt`

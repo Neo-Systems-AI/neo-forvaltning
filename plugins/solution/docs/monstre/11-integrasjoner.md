@@ -34,7 +34,8 @@ Substatusen i Altinn kommer i tillegg til en forsendelse, aldri i stedet for den
 | Saksmappen | Én flyt per sakstype: flyten fra katalogløsningen «Documaster» eller inntaket | `en-som-oppretter-saksmappen` |
 | En Altinn-innsending (søknad, ettersending, klage, rapport) | Inntaksflyten, som inngående journalpost (I) | `altinn-journalfores-i-inntaket` |
 | En henvendelse lagt i sak fra innboksen | Flyten fra katalogløsningen «Documaster» | `arkiv-fra-katalogen` |
-| Et brev eller en melding med saksbehandlerens innhold | Flyten som sender, som utgående journalpost (U), før sendingen | `utgaende-journalfores-for-sending` |
+| Et brev eller en melding med saksbehandlerens innhold | Katalogløsningen «Documaster»: journalposten (U) når dokumentet lages, og mottakeren og datoen når flyten som sender, melder det | `utgaende-journalfores-for-sending` |
+| En fil saksbehandleren laster opp | Saksbehandleren, med «Send til arkivet» på filen | `arkiv-fra-katalogen` |
 | En fast kvittering uten saksbehandlerens innhold | Ingen | `utgaende-journalfores-for-sending` |
 | Avslutningen | Neo setter S; arkivet setter A | `avslutning-s-og-a` |
 | Offentlig journal | Arkivet, fra det Neo satte da objektet ble opprettet | `offentlig-journal-fra-arkivet` |
@@ -268,9 +269,9 @@ Eksempel: handlingen «Send vedtaket» på dokumentet, i rekkefølge.
 1. Skjemaet i handlingen spør om utfallet; flyten setter status og utfallsfeltet fra svaret.
 2. Stopp med en melding hvis dokumentet ikke er ferdig (`15-dokumenter-under-arbeid.md#send-bare-ferdig`).
 3. «Lag PDF fra saksdokument» med `krevAlleFeltLost` på (`09-maler.md#mal-flettefeltene-lost`).
-4. Journalfør PDF-en som utgående journalpost, og avskriv de inngående (`utgaende-journalfores-for-sending`).
+4. Lagre PDF-en i saken (`09-maler.md#brevet-er-beviset`), og sett dokumentet ferdig, så journalposten ferdigstilles.
 5. «Send melding» i søknadens dialog med PDF-en som vedlegg og `Decision` (`dialogen-er-soknadens`).
-6. Lagre PDF-en i saken (`09-maler.md#brevet-er-beviset`).
+6. Sett dokumentet til «Sendt», og skriv hendelsen `utsending.sendt` (`utgaende-journalfores-for-sending`).
 7. Sett substatus «Vedtak fattet», og kvitter søknaden (`kvitter-ved-avslutning`).
 8. Skriv en egen hendelse for vedtaket med utfallet, og lag oppgavene som følger vedtaket.
 
@@ -302,7 +303,9 @@ opphav: skrevet
 ```
 
 - **Gjør:** Sett `eksternReferanse` til en nøkkel Neo eier (sakens id og dokumentets id). Bruk SvarUt for brev til
-  mottakere som ikke har en dialog i Altinn, og velg `mottakertype` etter mottakeren.
+  mottakere som ikke har en dialog i Altinn, og velg `mottakertype` etter mottakeren. Fyll postnummer og poststed også
+  når brevet går digitalt. Katalogløsningene «Send med SvarUt» og «Send vedtak med SvarUt» sender og melder utsendingen;
+  fyll tabellen over dokumenttypene som krever godkjenning.
 - **Ikke gjør:** Ikke send med SvarUt uten ekstern referanse.
 - **Hvorfor:** Sendingen prøves ikke på nytt. Får noden ikke svar i tide, slår den opp forsendelsen på den eksterne
   referansen; uten den vet ingen om brevet gikk ut, og et nytt forsøk kan sende det to ganger. Valgene som står tomme,
@@ -323,18 +326,23 @@ opphav: skrevet
   velg integrasjonen i nodene, filtrer strømmen «Saker til arkivet» på sakstypene som skal arkiveres, fyll tabellen for
   arkivverdier (én rad per sakstype: arkivdel, klassifikasjonssystem, klasse, administrativ enhet, skjerming og det
   offentlige navnet, eller «nei» under `arkiveres`), tabellen over organisasjonens dokumenttyper (journalposttype U, N,
-  X eller S, eller «nei» under `arkiveres`) og tabellen over sakstypene i «Journalfør dokumentet», med de samme
-  sakstypene. Velg hvem som får oppgaven i «Dokument slettet». Er arkivverdiene ulike i sandkassen og produksjonen, legg
-  dem i miljøverdier og bruk dem i cellene. En miljøverdi for arkivdel, klassifikasjonssystem, klasse eller
-  administrativ enhet velges fra lista i Documaster i hvert miljø. Velg kilden når verdien lages; den kan ikke endres
-  etterpå.
-- **Ikke gjør:** Ikke bygg egne flyter for saksmappen, dokumentene og henvendelsene. Ikke legg arkivverdiene i en
+  X eller S, eller «nei» under `arkiveres`) og tabellen «Sakstypene», ja eller nei, likt i hver flyt som har den. Legg
+  «Arkivets saksnummer», «Status i arkivet» og «Saksmappen i arkivet» på sakstypene som arkiveres. Fyll miljøverdien
+  `epostdomene` med organisasjonens e-postdomene i små bokstaver. Velg hvem som får oppgaven i «Dokument slettet». Er
+  arkivverdiene ulike i sandkassen og produksjonen, legg dem i miljøverdier og bruk dem i cellene. En miljøverdi for
+  arkivdel, klassifikasjonssystem, klasse eller administrativ enhet velges fra lista i Documaster i hvert miljø. Velg
+  kilden når verdien lages; den kan ikke endres etterpå.
+- **Ikke gjør:** Ikke bygg egne flyter for saksmappen, dokumentene, henvendelsene, utsendingene eller filene
+  i saken, og ikke et eget steg som venter på saksmappen. Ikke legg arkivverdiene i en
   instruks. Ikke skriv sakstypens id i Neo inn i tabellen i fila: sakstypen er en peker (`ref:caseType:<slug>`), og en fil
   med id-en avvises. Ikke legg sandkassens arkivverdier rett i cellene når produksjonen har andre.
-- **Hvorfor:** Katalogløsningen oppretter saksmappen, journalfører dokumentene og henvendelsene som legges i saken, og
-  avslutter saksmappen. En dokumenttype som ikke står i tabellen, stopper flyten med en melding. Mangler en sakstype rad
-  eller verdi, kan ikke flyten aktiveres. Sakstypene i tabellen følger med til produksjonen; id-ene i Documaster er
-  ulike per miljø. En instruks leses av agenten, ikke av flyten. Documaster er det eneste arkivet med en ferdig løsning.
+- **Hvorfor:** Katalogløsningen oppretter saksmappen, journalfører dokumentene, henvendelsene som legges i saken, og det
+  som sendes, og avslutter saksmappen. «Journalfør henvendelsen» venter selv på saksmappen. En fil som lastes opp,
+  arkiveres med handlingen «Send til arkivet», som spør om retningen, hvem den er fra eller til, og datoen. Kopien
+  endres ikke av seg selv når Neo får en ny versjon. En dokumenttype som ikke står i tabellen, stopper flyten med en
+  melding. Mangler en sakstype rad eller verdi, kan ikke flyten aktiveres. Sakstypene i tabellen følger med til
+  produksjonen; id-ene i Documaster er ulike per miljø. En instruks leses av agenten, ikke av flyten. Documaster er det
+  eneste arkivet med en ferdig løsning.
 
 ## journalposten-har-en-part En journalpost har minst én korrespondansepart og datoene sine
 
@@ -345,9 +353,10 @@ gjelder: [DocumasterCreateJournalEntry.korrespondanseparter, DocumasterCreateJou
 opphav: skrevet
 ```
 
-- **Gjør:** Legg parten på når journalposten opprettes, med organisasjonsnummer eller fødselsnummer når saken har det. Sett
-  `mottattDato` på det som kommer inn, og `sendtDato` på det som er sendt. Er mottakeren først kjent når dokumentet sendes,
-  eller kommer det flere parter til, legg dem på med «Legg part på journalpost i Documaster».
+- **Gjør:** Legg parten på når journalposten opprettes, med organisasjonsnummer eller fødselsnummer når saken har det.
+  Sett `mottattDato` på det som kommer inn, og `sendtDato` på det som er sendt. Er mottakeren først kjent når dokumentet
+  sendes, legger «Journalfør utsendingen» i katalogløsningen den på. Kommer det flere parter til, legg dem på med «Legg
+  part på journalpost i Documaster».
 - **Ikke gjør:** Ikke opprett en inngående (I), utgående (U) eller intern journalpost (N), eller et saksfremlegg (S), uten
   part. I «Opprett saksmappe» fylles saksansvarlig og bruker-id-en til den saksansvarlige ut sammen, eller ingen av dem.
   Administrativ enhet er alltid påkrevd.
@@ -408,23 +417,33 @@ opphav: skrevet
 - **Hvorfor:** Documaster håndhever ikke unikhet på ekstern id, og oppslaget går i hele arkivet. Opprett-nodene prøves
   ikke på nytt; det trygge nye forsøket er en ny kjøring, som da finner det som alt ble laget.
 
-## utgaende-journalfores-for-sending Det som sendes med saksbehandlerens innhold, journalføres før det sendes
+## utgaende-journalfores-for-sending Det som sendes med saksbehandlerens innhold, har en journalpost før det sendes, og utsendingen meldes etterpå
 
 ```yaml
 id: utgaende-journalfores-for-sending
 klasse: valg
-gjelder: [DocumasterCreateJournalEntry, DocumasterSignOffJournalEntry, CreatePdfFromText]
+gjelder: [WriteEvent, DocumasterCreateJournalEntry, DocumasterSignOffJournalEntry, CreatePdfFromText]
 krever: [07-flyt.md#flyt-forvaltningshandling, 09-maler.md#brevet-er-beviset]
 opphav: praksis
 ```
 
-- **Gjør:** Journalfør vedtaket, forespørselen og meldinger med fritekst som utgående journalpost (U), med mottakeren som
-  ekstern mottaker (EM), før meldingen sendes. En melding uten dokument blir PDF med «Lag PDF fra tekst». Avskriv de
-  inngående journalpostene mot vedtaket, én per kjøring av noden, valgt på kolonnen «Kategori» i «Arkiv».
-- **Ikke gjør:** Ikke journalfør faste kvitteringer uten saksbehandlerens innhold. Ikke velg journalposter å avskrive på
+- **Gjør:** La katalogløsningen lage journalposten (U) når dokumentet lages, og ferdigstille den når dokumentet settes
+  ferdig. Skriv hendelsen `utsending.sendt` med «Skriv hendelse» rett etter at flyten har sendt og satt dokumentet til
+  «Sendt». Da får journalposten mottakeren, den sendte PDF-en og datoen, og dokumentet «Arkivert». Fyll `sakId`,
+  `itemId` (filen mottakeren fikk), `kanal` (`epost`, `svarut` eller `altinn`) og `mottakere`, og `dokumentId` og
+  `referanse` når de finnes. Slå opp det hendelsen trenger, som navnet på mottakeren, før sendingen. Hendelsestypen
+  kommer med katalogløsningen «Grunnoppsett for saksbehandling». Katalogløsningene som sender med SvarUt, skriver den
+  selv. En melding uten dokument blir PDF med «Lag PDF fra tekst». Har organisasjonen et annet arkiv, journalfører
+  flyten som sender, med mottakeren som ekstern mottaker (EM), før sendingen. Avskriv de inngående journalpostene mot
+  vedtaket, én per kjøring av noden, valgt på kolonnen «Kategori» i «Arkiv».
+- **Ikke gjør:** Ikke skriv `utsending.sendt` før sendingen har lykkes, og ikke legg et oppslag som kan feile, mellom
+  sendingen og hendelsen. Ikke lag en egen journalpost i flyten som sender, når katalogløsningen er i bruk. Ikke
+  journalfør faste kvitteringer uten saksbehandlerens innhold. Ikke velg journalposter å avskrive på
   tittelen.
-- **Hvorfor:** Journalposten finnes da også om sendingen feiler. En fast kvittering bekrefter bare det som står i den
-  inngående journalposten. Tittelen kan endres; kategorien er satt av flyten.
+- **Hvorfor:** Journalposten finnes da også om sendingen feiler, og arkivet sier bare «sendt» om det som er sendt.
+  Feiler arkiveringen etterpå, får saken oppgaven «Sendt, men ikke arkivert», og «Arkiver på nytt» på filen fullfører
+  uten å sende. En fast kvittering bekrefter bare det som står i den inngående journalposten. Tittelen kan endres;
+  kategorien er satt av flyten.
 
 ## avslutning-s-og-a Neo avslutter saksmappen med S; arkivet setter A
 

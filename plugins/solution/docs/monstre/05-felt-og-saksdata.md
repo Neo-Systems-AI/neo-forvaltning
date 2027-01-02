@@ -530,7 +530,8 @@ gjelder: [customFieldDefinition.group, customFieldDefinition.order, caseType.cus
 opphav: skrevet
 ```
 
-- **Gjør:** Gi felt som hører sammen samme `group` («Søknaden», «Vedtaket»), høyst 60 tegn, og sett `order`.
+- **Gjør:** Gi felt som hører sammen samme `group` («Søknaden», «Vedtaket»), høyst 60 tegn, og sett `order`. Sett
+  `hideWhenEmpty` på et felt på dokumenter eller filer som bare en flyt fyller ut, så det ikke vises før det har en verdi.
 - **Ikke gjør:** Ikke prøv å gruppere i en visning.
 - **Hvorfor:** At feltene hører sammen, er et faktum om feltene. Seksjonen brukes i egenskapspanelet, relasjonsvisningen
   og veiviseren.

@@ -42,7 +42,7 @@ Handling på kontrolloppgaven → flyt (mangelbrev, journalpost, forespørsel ut
    Regler: `../monstre/07-flyt.md#flyt-handling-pa-objektet`, `../monstre/06-oppgaver.md#oppgave-handling`,
    `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/07-flyt.md#flyt-oppgaven-finnes`
    Blir: `oppsett/workflows/`
-5. **Journalfør forespørselen før den sendes.**
+5. **Få forespørselen i arkivet**: journalposten finnes før sendingen, og flyten melder når den er sendt.
    Regler: `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`
    Blir: `oppsett/workflows/`
 6. **Send forespørselen.** Med Altinn: forespørselen ut, instansen på saken og svaret inn bygges etter

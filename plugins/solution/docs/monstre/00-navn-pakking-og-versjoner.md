@@ -215,7 +215,8 @@ opphav: skrevet
 ```
 
 - **Gjør:** Gjennomfør filene i sandkassen etter en godkjent PR, og gjør stegene i Neo der. Prøv endringen, og la
-  kunden promotere de objektene som er klare.
+  kunden promotere de objektene som er klare. Sett opp veiviseren, relasjonsvisningene og dokumenttypene i produksjonen
+  for seg; de følger ikke med promoteringen.
 - **Ikke gjør:** Ikke endre en aktiv flyt eller en sakstype med saker direkte i produksjon for å se hva som skjer.
 - **Hvorfor:** Promoteringen lagrer versjonen før og etter, og en endring som bryter en aktiv flyt eller fjerner en
   status som er i bruk, avvises uten at noe endres. Sandkassen krever at organisasjonen har den låst opp.

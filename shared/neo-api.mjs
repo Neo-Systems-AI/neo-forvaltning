@@ -53,11 +53,17 @@ export class NeoApiError extends Error {
   }
 }
 
+// Neo har et tak på antall kall per klient. Et kall over taket er avvist før det gjør noe, så det er trygt å sende det
+// igjen etter tiden Neo oppgir. Er tiden lengre enn et minutt (timetaket), gis feilen videre.
+const MAX_WAIT_S = 65;
+const MAX_RETRIES = 5;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 // En klient med ett token per prosess. `get` og `post` gir svaret som JSON, og kaster `NeoApiError` på en ikke-2xx.
-export function neoApi(s, { fetchImpl = fetch } = {}) {
+export function neoApi(s, { fetchImpl = fetch, wait = sleep } = {}) {
   let token;
   const auth = async () => (token ??= (await neoToken(s, { fetchImpl })).accessToken);
-  const send = async (method, path, body) => {
+  const send = async (method, path, body, attempt = 0) => {
     const res = await call(`${s.url}${path}`, {
       method,
       headers: { accept: "application/json", authorization: `Bearer ${await auth()}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
@@ -65,6 +71,11 @@ export function neoApi(s, { fetchImpl = fetch } = {}) {
       timeout: 120_000,
       fetchImpl,
     });
+    const after = Number(res.body?.details?.retryAfterSeconds ?? res.headers["retry-after"]);
+    if (res.status === 429 && attempt < MAX_RETRIES && after > 0 && after <= MAX_WAIT_S) {
+      await wait(after * 1000);
+      return send(method, path, body, attempt + 1);
+    }
     if (!res.ok) throw new NeoApiError(method, path, res.status, res.body);
     return res.body;
   };

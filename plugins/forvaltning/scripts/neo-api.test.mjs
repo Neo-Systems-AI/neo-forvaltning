@@ -69,3 +69,28 @@ test("et kall med tokenet, og en ikke-2xx blir NeoApiError med status", async ()
   assert.equal(seen.filter(([u]) => u.endsWith("/token")).length, 1);
   assert.equal(seen.at(-1)[1], "Bearer tok");
 });
+
+test("taket på antall kall: kallet venter tiden Neo oppgir og sendes igjen, og et langt tak gir feilen videre", async () => {
+  process.env.NEO_SANDKASSE_KLIENT = FAKE;
+  const s = apiSettings(config({ clientId: "klient-1" }));
+  const over = (retryAfterSeconds) => response(429, { message: "For mange forespørsler", details: { retryAfterSeconds } });
+  const run = (answers) => {
+    const waits = [];
+    const api = neoApi(s, {
+      wait: async (ms) => waits.push(ms),
+      fetchImpl: async (url) => (url.endsWith("/token") ? response(200, { access_token: "tok" }) : answers.shift()),
+    });
+    return { api, waits };
+  };
+  const short = run([over(12), over(3), response(200, { ok: true })]);
+  assert.deepEqual(await short.api.post("/api/config/apply", {}), { ok: true });
+  assert.deepEqual(short.waits, [12_000, 3_000]);
+
+  const long = run([over(1800)]);
+  await assert.rejects(long.api.post("/api/config/apply", {}), (e) => e instanceof NeoApiError && e.status === 429);
+  assert.deepEqual(long.waits, []);
+
+  const always = run(Array.from({ length: 9 }, () => over(1)));
+  await assert.rejects(always.api.get("/api/config/export"), (e) => e.status === 429);
+  assert.equal(always.waits.length, 5);
+});

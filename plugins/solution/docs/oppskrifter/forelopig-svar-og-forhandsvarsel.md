@@ -50,8 +50,8 @@ milepæl for foreløpig svar → handling på dokumentet → flyt: PDF, journalf
    ansvarlige i appen og på e-post når milepælen nærmer seg og når den er passert; ingen flyt trengs.
    Regler: `../monstre/06-oppgaver.md#frist-varsles-av-neo`
    Blir: `oppsett/notification-policy/` (én fil for organisasjonen)
-6. **Send brevet fra en handling** saksbehandleren trykker på. Flyten fryser brevet til PDF, journalfører det før
-   sending og legger det i søknadens dialog.
+6. **Send brevet fra en handling** saksbehandleren trykker på. Flyten fryser brevet til PDF, legger det i
+   søknadens dialog og melder utsendingen til arkivet.
    Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,
    `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`, `../monstre/11-integrasjoner.md#dialogen-er-soknadens`
    Blir: `oppsett/workflows/`, og steg i Neo: aktiver flyten.

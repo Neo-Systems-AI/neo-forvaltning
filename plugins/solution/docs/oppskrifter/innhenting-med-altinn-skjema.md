@@ -49,8 +49,8 @@ finn saken på instansen, legg svaret i saksdata, kvitter ut venteoppgaven, sett
    Blir: `oppsett/task-template-sets/`
 5. **Send forespørselen fra en handling.** Flyten sender et forhåndsutfylt skjema til den som eier søknaden, legger
    lenken i søknadens tråd, lagrer den nye instansen i feltet, setter saken i ventestatus og lager venteoppgaven. Står
-   en venteoppgave av samme slag alt åpen, stopper flyten. Følger det et brev med egne vilkår, fryses det til PDF og
-   journalføres før sending.
+   en venteoppgave av samme slag alt åpen, stopper flyten. Følger det et brev med egne vilkår, fryses det til PDF,
+   og flyten melder utsendingen til arkivet når det er sendt.
    Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/11-integrasjoner.md#ettersending-som-skjema`,
    `../monstre/11-integrasjoner.md#dialogen-er-soknadens`, `../monstre/07-flyt.md#flyt-oppgaven-finnes`,
    `../monstre/09-maler.md#mal-fryses-ved-utsending`, `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`
