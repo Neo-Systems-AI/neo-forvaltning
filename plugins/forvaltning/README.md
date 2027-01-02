@@ -18,7 +18,8 @@ Snapshot, plan og gjennomføring går med `scripts/konfig.mjs`, som kaller Neo s
 maskinklient i sandkassen (`neo.byEnv.sandkasse.apiClient`), uten MCP og uten at svarene går gjennom modellen. Neo gjør
 arbeidet: skriver filene, med nøkler i stedet for id-er, prøver skrivingen i sandkassen, og skriver hver fil i én
 transaksjon. Formatet (`neo-config/v1`) og rekkefølgen står i Neo sitt manifest (`<adresse>/api/config/schema`), ikke
-her. Produksjonen endres bare ved promotering i Neo, og forhåndsvisningen der viser hva som mangler.
+her. Produksjonen endres bare ved promotering i Neo, og forhåndsvisningen der viser integrasjonene og postboksene som
+mangler. Veiviseren, relasjonsvisningene og dokumenttypene følger ikke med; de settes opp i produksjonen for seg.
 
 Skriptene i `scripts/` er deterministiske og har ingen avhengigheter:
 

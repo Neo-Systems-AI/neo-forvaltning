@@ -74,6 +74,8 @@ description: Gjennomfører en plan i Neo sin sandkasse med ett skript og maskink
    Forhåndsvisningen av promoteringen i Neo viser om produksjonen mangler en integrasjon eller postboks en flyt er
    bundet til (et gap på flyten). Kunden setter den opp i produksjonen først, og agenten gir stegene ferdig
    forberedt. Hvilken integrasjon flyten får, og miljøverdiene, velges i promoteringen; samme navn gir et forslag.
+   Veiviseren, relasjonsvisningene og dokumenttypene følger ikke med promoteringen. Har endringen noe av det, si det til
+   kunden: det settes opp i produksjonen for seg, og endringen er ikke hel der før det er gjort.
 
 ## Det Neo gjør med hver fil
 

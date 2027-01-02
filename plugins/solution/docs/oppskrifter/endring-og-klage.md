@@ -79,7 +79,8 @@ til klagen → nytt vedtak eller oversendelse i klagesaken.
     Regler: `../monstre/09-maler.md#mal-typen`
     Blir: `oppsett/document-templates/`
 11. **Send oversendelsen til klageinstansen med SvarUt.** Ta i bruk katalogløsningen «Send med SvarUt» i sandkassen,
-    og ta filene inn med en PR. Flyten bak handlingen lager brevet som PDF, journalfører det som utgående før sendingen,
+    og ta filene inn med en PR. Flyten bak
+    handlingen lager brevet som PDF, melder utsendingen til arkivet etterpå,
     og sender med noden «Send med SvarUt» med `mottakertype: organisasjon`, klageinstansens organisasjonsnummer i
     `mottaker.digitalId` og en ekstern referanse.
     Regler: `../monstre/00-navn-pakking-og-versjoner.md#endringer-i-neo-tas-inn`,

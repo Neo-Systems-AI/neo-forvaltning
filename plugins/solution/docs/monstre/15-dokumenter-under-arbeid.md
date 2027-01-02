@@ -142,11 +142,13 @@ opphav: skrevet
 ```
 
 - **Gjør:** Sett dokumentet til «Sendt» i steget rett etter sendingen. Statusen er låst og kan bare settes av flyter
-  (`settableBy: FLOWS`).
+  (`settableBy: FLOWS`). Meld så utsendingen (`11-integrasjoner.md#utgaende-journalfores-for-sending`): er «Documaster»
+  i bruk, setter den dokumentet til «Arkivert», som også er låst.
 - **Ikke gjør:** Ikke sett «Sendt» før sendingen har lykkes. Ikke legg et steg som skriver tekst eller navn på dokumentet,
   etter det.
 - **Hvorfor:** Så lenge statusen står, er det som ligger i saken, det mottakeren fikk, og ingen kan velge «Sendt» uten at
-  noe er sendt. Må dokumentet rettes, setter saksbehandleren en annen status først, og det står i historikken.
+  noe er sendt. Må dokumentet rettes, setter saksbehandleren en annen status først. Neo spør før det
+  låste dokumentet åpnes, og det står i historikken.
 
 ## blokkstatus-standardsettet Bruk de tre blokkstatusene som de er
 

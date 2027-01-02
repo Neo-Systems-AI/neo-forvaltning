@@ -71,8 +71,8 @@ klage.
    `../monstre/09-maler.md#mal-klageadgang`, `../monstre/16-skriving.md#standardformulering-i-malen`,
    `../monstre/18-org-niva.md#skjermingshjemlene-er-faste`
    Blir: `oppsett/custom-fields/` og `oppsett/document-templates/`
-8. **Send svaret fra en handling.** Flyten fryser svaret til PDF, journalfører det som utgående før sendingen og sender
-   det fra den felles postboksen til den som ba om innsyn. Innsynssaken har sin egen saksmappe i arkivet
+8. **Send svaret fra en handling.** Flyten fryser svaret til PDF, sender det fra den felles postboksen til den
+   som ba om innsyn, og melder utsendingen til arkivet. Innsynssaken har sin egen saksmappe i arkivet
    ([Journalføring og offentlig journal](journalforing-og-offentlig-journal.md)).
    Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,
    `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`, `../monstre/07-flyt.md#flyt-epost-ut-fra-postboksen`,

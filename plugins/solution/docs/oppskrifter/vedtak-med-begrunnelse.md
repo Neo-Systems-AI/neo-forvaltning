@@ -73,15 +73,15 @@ journalføring og utsending → egen hendelse → neste oppgaver → «Venter p�
    `../monstre/15-dokumenter-under-arbeid.md#avsnitt-ikke-tabell-for-det-som-verifiseres`
    Blir: `oppsett/instructions/`
 6. **Bygg utsendingen som en handling på dokumentet.** Flyten krever at flettefeltene er løst og at dokumentet er
-   ferdig. Den fryser vedtaket til PDF, journalfører, sender i søknadens dialog, setter dokumentet til «Sendt», legger
-   PDF-en på saken og kvitterer søknaden.
-   Regler: `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,
+   ferdig. Den fryser vedtaket til PDF, legger PDF-en på saken, sender i søknadens dialog, setter dokumentet til
+   «Sendt», melder utsendingen til arkivet og kvitterer søknaden. Regler:
+   `../monstre/07-flyt.md#flyt-forvaltningshandling`, `../monstre/09-maler.md#mal-fryses-ved-utsending`,
    `../monstre/09-maler.md#mal-flettefeltene-lost`, `../monstre/07-flyt.md#flyt-stopp-med-melding`,
    `../monstre/15-dokumenter-under-arbeid.md#send-bare-ferdig`,
-   `../monstre/15-dokumenter-under-arbeid.md#sendt-settes-av-flyten`, `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`,
+   `../monstre/15-dokumenter-under-arbeid.md#sendt-settes-av-flyten`,
+   `../monstre/11-integrasjoner.md#utgaende-journalfores-for-sending`,
    `../monstre/11-integrasjoner.md#vedtaket-fra-dokumentet`, `../monstre/11-integrasjoner.md#tradens-regler`,
-   `../monstre/11-integrasjoner.md#kvitter-ved-avslutning`
-   Blir: `oppsett/workflows/`, og steg i Neo: aktiver flyten.
+   `../monstre/11-integrasjoner.md#kvitter-ved-avslutning` Blir: `oppsett/workflows/`, og steg i Neo: aktiver flyten.
 7. **Skriv en egen hendelse for vedtaket**, med utfallet og beløpet, og vis den i historikken på saken.
    Regler: `../monstre/07-flyt.md#flyt-egen-hendelse`, `../monstre/00-navn-pakking-og-versjoner.md#navn-hendelse-objekt-handling`,
    `../monstre/13-innsikt.md#tall-krever-hendelse`
